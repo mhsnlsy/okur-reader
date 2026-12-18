@@ -1,10 +1,10 @@
-# Okur
+# Papyrio
 
 E-kitap okuyucu: Android uygulaması (`app/`, `engine/`) ve Mac uygulaması (`desktop/`). EPUB, MOBI/AZW3, PDF, TXT/RTF/DOC/DOCX/HTML. Android ve Mac, Google Drive üzerinden okuma ilerlemesi, vurgu ve notları eşitler; Goodreads kütüphanesi, çevrimdışı İngilizce–Türkçe sözlük, sözcük defteri ve Önizleme tarzı PDF araç çubuğu vardır.
 
 ## Derleme
 **Android** (JDK 17, Android SDK): `./gradlew :engine:test :app:assembleRelease`. `local.properties` içine `sdk.dir=...` yazın.
-**Mac** (macOS): `tools-mac/build-mac.sh` → `dist/Okur-<sürüm>-Mac-AppleSilikon.zip`. Geliştirme: `cd desktop && npm ci && npm start`.
+**Mac** (macOS): `tools-mac/build-mac.sh` → `dist/Papyrio-<sürüm>-Mac-AppleSilikon.zip`. Geliştirme: `cd desktop && npm ci && npm start`.
 
 ## Gizli bilgiler (repoda yok)
 | Ne | Nerede verilir |
@@ -12,7 +12,7 @@ E-kitap okuyucu: Android uygulaması (`app/`, `engine/`) ve Mac uygulaması (`de
 | Google OAuth istemci gizli anahtarı | `OKUR_GOOGLE_CLIENT_SECRET` (Gradle özelliği veya ortam değişkeni); Mac'te ayrıca `desktop/src/main/google-secret.js` (örnek: `google-secret.example.js`) |
 | Android imza anahtarı | `okur.keystore` (proje köküne, git yok sayar) ya da `OKUR_KEYSTORE_FILE`; şifreler `OKUR_KEYSTORE_PASSWORD`, `OKUR_KEY_ALIAS`, `OKUR_KEY_PASSWORD` |
 
-İmza anahtarı yoksa uygulama debug anahtarıyla imzalanır; telefondaki Okur'un üstüne **kurulmaz** (farklı imza). Google gizli anahtarı yoksa Google girişi kapalı kalır.
+İmza anahtarı yoksa uygulama debug anahtarıyla imzalanır; telefondaki Papyrio'nun üstüne **kurulmaz** (farklı imza). Google gizli anahtarı yoksa Google girişi kapalı kalır.
 
 ### GitHub Actions
 Depo → Settings → Secrets and variables → Actions içine: `OKUR_KEYSTORE_BASE64` (keystore dosyasının base64'ü), `OKUR_KEYSTORE_PASSWORD`, `OKUR_KEY_ALIAS`, `OKUR_KEY_PASSWORD`, `OKUR_GOOGLE_CLIENT_SECRET`. `v*` etiketi (ör. `v1.12.0`) APK ve Mac zip'ini Release'e ekler.

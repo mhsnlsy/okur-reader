@@ -72,7 +72,7 @@ class SpeechService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
-            .setContentTitle(s.title.ifBlank { "Okur" }).setContentText(if (playing) "Sesli okunuyor" else "Duraklatıldı")
+            .setContentTitle(s.title.ifBlank { "Papyrio" }).setContentText(if (playing) "Sesli okunuyor" else "Duraklatıldı")
             .setContentIntent(open).setOngoing(playing).setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(action(1, android.R.drawable.ic_media_previous, "Önceki cümle", PREV))
             .addAction(action(2, if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, if (playing) "Duraklat" else "Devam", PLAY_PAUSE))

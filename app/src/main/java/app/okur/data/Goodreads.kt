@@ -46,7 +46,7 @@ class Goodreads(private val app: OkurApp) {
         app.prefs.setGoodreads(GoodreadsConnection(""))
     }
 
-    /** Imports Goodreads' "Export Library" CSV (for profiles whose RSS is closed). Nothing is copied into the Okur library. */
+    /** Imports Goodreads' "Export Library" CSV (for profiles whose RSS is closed). Nothing is copied into the Papyrio library. */
     suspend fun importCsv(uri: android.net.Uri): String = mutex.withLock {
         _running.value = true
         try {
@@ -85,7 +85,7 @@ class Goodreads(private val app: OkurApp) {
         val c = URL(url).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15000; c.readTimeout = 25000; c.instanceFollowRedirects = true
-            c.setRequestProperty("User-Agent", "Okur/1.8 (kisisel okuma uygulamasi)")
+            c.setRequestProperty("User-Agent", "Papyrio/1.8 (kisisel okuma uygulamasi)")
             c.setRequestProperty("Accept", "application/rss+xml, application/xml;q=0.9, */*;q=0.5")
             val code = c.responseCode
             when {
@@ -291,7 +291,7 @@ object RemoteCover {
                     val c = URL(url).openConnection() as HttpURLConnection
                     try {
                         c.connectTimeout = 10000; c.readTimeout = 15000
-                        c.setRequestProperty("User-Agent", "Okur/1.8 (kisisel okuma uygulamasi)")
+                        c.setRequestProperty("User-Agent", "Papyrio/1.8 (kisisel okuma uygulamasi)")
                         if (c.responseCode == 200) c.inputStream.use { file.writeBytes(readLimited(it, 2_000_000)) }
                     } finally { c.disconnect() }
                 }

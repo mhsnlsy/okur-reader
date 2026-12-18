@@ -41,7 +41,7 @@ class Google {
     if (j.error === 'expired_token') throw new Error('Kodun süresi doldu, yeniden dene');
     if (j.error === 'invalid_grant') throw new Error('Google bu kodu artık kabul etmiyor; yeniden dene');
     if (!r.ok) throw new Error(j.error === 'access_denied' ? 'Giriş reddedildi' : (j.error_description || j.error || 'Giriş olmadı'));
-    if (!j.access_token || !j.refresh_token) throw new Error('Google yenileme anahtarı vermedi (Google hesabı izinlerinden Okur\'u kaldırıp yeniden dene)');
+    if (!j.access_token || !j.refresh_token) throw new Error('Google yenileme anahtarı vermedi (Google hesabı izinlerinden Papyrio\'yu kaldırıp yeniden dene)');
     const t = this.tokens;
     t.refresh = j.refresh_token || t.refresh; t.access = j.access_token; t.exp = Date.now() + (j.expires_in || 3600) * 1000 - 60000;
     try {

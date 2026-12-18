@@ -14,7 +14,7 @@
         android:name=".OkurApp"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="Okur"
+        android:label="Papyrio"
         android:supportsRtl="true"
         android:networkSecurityConfig="@xml/network_security"
         android:theme="@style/Theme.Okur">
@@ -28,7 +28,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <intent-filter android:label="Okur ile aç">
+            <intent-filter android:label="Papyrio ile aç">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />

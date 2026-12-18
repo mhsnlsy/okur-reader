@@ -226,7 +226,7 @@ fun LibraryScreen(app: OkurApp, settings: AppSettings, onOpen: (Long) -> Unit, o
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Açılışta son kitabı aç", Modifier.weight(1f)); Switch(settings.openLastBook, { save(settings.copy(openLastBook = it)) })
             }
-            Text("Okur ${app.packageManager.getPackageInfo(app.packageName, 0).versionName} · İnternet yalnızca Google, Goodreads ve çeviri için kullanılır. Çevrimdışı sözlük: FreeDict (GPL)",
+            Text("Papyrio ${app.packageManager.getPackageInfo(app.packageName, 0).versionName} · İnternet yalnızca Google, Goodreads ve çeviri için kullanılır. Çevrimdışı sözlük: FreeDict (GPL)",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

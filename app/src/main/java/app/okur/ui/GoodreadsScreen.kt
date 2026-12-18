@@ -33,7 +33,7 @@ import java.util.Date
 private val tabs = listOf("Tümü" to "", "Okunacak" to "to-read", "Okunuyor" to "currently-reading", "Okundu" to "read")
 private fun day(ms: Long) = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))
 
-/** The user's Goodreads shelves (public RSS), a library view of its own: these books are not in the Okur library. */
+/** The user's Goodreads shelves (public RSS), a library view of its own: these books are not in the Papyrio library. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GoodreadsScreen(app: OkurApp, onBack: () -> Unit, onWeb: () -> Unit) {

@@ -292,7 +292,7 @@ export function openSettings() {
         field('Sesli okuma hızı', slider(0.6, 2, 0.05, st.speechRate, (v) => setSettings({ speechRate: v }))),
         field('PDF sayfaya sığdırma', segmented([['PAGE', 'Sayfa'], ['WIDTH', 'Genişlik']], st.pdfFit, (v) => setSettings({ pdfFit: v }))),
         field('PDF’e tema uygula', toggle(st.pdfTheme, (v) => setSettings({ pdfTheme: v }))),
-        field('Kindle vurguları', h('button', { class: 'btn', onClick: () => kindleImport() }, 'Al…'), 'Kindle’daki vurgu ve notları Okur’a aktarır.'),
+        field('Kindle vurguları', h('button', { class: 'btn', onClick: () => kindleImport() }, 'Al…'), 'Kindle’daki vurgu ve notları Papyrio’ya aktarır.'),
         field('Çevrimdışı sözlük', (() => { const sel = h('select', { class: 'ttssel', onChange: () => localStorage.setItem('okur.dict', sel.value) }); call('dictList').then((l) => l.forEach((d) => sel.append(h('option', { value: d.id, selected: d.id === (localStorage.getItem('okur.dict') || 'en-tr') }, d.label)))); return sel; })(), 'Seçili kelimenin anlamı bu sözlükten gelir.'),
         field('Sözcük defteri', h('button', { class: 'btn', onClick: () => vocabDialog() }, 'Aç…'), 'Çevirdiğin kelimeler; CSV olarak dışa aktarılır.'),
         h('div', { class: 'sec' }, 'Goodreads'),
@@ -306,7 +306,7 @@ export function openSettings() {
         field('Bu cihazın adı', h('input', { type: 'text', value: sy.deviceName, onChange: (e) => call('syncSet', { deviceName: e.target.value.trim() || sy.deviceName }).then(refresh) })),
         field('Kitap dosyalarını da eşitle', toggle(sy.files, (v) => call('syncSet', { files: v }).then(refresh)), 'Kapalıysa yalnızca konum ve notlar eşitlenir.'),
         field(sy.last ? `Son eşitleme: ${new Date(sy.last).toLocaleString('tr-TR')}` : 'Henüz eşitlenmedi', h('button', { class: 'btn', onClick: async () => { await runSync(true); draw(); } }, 'Şimdi eşitle'), sy.lastResult || null),
-        h('p', { class: 'note' }, `Okur ${state.snap.version}`));
+        h('p', { class: 'note' }, `Papyrio ${state.snap.version}`));
     };
     draw();
     call('goodreadsState').then((g) => { grState = g; draw(); });
@@ -350,7 +350,7 @@ function goodreadsRows(draw) {
     grState = r; draw();
     toast(r.error ? r.error : 'Goodreads: ' + r.message, 5000);
   };
-  if (!g.userId) return [field('Goodreads hesabı', h('button', { class: 'btn', onClick: run }, 'Giriş yap'), 'Giriş Goodreads’in kendi sayfasında yapılır; şifreni Okur görmez. Sonra kitapların otomatik okunur.')];
+  if (!g.userId) return [field('Goodreads hesabı', h('button', { class: 'btn', onClick: run }, 'Giriş yap'), 'Giriş Goodreads’in kendi sayfasında yapılır; şifreni Papyrio görmez. Sonra kitapların otomatik okunur.')];
   return [
     field('Bağlı hesap', h('span', { class: 'note', style: { margin: 0 } }, g.profileUrl.replace('https://', ''))),
     field(g.lastAt ? `Son senkronizasyon: ${new Date(g.lastAt).toLocaleString('tr-TR')}` : 'Henüz senkronize edilmedi', h('button', { class: 'btn', onClick: run }, 'Şimdi senkronize et'), g.message ? 'Son sonuç: ' + g.message : null),
@@ -404,7 +404,7 @@ async function kindleImport() {
   };
   dialog({ title: 'Kindle vurgularını al', build: (body) => body.append(
     h('p', null, found ? 'Bağlı Kindle bulundu. Vurgular ve notlar, kütüphanedeki aynı adlı kitaplara eklenecek.' : 'Kindle’ı USB ile bağlayıp “My Clippings.txt” dosyasını (Kindle’ın “documents” klasöründe) seç. Vurgular ve notlar, kütüphanedeki aynı adlı kitaplara eklenecek.'),
-    h('p', { class: 'note' }, 'Kindle yalnızca vurgu metnini verir; Okur bu metni kitapta bulup işaretler. Daha önce aktarılanlar tekrar eklenmez. Kitaplar telefonla eşitlenir.')),
+    h('p', { class: 'note' }, 'Kindle yalnızca vurgu metnini verir; Papyrio bu metni kitapta bulup işaretler. Daha önce aktarılanlar tekrar eklenmez. Kitaplar telefonla eşitlenir.')),
   buttons: [{ label: 'Vazgeç', run: (c) => c() }, { label: found ? 'Aktar' : 'Dosya seç…', kind: 'primary', run: go }] });
 }
 function kindleReport(r) {

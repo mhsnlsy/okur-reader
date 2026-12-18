@@ -12,7 +12,7 @@ jobs:
         with: { node-version: 20 }
       - name: Unit tests
         run: cd desktop && npm ci --no-audit --no-fund && node test/kindle.test.js && node test/highlightstext.test.js && node test/vocab.test.js
-      - name: Build Okur.app (Apple Silicon)
+      - name: Build Papyrio.app (Apple Silicon)
         env:
           OKUR_GOOGLE_CLIENT_SECRET: ${{ secrets.OKUR_GOOGLE_CLIENT_SECRET }}
         run: tools-mac/build-mac.sh

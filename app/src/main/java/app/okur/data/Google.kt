@@ -104,7 +104,7 @@ internal class Google(private val state: JSONObject, private val save: () -> Uni
         val refresh = j.optString("refresh_token")
         val access = j.optString("access_token")
         if (access.isEmpty()) throw SignInError("token isteği", "Google erişim anahtarı vermedi")
-        if (refresh.isEmpty()) throw SignInError("token isteği", "Google yenileme anahtarı vermedi (Google hesabı izinlerinden Okur'u kaldırıp yeniden dene)")
+        if (refresh.isEmpty()) throw SignInError("token isteği", "Google yenileme anahtarı vermedi (Google hesabı izinlerinden Papyrio'yu kaldırıp yeniden dene)")
         t.put("refresh", refresh).put("access", access).put("exp", System.currentTimeMillis() + j.optLong("expires_in", 3600) * 1000 - 60000)
         log("6/8 erişim ve yenileme anahtarı kaydedildi")
         var mail = ""

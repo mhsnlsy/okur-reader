@@ -1,7 +1,7 @@
 'use strict';
 // Goodreads library of the signed-in member. Goodreads shows a bot check to plain HTTP clients, so the shelves are read in a real browser
-// window (its own persistent session): the person signs in on Goodreads' own page (Okur never sees the password), the account is recognised
-// and the shelf pages are read once the list is on screen. These books are kept apart from the Okur library.
+// window (its own persistent session): the person signs in on Goodreads' own page (Papyrio never sees the password), the account is recognised
+// and the shelf pages are read once the list is on screen. These books are kept apart from the Papyrio library.
 const { BrowserWindow, session } = require('electron');
 const fs = require('fs');
 const path = require('path');
@@ -96,7 +96,7 @@ class Goodreads {
   window() {
     const s = session.fromPartition(PART);
     // a normal Chrome identity for this window: Electron's own name in the user agent makes some pages show another layout
-    s.setUserAgent(s.getUserAgent().replace(/\s(Okur|Electron)\/\S+/g, ''));
+    s.setUserAgent(s.getUserAgent().replace(/\s(Okur|Papyrio|Electron)\/\S+/g, ''));
     const bw = new BrowserWindow({ width: 1000, height: 820, title: 'Goodreads', parent: this.parent() || undefined, show: true,
       webPreferences: { partition: PART, contextIsolation: true, nodeIntegration: false, sandbox: true } });
     bw.on('page-title-updated', (e) => e.preventDefault());

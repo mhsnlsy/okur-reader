@@ -1,8 +1,8 @@
 {
   "name": "okur",
-  "productName": "Okur",
+  "productName": "Papyrio",
   "version": "1.14.3",
-  "description": "Okur e-kitap okuyucu (macOS)",
+  "description": "Papyrio e-kitap okuyucu (macOS)",
   "main": "src/main/main.js",
   "license": "UNLICENSED",
   "private": true,

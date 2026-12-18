@@ -33,7 +33,7 @@ private fun GoodreadsCard(app: OkurApp, onGoodreads: () -> Unit) {
         Column(Modifier.padding(16.dp).testTag("goodreadsCard"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Goodreads", style = MaterialTheme.typography.titleMedium)
             if (!signedIn) {
-                Text("Hesabınla giriş yap; kitapların Goodreads ekranına gelir. Giriş Goodreads'in kendi sayfasında yapılır, şifreni Okur görmez. Kitaplar Okur kitaplığına kopyalanmaz.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Hesabınla giriş yap; kitapların Goodreads ekranına gelir. Giriş Goodreads'in kendi sayfasında yapılır, şifreni Papyrio görmez. Kitaplar Papyrio kitaplığına kopyalanmaz.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Button(onGoodreads, Modifier.fillMaxWidth().testTag("grLogin")) { Text("Goodreads'e giriş yap") }
             } else {
                 Text("Bağlı hesap: ${conn.profileUrl.removePrefix("https://")}", style = MaterialTheme.typography.bodyMedium)

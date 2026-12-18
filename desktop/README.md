@@ -1,16 +1,16 @@
-# Okur — e-kitap okuyucu (Android + Mac)
+# Papyrio — e-kitap okuyucu (Android + Mac)
 
 EPUB, MOBI (DRM'siz), PDF ile Word (DOCX, DOC), RTF, TXT ve HTML belgelerini okur. Android uygulaması (Kotlin, Jetpack Compose) ve Mac uygulaması (Electron) aynı motoru ve aynı dosya biçimini kullanır; ikisi Google hesabı ya da ortak bir klasör üzerinden eşitlenir.
 
 ## Kurulum
 
-### Android (Okur-1.6.0.apk)
+### Android (Papyrio-1.6.0.apk)
 1. APK'yı telefona aktar, aç, "bilinmeyen kaynaklardan yüklemeye" izin ver.
 2. Önceki sürümlerle aynı anahtarla imzalıdır; üstüne kurulur, kitaplık silinmez.
 
-### Mac (Okur-1.12.0-Mac-AppleSilikon.zip)
+### Mac (Papyrio-1.12.0-Mac-AppleSilikon.zip)
 1. Paket yalnızca **Apple Silikon** (M1 ve sonrası) içindir. Mac'in işlemcisine bak: Apple menüsü → Bu Mac Hakkında → "Apple M…" yazmalı. (Intel Mac için artık paket üretilmiyor.)
-2. Zip'i aç, `Okur` uygulamasını Uygulamalar klasörüne sürükle.
+2. Zip'i aç, `Papyrio` uygulamasını Uygulamalar klasörüne sürükle.
 3. İlk açılışta macOS "doğrulanamadı" der (uygulama Apple'a kayıtlı geliştirici imzası taşımaz). Uygulamaya **sağ tıkla → Aç → Aç** de. Yine açılmazsa: Sistem Ayarları → Gizlilik ve Güvenlik → aşağıda "Yine de aç".
 
 ## Desteklenen biçimler
@@ -30,8 +30,8 @@ Belgeler "kitap" gibi içe aktarılıp uygulamanın kendi kopyasında saklanır;
 İki yöntem var; ikisi de aynı dosya biçimini kullanır.
 
 ### 1) Google hesabı (önerilen)
-1. Mac: Okur → Ayarlar (⌘,) → Cihazlar arası eşitleme → Yöntem **Google hesabı** → **Google ile giriş**. Ekranda bir kod çıkar; açılan sayfaya (google.com/device) kodu yaz, hesabını seç, izin ver.
-2. Telefon: Okur → Ayarlar → Cihazlar arası eşitleme → **Google ile giriş**; aynı adımlar.
+1. Mac: Papyrio → Ayarlar (⌘,) → Cihazlar arası eşitleme → Yöntem **Google hesabı** → **Google ile giriş**. Ekranda bir kod çıkar; açılan sayfaya (google.com/device) kodu yaz, hesabını seç, izin ver.
+2. Telefon: Papyrio → Ayarlar → Cihazlar arası eşitleme → **Google ile giriş**; aynı adımlar.
 3. İki cihazda da **aynı Google hesabı** olmalı. "Şimdi eşitle"ye bas; sonrası otomatik (açılışta ve belirli aralıklarla).
 
 Veriler Google Drive'ında **"Okur Sync"** adlı tek bir klasörde durur. İstenen izin `drive.file`: uygulama yalnızca kendi oluşturduğu dosyalara erişir, Drive'ındaki diğer dosyaları göremez. (Google, cihaz koduyla girişte gizli klasör iznini kabul etmediği için bu izin seçildi.) Ayrıca e-posta adresi istenir (hangi hesabın bağlı olduğunu göstermek için). Klasörü Drive'dan silersen bir sonraki eşitlemede yeniden oluşturulur.
@@ -60,9 +60,9 @@ Eşitlenmeyenler: yazı boyutu, kenar boşlukları ve sayfa efekti (ekran başı
 
 ## Kindle vurgularını aktarma (yalnızca Mac)
 * Kindle'ı USB ile Mac'e bağla, **Dosya ▸ Kindle vurgularını al…** (ya da Ayarlar ▸ Kindle vurguları) de. Kindle'ın `documents/My Clippings.txt` dosyası otomatik bulunur; bulunamazsa dosyayı sen seçersin.
-* Kitaplar başlıkla eşleşir (Kindle'daki başlık Okur'dakiyle aynı olmalı). Kindle yalnızca vurgu metnini verdiği için Okur bu metni kitabın içinde arar ve oraya işaretler; vurguya bağlı Kindle notu varsa nota eklenir. Aynı vurgu ikinci kez aktarılmaz. Aktarılan vurgular eşitleme ile telefona da gider.
+* Kitaplar başlıkla eşleşir (Kindle'daki başlık Papyrio'dakiyle aynı olmalı). Kindle yalnızca vurgu metnini verdiği için Papyrio bu metni kitabın içinde arar ve oraya işaretler; vurguya bağlı Kindle notu varsa nota eklenir. Aynı vurgu ikinci kez aktarılmaz. Aktarılan vurgular eşitleme ile telefona da gider.
 * Aktarılamayanlar: kitapta bulunamayan metinler (Kindle'ın yeniden yazdığı biçimlendirme, farklı basım vb.; liste gösterilir, panoya kopyalanabilir), yer imleri, PDF kitaplar. Okuma konumu aktarılmaz: Amazon konumu yalnızca kendi sunucusunda tutuyor. Onun yerine yüzdeyle git.
-* Okur'dan Kindle'a hiçbir şey yazılmaz.
+* Papyrio'dan Kindle'a hiçbir şey yazılmaz.
 
 ## Kullanılan kütüphaneler ve lisanslar
 Android: Kotlin / kotlinx (Apache-2.0), Jetpack Compose, Room, DataStore, Core, Activity, Lifecycle, DocumentFile (Apache-2.0), jsoup (MIT), PdfBox-Android (Apache-2.0). Yazı tipleri: Literata, Lora, Merriweather, Source Sans, Atkinson Hyperlegible (SIL OFL 1.1; lisans dosyaları `assets/fonts` içinde).
@@ -93,7 +93,7 @@ Mac: `cd desktop && npm install && npm start`; testler `npm test` (JS motorunu K
 
 
 ## Goodreads (1.9.0)
-Ayarlar ▸ Goodreads ▸ "Giriş yap" (ya da kütüphane çubuğundaki **G** düğmesi) Goodreads'in kendi giriş sayfasını ayrı bir pencerede açar. Şifreyi Okur görmez; oturum yalnızca bu pencerenin kendi depolamasında kalır. Giriş sonrası hesap numarası sayfadan tanınır ve Okunacak / Okunuyor / Okundu rafları aynı pencerede okunur. Kitaplar Okur kitaplığından ayrı tutulur (`goodreads.json`). Okuma sırasında pencere açık kalmalıdır. Çıkış yapınca kitaplar ve oturum silinir.
+Ayarlar ▸ Goodreads ▸ "Giriş yap" (ya da kütüphane çubuğundaki **G** düğmesi) Goodreads'in kendi giriş sayfasını ayrı bir pencerede açar. Şifreyi Papyrio görmez; oturum yalnızca bu pencerenin kendi depolamasında kalır. Giriş sonrası hesap numarası sayfadan tanınır ve Okunacak / Okunuyor / Okundu rafları aynı pencerede okunur. Kitaplar Papyrio kitaplığından ayrı tutulur (`goodreads.json`). Okuma sırasında pencere açık kalmalıdır. Çıkış yapınca kitaplar ve oturum silinir.
 
 ## PDF yakınlaştırma, çevrimdışı sözlük ve sözcük defteri (1.11.0)
 - **PDF zoom (Mac):** trackpad'de iki parmakla aç/kapa (pinch), ⌘+ / ⌘− / ⌘0, çift tık, sağ alttaki −/%/+ çubuğu. Yakınlaşınca iki parmakla kaydırma sayfayı kaydırır; sayfa sonunda bir itme sonraki sayfaya geçer. Zoom sayfa çevirince korunur. En çok %500.
@@ -109,7 +109,7 @@ Mac'te PDF açıkken, menü çubuğu görününce altında Önizleme tarzı bir 
 - **Markup (Ⓐ):** ikinci satırı açar: Metin seç, Metin kutusu (sayfada bir yere tıkla, yaz; sürükleyerek taşı, tıklayarak düzenle; boyut, renk, genişlik), vurgu renkleri.
 - **Paylaş (⇪):** "Vurgu ve notlarla PDF olarak kaydet…" vurguları ve metin kutularını yeni bir PDF dosyasına işler (orijinale dokunulmaz). Finder'da göster.
 - **Bilgi, Ara.**
-- Metin kutuları Okur içinde saklanır ve telefonla eşitlenir; Android'de renkli not alanı olarak görünür (metin kutusunun yazısı Android'de sayfa üstünde çizilmez, notlar listesinde okunur).
+- Metin kutuları Papyrio içinde saklanır ve telefonla eşitlenir; Android'de renkli not alanı olarak görünür (metin kutusunun yazısı Android'de sayfa üstünde çizilmez, notlar listesinde okunur).
 - **Android:** zoom çubuğuna vurgu modu (renk seçimli) ve arama eklendi. Döndürme ve metin kutusu oluşturma Android'de yok.
 
 ## Çevrimdışı sözlükler (1.14.0)

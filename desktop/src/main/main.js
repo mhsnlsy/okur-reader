@@ -228,7 +228,7 @@ const api = {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1180, height: 820, minWidth: 720, minHeight: 520, title: 'Okur', show: false,
+    width: 1180, height: 820, minWidth: 720, minHeight: 520, title: 'Papyrio', show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#131110' : '#FAF7F1',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 18, y: 20 },
@@ -247,7 +247,7 @@ function menu() {
   const mac = process.platform === 'darwin';
   const send = (c) => () => win && win.webContents.send('command', c);
   const template = [
-    ...(mac ? [{ label: 'Okur', submenu: [{ role: 'about', label: 'Okur Hakkında' }, { type: 'separator' }, { label: 'Ayarlar…', accelerator: 'Cmd+,', click: send('settings') }, { type: 'separator' }, { role: 'hide', label: 'Okur’u Gizle' }, { role: 'hideOthers', label: 'Diğerlerini Gizle' }, { type: 'separator' }, { role: 'quit', label: 'Okur’dan Çık' }] }] : []),
+    ...(mac ? [{ label: 'Papyrio', submenu: [{ role: 'about', label: 'Papyrio Hakkında' }, { type: 'separator' }, { label: 'Ayarlar…', accelerator: 'Cmd+,', click: send('settings') }, { type: 'separator' }, { role: 'hide', label: 'Papyrio’yu Gizle' }, { role: 'hideOthers', label: 'Diğerlerini Gizle' }, { type: 'separator' }, { role: 'quit', label: 'Papyrio’dan Çık' }] }] : []),
     { label: 'Dosya', submenu: [{ label: 'Kitap ekle…', accelerator: 'CmdOrCtrl+O', click: send('add') }, { label: 'Klasörden ekle…', accelerator: 'CmdOrCtrl+Shift+O', click: send('addFolder') }, { label: 'Kindle vurgularını al…', click: send('kindle') }, { type: 'separator' }, { label: 'Şimdi eşitle', accelerator: 'CmdOrCtrl+Shift+S', click: send('sync') }, ...(mac ? [] : [{ type: 'separator' }, { role: 'quit', label: 'Çık' }])] },
     { label: 'Düzen', submenu: [{ role: 'copy', label: 'Kopyala' }, { role: 'selectAll', label: 'Tümünü seç' }, { type: 'separator' }, { label: 'Kitapta ara', accelerator: 'CmdOrCtrl+F', click: send('find') }] },
     { label: 'Görünüm', submenu: [{ label: 'Kütüphane', accelerator: 'CmdOrCtrl+L', click: send('library') }, { label: 'Okuma ayarları', accelerator: 'CmdOrCtrl+T', click: send('quick') }, { type: 'separator' }, { label: 'Yakınlaştır / yazıyı büyüt', accelerator: 'CmdOrCtrl+=', registerAccelerator: false, click: send('zoomIn') }, { label: 'Uzaklaştır / yazıyı küçült', accelerator: 'CmdOrCtrl+-', registerAccelerator: false, click: send('zoomOut') }, { label: 'PDF’i sayfaya sığdır', accelerator: 'CmdOrCtrl+0', registerAccelerator: false, click: send('zoomFit') }, { type: 'separator' }, { role: 'togglefullscreen', label: 'Tam ekran' }, ...(process.env.OKUR_DEV ? [{ role: 'toggleDevTools' }] : [])] },
@@ -256,7 +256,11 @@ function menu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
+// The user-data folder keeps its original name ("Okur") so that existing libraries, sync state and Goodreads sessions stay where they are.
 app.setName('Okur');
+const dataDir = app.getPath('userData');
+app.setName('Papyrio');
+app.setPath('userData', dataDir);
 if (process.env.OKUR_DATA) app.setPath('userData', process.env.OKUR_DATA);
 app.whenReady().then(() => {
   protocol.handle('okur', handle);
