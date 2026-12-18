@@ -164,7 +164,7 @@ function onEvent(e) {
     case 'link': follow(e.href, e.external); break;
     case 'footnote': footnote(e.text, resolvePath(R.info.chapters[R.chapter], e.href)); break;
     case 'selection': if (R.tapTimer) { clearTimeout(R.tapTimer); R.tapTimer = null; } showSelection(e); break;
-    case 'selectionClear': hideSelection(); break;
+    case 'selectionClear': R.selection = null; hideSelection(); break;
     case 'highlight': editHighlight(e.id); break;
   }
 }
@@ -337,7 +337,7 @@ function tap(x) {
   // a double click on a word near the edge is a selection, not two page turns: the turn waits a moment and is dropped
   // when a second click or a selection arrives
   if (R.tapTimer) { clearTimeout(R.tapTimer); R.tapTimer = null; return; }
-  R.tapTimer = setTimeout(() => { R.tapTimer = null; if (R && !R.selection) turn(x > 0.73); }, 350);
+  R.tapTimer = setTimeout(() => { R.tapTimer = null; if (R) turn(x > 0.73); }, 350);
 }
 function onKey(e, fromFrame) {
   if (!R) return false;
