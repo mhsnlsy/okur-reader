@@ -50,6 +50,7 @@ import app.okur.KeyRouter
 import app.okur.OkurApp
 import app.okur.data.*
 import app.okur.engine.*
+import app.okur.engine.speech.SpeechState
 import app.okur.ui.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -150,7 +151,9 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
     val bookmarks by remember { dao.bookmarks(book.id) }.collectAsState(initial = emptyList())
     val pdfSettings by remember { app.prefs.pdf }.collectAsState(initial = PdfSettings())
     val appSettings by remember { app.prefs.app }.collectAsState(initial = AppSettings())
-    val speech = remember { Speech(context, controller, book.language) }
+    val speech = remember { Speech(context, controller, book.language, book.id, book.title) }
+    var speechSettings by remember { mutableStateOf(false) }
+    val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
     val appDark = MaterialTheme.colorScheme.surface.luminance() < .5f
     var hits by remember { mutableStateOf<List<SearchItem>>(emptyList()) }
     var hit by remember { mutableIntStateOf(-1) }
@@ -246,12 +249,14 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
             activity.window.attributes = activity.window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
         }
     }
-    speech.message?.let { LaunchedEffect(it) { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); speech.message = null } }
+    LaunchedEffect(speech.state) { if (speech.state == SpeechState.Error && speech.needsSetup) speechSettings = true }
+    if (speechSettings) SpeechSettingsDialog(speech, appSettings.speechRate, { rate -> app.scope.launch { app.prefs.setApp(appSettings.copy(speechRate = rate)) } }) { speechSettings = false; speech.message = null }
+    else speech.message?.let { LaunchedEffect(it) { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); speech.message = null } }
 
     BackHandler {
         when {
             controller.selection != null -> controller.clearSelection()
-            speech.active -> speech.stop()
+            speech.active -> speech.stopAll()
             hit >= 0 -> { hit = -1; controller.clearSearchResult(); controller.goBack() }
             controller.returnTo != null -> controller.goBack()
             else -> onBack()
@@ -276,7 +281,11 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                     title = book.title, author = book.author, bookmarked = here != null,
                     brightness = brightness ?: if (appSettings.brightness < 0) phoneBrightness else appSettings.brightness,
                     systemBrightness = brightness == null && appSettings.brightness < 0,
-                    onBack = onBack, onSpeak = { chrome = false; speech.start() }, onContents = { panel = Panel.TOC },
+                    onBack = onBack, onSpeak = {
+                        chrome = false
+                        if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                        speech.start()
+                    }, onContents = { panel = Panel.TOC },
                     onSettings = { panel = Panel.QUICK }, onInfo = { panel = Panel.INFO }, onSearch = { panel = Panel.SEARCH },
                     onBookmark = {
                         if (here != null) app.scope.launch { dao.delete(here) }
@@ -344,7 +353,7 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                         }
                     }
                 }
-                if (speech.active) SpeechBar(speech, appSettings.speechRate) { rate -> app.scope.launch { app.prefs.setApp(appSettings.copy(speechRate = rate)) } }
+                if (speech.active) SpeechBar(speech, appSettings.speechRate, { speechSettings = true }) { rate -> app.scope.launch { app.prefs.setApp(appSettings.copy(speechRate = rate)) } }
                 if (hit >= 0 && hit < hits.size) Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Sonuç ${hit + 1}/${hits.size}", Modifier.weight(1f).padding(start = 8.dp))

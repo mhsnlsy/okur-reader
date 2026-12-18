@@ -338,7 +338,7 @@ fun NoteDialog(text: String, note: String, color: String, onDismiss: () -> Unit,
 }
 
 @Composable
-fun SpeechBar(speech: Speech, rate: Float, onRate: (Float) -> Unit) {
+fun SpeechBar(speech: Speech, rate: Float, onSettings: () -> Unit, onRate: (Float) -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth().testTag("speechBar")) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ speech.skip(-1) }) { Icon(Icons.Default.SkipPrevious, "Önceki cümle") }
@@ -346,7 +346,8 @@ fun SpeechBar(speech: Speech, rate: Float, onRate: (Float) -> Unit) {
             IconButton({ speech.skip(1) }) { Icon(Icons.Default.SkipNext, "Sonraki cümle") }
             TextButton({ val next = listOf(0.75f, 1f, 1.25f, 1.5f, 2f); onRate(next[(next.indexOf(rate) + 1) % next.size]) }) { Text("${rate}x") }
             Spacer(Modifier.weight(1f))
-            IconButton({ speech.stop() }) { Icon(Icons.Default.Stop, "Sesli okumayı kapat") }
+            IconButton(onSettings) { Icon(Icons.Default.Settings, "Ses ayarları") }
+            IconButton({ speech.stopAll() }) { Icon(Icons.Default.Stop, "Sesli okumayı kapat") }
         }
     }
 }

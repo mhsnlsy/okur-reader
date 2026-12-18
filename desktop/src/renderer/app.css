@@ -221,3 +221,4 @@ button{cursor:pointer}
 .pdftbl{position:absolute;inset:0;pointer-events:none}
 .tbo{position:absolute;pointer-events:auto;cursor:move}
 .tb{position:absolute;left:50%;top:50%;box-sizing:border-box;padding:.35em .5em;color:#1a1a1a;line-height:1.25;white-space:pre-wrap;word-break:break-word;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+.ttsbar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px 8px; background: var(--panel, #fff); border: 1px solid var(--line, #ccc); border-radius: 22px; box-shadow: 0 4px 18px rgba(0,0,0,.25); z-index: 40; }

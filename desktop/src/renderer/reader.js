@@ -728,46 +728,177 @@ function footnote(text, link) {
 function closePop() { if (R && R.pop) { R.pop.remove(); R.pop = null; } }
 
 // ---------- text to speech ----------
-function toggleSpeaking() { if (R.speaking) stopSpeaking(); else startSpeaking(R.offset); }
+// One session at a time; every callback carries the session number it belongs to, so late events of an earlier utterance are ignored.
+// An empty chapter is never "the end of the book": a few are skipped, then reading stops with an error and the reader goes back.
+const TTS_MAX_EMPTY = 4;
+let TTS = { id: 0, state: 'idle', list: [], i: 0, empty: 0, bad: 0, spoke: false, origin: null, paused: false, bar: null };
+function ttsVoices() {
+  // macOS fills the voice list a moment after start; wait for voiceschanged instead of assuming it is ready
+  return new Promise((resolve) => {
+    const have = speechSynthesis.getVoices();
+    if (have.length) return resolve(have);
+    let done = false;
+    const finish = () => { if (done) return; done = true; speechSynthesis.removeEventListener('voiceschanged', finish); resolve(speechSynthesis.getVoices()); };
+    speechSynthesis.addEventListener('voiceschanged', finish);
+    setTimeout(finish, 2500);
+  });
+}
+function ttsLang() {
+  const raw = (R.info.language || '').replace('_', '-').trim();
+  const saved = localStorage.getItem('okur.ttslang.' + R.id);
+  return saved || (/^[a-zA-Z]{2,3}(-[a-zA-Z]{2,4})?$/.test(raw) ? raw : '');
+}
+function ttsPickVoice(voices, lang) {
+  const want = localStorage.getItem('okur.ttsvoice.' + lang.slice(0, 2).toLowerCase());
+  const same = voices.filter((v) => v.lang.toLowerCase().replace('_', '-').startsWith(lang.slice(0, 2).toLowerCase()));
+  return same.find((v) => v.name === want) || same.find((v) => v.lang.toLowerCase().replace('_', '-') === lang.toLowerCase()) || same[0] || null;
+}
+function toggleSpeaking() { if (TTS.state === 'speaking' || TTS.state === 'paused') stopSpeaking(); else startSpeaking(R.offset); }
 async function startSpeaking(from) {
   if (R.pdf) { toast('Sesli okuma PDF’lerde yok'); return; }
   if (!('speechSynthesis' in window)) { toast('Bu sistemde sesli okuma yok'); return; }
-  R.speaking = true; R.ttsBad = 0; $('#tts').classList.add('on');
-  const lang = (R.info.language || 'tr').slice(0, 2);
-  const run = (offset) => {
-    const list = JSON.parse(js(`JSON.stringify(MR.sentences(${offset | 0}))`) || '[]');
-    let i = 0;
-    const next = () => {
-      if (!R || !R.speaking) return;
-      if (i >= list.length) {
-        R.spoken = null; pushMarks();
-        if (R.chapter < R.info.chapters.length - 1) { R.waiting = () => run(0); loadChapter(R.chapter + 1, {}); } else stopSpeaking();
-        return;
-      }
-      const s = list[i++];
-      R.spoken = [s.s, s.e]; pushMarks();
-      if (s.s >= R.visibleEnd || s.s < R.offset) MR().goOffset(s.s);
-      const u = new SpeechSynthesisUtterance(s.t);
-      u.lang = lang === 'tr' ? 'tr-TR' : R.info.language || 'tr-TR'; u.rate = settings().speechRate || 1;
-      const v = speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(lang));
-      if (v) u.voice = v;
-      const t0 = Date.now();
-      // an engine that "finishes" without speaking would race through the whole book: stop after three in a row
-      const bad = () => { if (++R.ttsBad >= 3) { toast('Sesli okuma çalışmadı. Sistem Ayarları ▸ Erişilebilirlik ▸ Söylenen İçerik bölümünden Türkçe bir ses indir.', 6000); stopSpeaking(); return true; } return false; };
-      u.onend = () => { if (R && R.speaking && s.t.length >= 12 && Date.now() - t0 < Math.max(150, s.t.length * 6)) { if (bad()) return; } else if (R) R.ttsBad = 0; next(); };
-      u.onerror = (ev) => { if (!R || !R.speaking) return; if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) return; if (bad()) return; next(); };
-      speechSynthesis.speak(u);
-    };
-    next();
-  };
-  run(from);
+  if (TTS.state === 'starting' || TTS.state === 'speaking' || TTS.state === 'paused') return;   // pressing again never starts a second session
+  const id = ++TTS.id;
+  TTS = { id, state: 'starting', list: [], i: 0, empty: 0, bad: 0, spoke: false, origin: { chapter: R.chapter, offset: R.offset }, paused: false, bar: TTS.bar };
+  R.speaking = true; $('#tts').classList.add('on');
+  const lang = ttsLang();
+  if (!lang) { ttsFail('Kitabın dili bilinmiyor. Okuma dilini seç.', true); ttsDialog(); return; }
+  const voices = await ttsVoices();
+  if (id !== TTS.id) return;
+  const voice = ttsPickVoice(voices, lang);
+  if (!voice) { ttsFail(`“${lang}” için sistem sesi yok. Sistem Ayarları ▸ Erişilebilirlik ▸ Söylenen İçerik ▸ Sistem sesi ▸ Sesleri yönet bölümünden indir.`, true); return; }
+  TTS.voice = voice; TTS.lang = lang;
+  ttsBar();
+  ttsLoad(id, from);
 }
-function stopSpeaking() {
-  if (!R) return;
-  R.speaking = false; R.spoken = null;
+function ttsLoad(id, offset) {
+  if (id !== TTS.id) return;
+  let list = [];
+  // MR is called directly: the chapter's CSP forbids eval, so an eval-based call returned nothing and the old code took "nothing" for the end of the chapter
+  try { list = MR().sentences(offset | 0) || []; } catch (e) { return ttsFail('Metin okunamadı'); }
+  if (!list.length) {
+    if (++TTS.empty > TTS_MAX_EMPTY) return ttsFail(TTS.spoke ? 'Devamında okunacak metin yok' : 'Bu bölümlerde okunabilir metin bulunamadı');
+    return ttsNextChapter(id);
+  }
+  TTS.empty = 0; TTS.list = list; TTS.i = 0; TTS.state = 'speaking';
+  ttsSpeak(id);
+}
+function ttsNextChapter(id) {
+  if (R.chapter >= R.info.chapters.length - 1) { if (TTS.spoke) return ttsComplete(); return ttsFail('Bu konumdan sonra okunacak metin yok'); }
+  R.spoken = null; pushMarks();
+  R.waiting = () => ttsLoad(id, 0);
+  loadChapter(R.chapter + 1, {});
+}
+function ttsSpeak(id) {
+  if (id !== TTS.id || TTS.state !== 'speaking') return;
+  const s = TTS.list[TTS.i];
+  if (!s) return ttsNextChapter(id);
+  const parts = ttsSplit(s.t);
+  let k = 0;
+  const idx = TTS.i;
+  const t0 = Date.now();
+  const one = () => {
+    if (id !== TTS.id || TTS.i !== idx || TTS.state !== 'speaking') return;
+    if (k >= parts.length) { TTS.i++; return ttsSpeak(id); }
+    const text = parts[k++];
+    const u = new SpeechSynthesisUtterance(text);
+    try { u.voice = TTS.voice; } catch (e) { /* not a real voice object */ } u.lang = TTS.voice.lang; u.rate = settings().speechRate || 1;
+    u.onstart = () => {
+      if (id !== TTS.id || TTS.i !== idx) return;
+      TTS.spoke = true;
+      R.spoken = [s.s, s.e]; pushMarks();
+      if (s.s >= R.visibleEnd || s.s < R.offset) MR().goOffset(s.s);   // the reader only follows speech that really started
+    };
+    u.onend = () => {
+      if (id !== TTS.id || TTS.i !== idx || TTS.state !== 'speaking') return;
+      if (text.length >= 12 && Date.now() - t0 < Math.max(150, text.length * 6 * k)) { if (++TTS.bad >= 3) return ttsFail('Ses motoru metni seslendirmedi. Ses verisi yüklü olmayabilir.', true); } else TTS.bad = 0;
+      one();
+    };
+    u.onerror = (ev) => {
+      if (id !== TTS.id || TTS.i !== idx) return;
+      if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) return;
+      ttsFail('Seslendirme hatası' + (ev && ev.error ? ` (${ev.error})` : ''), true);
+    };
+    speechSynthesis.speak(u);
+  };
+  speechSynthesis.cancel();
+  one();
+}
+function ttsSplit(text) {   // no request is cut; long ones are split at spaces
+  const MAX = 400, out = []; let rest = text;
+  while (rest.length > MAX) { let c = rest.lastIndexOf(' ', MAX); if (c < MAX / 2) c = MAX; out.push(rest.slice(0, c).trim()); rest = rest.slice(c).trim(); }
+  if (rest) out.push(rest);
+  return out;
+}
+function ttsComplete() { ttsEnd('completed'); toast('Kitabın sonuna gelindi'); }
+function ttsFail(text, needsSetup) {
+  const was = TTS; ttsEnd('error');
+  // nothing was heard: the reader returns to where the button was pressed
+  if (!was.spoke && was.origin && R && (R.chapter !== was.origin.chapter)) { loadChapter(was.origin.chapter, { offset: was.origin.offset }); }
+  toast(text, 7000);
+  if (needsSetup) ttsDialog();
+}
+function ttsEnd(state) {
+  TTS.id++; TTS.state = state;
   try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
-  const t = $('#tts'); if (t) t.classList.remove('on');
-  if (!R.pdf && R.ready) pushMarks();
+  if (R) { R.speaking = false; R.spoken = null; const t = $('#tts'); if (t) t.classList.remove('on'); if (!R.pdf && R.ready) pushMarks(); }
+  if (TTS.bar) { TTS.bar.remove(); TTS.bar = null; }
+}
+function ttsPause() { if (TTS.state !== 'speaking') return; TTS.state = 'paused'; speechSynthesis.cancel(); ttsBar(); }
+function ttsResume() { if (TTS.state !== 'paused') return; TTS.state = 'speaking'; ttsBar(); const id = ++TTS.id; ttsSpeak(id); }
+function ttsSkip(step) {
+  if (TTS.state !== 'speaking' && TTS.state !== 'paused') return;
+  const id = ++TTS.id; speechSynthesis.cancel();
+  TTS.i = Math.max(0, Math.min(TTS.list.length, TTS.i + step));
+  if (TTS.state === 'speaking') ttsSpeak(id);
+}
+function stopSpeaking() { if (TTS.state === 'speaking' || TTS.state === 'paused' || TTS.state === 'starting') ttsEnd('stopped'); }   // stopping never moves the reader
+function ttsBar() {
+  if (TTS.bar) TTS.bar.remove();
+  const paused = TTS.state === 'paused';
+  TTS.bar = h('div', { class: 'ttsbar' },
+    h('button', { class: 'icon', title: 'Önceki cümle', onClick: () => ttsSkip(-1) }, '⏮'),
+    h('button', { class: 'icon', title: paused ? 'Devam' : 'Duraklat', onClick: () => (paused ? ttsResume() : ttsPause()) }, paused ? '▶' : '⏸'),
+    h('button', { class: 'icon', title: 'Sonraki cümle', onClick: () => ttsSkip(1) }, '⏭'),
+    h('button', { class: 'icon', title: 'Ses ayarları', onClick: ttsDialog }, '⚙'),
+    h('button', { class: 'icon', title: 'Kapat', onClick: stopSpeaking }, '■'));
+  root.append(TTS.bar);
+}
+async function ttsDialog() {
+  const voices = await ttsVoices();
+  const langs = [...new Set(voices.map((v) => v.lang.replace('_', '-')))].sort();
+  const cur = ttsLang();
+  const langSel = h('select', {}, h('option', { value: '' }, 'Dil seç…'), ...langs.map((l) => h('option', { value: l, selected: l.toLowerCase() === cur.toLowerCase() }, l)));
+  const voiceSel = h('select', {});
+  const fill = () => {
+    voiceSel.innerHTML = '';
+    const l = langSel.value;
+    const list = voices.filter((v) => l && v.lang.toLowerCase().replace('_', '-').startsWith(l.slice(0, 2).toLowerCase()));
+    if (!list.length) voiceSel.append(h('option', { value: '' }, l ? 'Bu dil için ses yok — Sistem Ayarları ▸ Erişilebilirlik ▸ Söylenen İçerik' : 'Önce dil seç'));
+    const saved = l && localStorage.getItem('okur.ttsvoice.' + l.slice(0, 2).toLowerCase());
+    list.forEach((v) => voiceSel.append(h('option', { value: v.name, selected: v.name === saved }, `${v.name} (${v.lang})${v.localService ? '' : ' · internet'}`)));
+  };
+  langSel.onchange = fill; fill();
+  const preview = () => {
+    const v = voices.find((x) => x.name === voiceSel.value) || ttsPickVoice(voices, langSel.value || 'en');
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(langSel.value.startsWith('tr') ? 'Merhaba, bu sesli okuma için bir örnek cümledir.' : 'Hello, this is a sample sentence for reading aloud.');
+    if (v) { try { u.voice = v; } catch (e) { /* ignore */ } u.lang = v.lang; }
+    u.rate = settings().speechRate || 1; u.onerror = (e) => toast('Örnek çalınamadı' + (e && e.error ? ` (${e.error})` : ''));
+    speechSynthesis.speak(u);
+  };
+  const box = h('div', { class: 'pop', style: { left: '50%', top: '80px', transform: 'translateX(-50%)', width: 'min(460px,92vw)', zIndex: 50 } },
+    h('b', {}, 'Sesli okuma ayarları'),
+    h('p', {}, 'Okuma dili', h('br'), langSel), h('p', {}, 'Ses', h('br'), voiceSel),
+    h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } },
+      h('button', { onClick: preview }, 'Dinle'),
+      h('button', { onClick: () => { speechSynthesis.cancel(); box.remove(); } }, 'Vazgeç'),
+      h('button', { onClick: () => {
+        speechSynthesis.cancel();
+        if (langSel.value) { localStorage.setItem('okur.ttslang.' + R.id, langSel.value); if (voiceSel.value) localStorage.setItem('okur.ttsvoice.' + langSel.value.slice(0, 2).toLowerCase(), voiceSel.value); }
+        box.remove();
+      } }, 'Kaydet')));
+  root.append(box);
 }
 
 // ---------- PDF ----------
