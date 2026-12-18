@@ -93,7 +93,9 @@ function build() {
     h('button', { class: 'icon', title: 'Okuma ayarları (⌘T)', onClick: (e) => quick(e.currentTarget), style: { fontFamily: 'Georgia,serif', fontWeight: 700 } }, 'Aa'),
     h('button', { class: 'icon', title: 'Kitap bilgisi', onClick: () => panel('info') }, 'ⓘ'));
   R.el.bottom = h('div', { class: 'rbar bottom' }, R.el.seek, h('div', { class: 'seekrow' }, R.el.seekL, h('div', { class: 'spacer', style: { flex: 1 } }), R.el.seekR));
-  root.replaceChildren(R.el.stage, R.el.status, R.el.pbar, R.el.top, R.el.bottom);
+  R.el.prev = h('button', { class: 'navbtn left', title: 'Önceki sayfa', onClick: () => turn(false) }, '‹');
+  R.el.next = h('button', { class: 'navbtn right', title: 'Sonraki sayfa', onClick: () => turn(true) }, '›');
+  root.replaceChildren(R.el.stage, R.el.status, R.el.pbar, R.el.prev, R.el.next, R.el.top, R.el.bottom);
   document.addEventListener('keydown', onKey, true);
   document.addEventListener('mousemove', onMouse, true);
   document.addEventListener('wheel', onWheelTop, { capture: true, passive: false });
@@ -160,6 +162,7 @@ function onEvent(e) {
       break;
     case 'page': if (R.ready) update(e); break;
     case 'tap': tap(e.x); break;
+    case 'dbltap': if (R.tapTimer) { clearTimeout(R.tapTimer); R.tapTimer = null; } break;
     case 'swipe': turn(e.dir > 0); break;
     case 'link': follow(e.href, e.external); break;
     case 'footnote': footnote(e.text, resolvePath(R.info.chapters[R.chapter], e.href)); break;
@@ -333,11 +336,8 @@ export async function turn(forward) {
 function tap(x) {
   if (R.panel) { closePanel(); return; }
   if (R.pop) { closePop(); return; }
-  if (x >= 0.27 && x <= 0.73) { setBars(!R.bars); return; }
-  // a double click on a word near the edge is a selection, not two page turns: the turn waits a moment and is dropped
-  // when a second click or a selection arrives
-  if (R.tapTimer) { clearTimeout(R.tapTimer); R.tapTimer = null; return; }
-  R.tapTimer = setTimeout(() => { R.tapTimer = null; if (R) turn(x > 0.73); }, 350);
+  // page turns come from the fixed arrow buttons, keys and swipes; a click on the text only shows or hides the bars (so a double click on a word is just a selection)
+  setBars(!R.bars);
 }
 function onKey(e, fromFrame) {
   if (!R) return false;

@@ -227,3 +227,6 @@ button{cursor:pointer}
 .ttsbar button:hover{background:var(--surface2)}
 .ttssel{width:100%;padding:8px 10px;font:inherit;color:var(--text);background:var(--surface2);border:1px solid var(--line);border-radius:10px}
 .mac .stage{top:30px}
+.navbtn{position:absolute;top:50%;transform:translateY(-50%);z-index:9;width:34px;height:84px;border:0;border-radius:12px;background:color-mix(in srgb,var(--surface) 55%,transparent);color:var(--text);font-size:30px;line-height:1;opacity:.35;cursor:pointer;display:grid;place-items:center;padding:0 0 4px}
+.navbtn:hover{opacity:.95}
+.navbtn.left{left:6px}.navbtn.right{right:6px}

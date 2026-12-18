@@ -273,6 +273,8 @@
   }, { passive: true });
 
   document.addEventListener('click', function (ev) {
+    // the second click of a double click is not a tap; the host drops the page turn the first click started
+    if (ev.detail > 1) { emit('dbltap', {}); return; }
     if (hadSelection) { hadSelection = false; MR.clearSelection(); return; }
     if (hasSelection()) return;
     var el = ev.target.nodeType === 1 ? ev.target : ev.target.parentElement;
@@ -296,6 +298,7 @@
     }
     var mark = el && el.closest('mr-h.mr-hl');
     if (mark) { emit('highlight', { id: Number(mark.getAttribute('data-id')) }); return; }
+    // the second click of a double click is not a tap; the host drops the page turn the first click started
     emit('tap', { x: ev.clientX / window.innerWidth, y: ev.clientY / window.innerHeight });
   });
 
