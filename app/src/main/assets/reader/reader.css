@@ -1,0 +1,15 @@
+html, body { margin: 0 !important; padding: 0 !important; width: 100% !important; height: 100% !important; overflow: hidden !important; -webkit-text-size-adjust: none; -webkit-tap-highlight-color: transparent; }
+#mr-view { position: fixed !important; top: var(--mr-mt, 20px); bottom: var(--mr-mb, 16px); left: 0; right: 0; overflow: hidden; }
+#mr-flow { position: relative; height: 100%; margin: 0 0 0 var(--mr-ml, 24px) !important; padding: 0 !important;
+  width: calc(100vw - var(--mr-ml, 24px) - var(--mr-mr, 24px)) !important;
+  column-width: calc(100vw - var(--mr-ml, 24px) - var(--mr-mr, 24px)); column-gap: calc(var(--mr-ml, 24px) + var(--mr-mr, 24px));
+  column-fill: auto; overflow-wrap: break-word; visibility: hidden; }
+body.mr-on #mr-flow { visibility: visible; }
+:where(#mr-flow) img, :where(#mr-flow) svg { height: auto; }
+#mr-flow img, #mr-flow svg { max-width: 100% !important; max-height: calc(100vh - var(--mr-mt, 20px) - var(--mr-mb, 16px) - 4px) !important; object-fit: contain; break-inside: avoid; }
+#mr-flow table { max-width: 100%; }
+#mr-flow pre { white-space: pre-wrap; }
+:where(#mr-flow) h1, :where(#mr-flow) h2, :where(#mr-flow) h3 { break-after: avoid; hyphens: manual; }
+mr-h { color: inherit; }
+mr-h.mr-note { border-bottom: 2px dashed currentColor; }
+mr-h.mr-tts { background: rgba(103, 80, 164, .30) !important; }

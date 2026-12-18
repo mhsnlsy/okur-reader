@@ -1,0 +1,1114 @@
+import { h, $, call, state, refresh, settings, setSettings, toast, menu, menuAt, dialog, confirmBox, field, toggle, segmented, slider, select, percent, clamp, durText, highlightsTextDialog } from './core.js';
+import { quickPanel, advancedDialog } from './advanced.js';
+
+const root = $('#reader');
+const SPEED = { SLOW: 600, NORMAL: 320, FAST: 160 };
+const COLORS = ['#FFD54F', '#81C784', '#64B5F6', '#F48FB1'];
+let R = null; // the open book
+
+export const readerOpen = () => !!R;
+
+// ---------- paths ----------
+function resolvePath(base, href) {
+  const hash = href.indexOf('#');
+  const file = hash < 0 ? href : href.slice(0, hash);
+  const frag = hash < 0 ? '' : href.slice(hash);
+  if (!file) return base.split('#')[0] + frag;
+  const parts = base.split('#')[0].split('/'); parts.pop();
+  for (const seg of decodeURIComponent(file).split('/')) {
+    if (seg === '..') parts.pop(); else if (seg !== '.' && seg !== '') parts.push(seg);
+  }
+  return parts.join('/') + frag;
+}
+const parseLoc = (s, max) => { const p = String(s || '').split(':'); return [clamp(parseInt(p[0], 10) || 0, 0, max), parseInt(p[1], 10) || 0, parseInt(p[2], 10) || 0]; };
+
+// ---------- open / close ----------
+export async function openReader(id) {
+  if (R) closeReader(true);
+  const info = await call('openBook', id);
+  const config = JSON.parse(JSON.stringify(settings().reader));
+  R = {
+    id, info, config, pdf: info.type === 'PDF', startedAt: Date.now(), origin: null, bars: true, serial: 0, ready: false, waiting: null,
+    chapter: 0, offset: 0, page: 0, pages: 1, visibleEnd: 0, counts: [], countingKey: '', countingChapter: -1, visited: new Set(), highlights: info.highlights.slice(), bookmarks: info.bookmarks.slice(),
+    searchMark: null, spoken: null, speaking: false, panel: null, selection: null, lastSave: 0, wheel: { acc: 0, until: 0 }, position: null, lastLocation: info.location || '',
+  };
+  build();
+  document.documentElement.requestFullscreen && null;
+  root.classList.remove('hidden');
+  state.view = 'reader';
+  applyTheme();
+  if (R.pdf) await openPdf(); else openReflow();
+  flashBars();
+}
+
+export function closeReader(silent) {
+  if (!R) return;
+  stopSpeaking();
+  flushPosition();
+  const spent = Date.now() - R.startedAt;
+  if (spent > 5000 && R.lastLocation) call('addHistory', R.id, R.lastLocation, spent);
+  if (R.info.token) call('closeBook', R.info.token);
+  clearTimeout(R.hideTimer);
+  document.removeEventListener('keydown', onKey, true);
+  document.removeEventListener('mousemove', onMouse, true);
+  document.removeEventListener('wheel', onWheelTop, { capture: true });
+  R = null;
+  root.replaceChildren();
+  root.classList.add('hidden');
+  state.view = 'library';
+  if (!silent) window.__showLibrary();
+}
+
+// ---------- UI skeleton ----------
+function palette() {
+  const r = R.config.reader;
+  return (r.palettes && r.palettes[r.theme]) || state.snap.meta.PALETTES[r.theme === 'SEPIA' || r.theme === 'NIGHT' ? r.theme : 'DAY'];
+}
+function applyTheme() {
+  const p = palette();
+  root.style.setProperty('--rbg', p.background);
+  root.style.setProperty('--rfg', p.text);
+  if (R.config.reader.theme === 'IMAGE' && R.config.reader.backgroundImage) root.style.backgroundImage = `url("okur://local/_bg/${encodeURIComponent(R.config.reader.backgroundImage)}")`, root.style.backgroundSize = 'cover';
+  else root.style.backgroundImage = '';
+  if (R.pdf) pdfTheme();
+}
+
+function build() {
+  const i = R.info;
+  R.el = {
+    stage: h('div', { class: 'stage' }),
+    title: h('b', null, i.title), sub: h('span', null, i.author || ''),
+    seek: h('input', { type: 'range', class: 'seek', min: 0, max: 1000, step: 1, value: 0, onInput: (e) => { const f = e.target.value / 1000; R.el.seekL.textContent = seekLabel(f); R.seeking = true; }, onChange: (e) => { R.seeking = false; seekTo(e.target.value / 1000); } }),
+    seekL: h('span', null, ''), seekR: h('span', { title: 'Sayfaya veya yüzdeye git (⌘G)', style: { cursor: 'pointer' }, onClick: () => jumpDialog() }, ''),
+    status: h('div', { class: 'status' }), pbar: h('div', { class: 'pbar' }, h('i')),
+    mark: h('button', { class: 'icon', title: 'Yer imi ekle (⌘B)', onClick: toggleBookmark }, '☆'),
+  };
+  R.el.top = h('div', { class: 'rbar top drag' },
+    h('button', { class: 'icon', title: 'Kütüphane (Esc)', onClick: () => closeReader() }, '‹'),
+    h('div', { class: 'ttl' }, R.el.title, R.el.sub),
+    h('button', { class: 'icon', title: 'Ara (⌘F)', onClick: () => panel('search') }, '⌕'),
+    h('button', { class: 'icon', title: 'İçindekiler, yer imleri, notlar', onClick: () => panel('contents') }, '☰'),
+    R.el.mark,
+    h('button', { class: 'icon', title: 'Sesli oku', onClick: toggleSpeaking, id: 'tts' }, '🔊'),
+    h('button', { class: 'icon', title: 'Okuma ayarları (⌘T)', onClick: (e) => quick(e.currentTarget), style: { fontFamily: 'Georgia,serif', fontWeight: 700 } }, 'Aa'),
+    h('button', { class: 'icon', title: 'Kitap bilgisi', onClick: () => panel('info') }, 'ⓘ'));
+  R.el.bottom = h('div', { class: 'rbar bottom' }, R.el.seek, h('div', { class: 'seekrow' }, R.el.seekL, h('div', { class: 'spacer', style: { flex: 1 } }), R.el.seekR));
+  root.replaceChildren(R.el.stage, R.el.status, R.el.pbar, R.el.top, R.el.bottom);
+  document.addEventListener('keydown', onKey, true);
+  document.addEventListener('mousemove', onMouse, true);
+  document.addEventListener('wheel', onWheelTop, { capture: true, passive: false });
+  window.__okurKey = (e) => onKey(e, true);
+  window.__okurWheel = (e) => onWheel(e);
+  window.__okurContext = (e) => { };
+  window.__okur = (json, win) => { if (!R) return; try { const m = JSON.parse(json); if (win === (R.counter && R.counter.contentWindow)) counterEvent(m); else onEvent(m); } catch (err) { console.error(err); } };
+}
+
+function flashBars() { setBars(true); clearTimeout(R.hideTimer); R.hideTimer = setTimeout(() => setBars(false), 2600); }
+function setBars(on) {
+  if (!R) return;
+  R.bars = on;
+  R.el.top.classList.toggle('off', !on);
+  R.el.bottom.classList.toggle('off', !on);
+  if (R.ptools) R.ptools.classList.toggle('off', !on);
+}
+function onMouse(e) {
+  if (!R || R.panel) return;
+  const y = e.clientY;
+  if (y < 64 || y > innerHeight - 74) { setBars(true); clearTimeout(R.hideTimer); R.hideTimer = setTimeout(() => R && !R.panel && setBars(false), 2600); }
+}
+
+// ---------- reflowable books ----------
+function chapterUrl(c) {
+  const p = R.info.chapters[c].split('/').map(encodeURIComponent).join('/');
+  return `okur://local/book/${R.info.token}/${p}?v=${R.serial++}`;
+}
+function openReflow() {
+  const i = R.info;
+  R.counts = new Array(i.chapters.length).fill(-1);
+  const [c, o] = parseLoc(i.location, i.chapters.length - 1);
+  R.chapter = c; R.pending = { offset: o };
+  R.frame = h('iframe', { src: 'about:blank' });
+  R.counter = h('iframe', { class: 'counter', src: 'about:blank' });
+  R.el.stage.append(R.counter, R.frame);
+  R.frame.addEventListener('load', () => attachFrame());
+  loadChapter(c, R.pending);
+  R.el.stage.style.background = 'transparent';
+  clock();
+}
+function loadChapter(c, start) {
+  R.chapter = clamp(c, 0, R.info.chapters.length - 1);
+  R.pending = start; R.ready = false; R.selection = null; hideSelection();
+  R.frame.src = chapterUrl(R.chapter);
+}
+function attachFrame() {
+  const w = R.frame.contentWindow;
+  if (!w || w.location.href === 'about:blank') return;
+  try {
+    w.document.addEventListener('mousemove', (e) => onMouse({ clientY: e.clientY }));
+  } catch (e) { /* cross origin: ignore */ }
+}
+const js = (code) => { try { return R.frame.contentWindow.eval(code); } catch (e) { return undefined; } };
+const MR = () => R.frame.contentWindow.MR;
+
+function onEvent(e) {
+  switch (e.type) {
+    case 'loaded': MR().start(R.pending || {}); break;
+    case 'ready':
+      R.ready = true; update(e); pushMarks(); setEffect();
+      if (!R.countingKey) recount();
+      if (R.waiting) { const w = R.waiting; R.waiting = null; requestAnimationFrame(() => w(true)); }
+      break;
+    case 'page': if (R.ready) update(e); break;
+    case 'tap': tap(e.x); break;
+    case 'swipe': turn(e.dir > 0); break;
+    case 'link': follow(e.href, e.external); break;
+    case 'footnote': footnote(e.text, resolvePath(R.info.chapters[R.chapter], e.href)); break;
+    case 'selection': showSelection(e); break;
+    case 'selectionClear': hideSelection(); break;
+    case 'highlight': editHighlight(e.id); break;
+  }
+}
+function update(e) {
+  R.page = e.page; R.pages = e.pages; R.offset = e.offset; R.visibleEnd = e.visibleEnd == null ? e.offset : e.visibleEnd;
+  if (R.countingKey) R.counts[R.chapter] = R.pages;
+  publish();
+}
+function estimate(i, perPage) { return R.counts[i] > 0 ? R.counts[i] : Math.max(1, Math.ceil(R.info.lengths[i] / perPage)); }
+function publish() {
+  const i = R.info, n = i.chapters.length;
+  const perPage = Math.max(150, (i.lengths[R.chapter] || 1) / R.pages);
+  let before = 0; for (let k = 0; k < R.chapter; k++) before += estimate(k, perPage);
+  let after = 0; for (let k = R.chapter + 1; k < n; k++) after += estimate(k, perPage);
+  const total = before + R.pages + after;
+  const atEnd = R.chapter === n - 1 && R.page === R.pages - 1;
+  const progress = atEnd ? 1 : progressOf(R.chapter, R.offset);
+  const exact = R.counts.every((x) => x > 0);
+  const toc = i.toc;
+  let title = '';
+  for (const t of toc) { const [c, o] = parseLoc(t.location, n - 1); if (c < R.chapter || (c === R.chapter && o < Math.max(R.visibleEnd, R.offset + 1))) title = t.title; }
+  R.position = { location: `${R.chapter}:${R.offset}`, progress, page: before + R.page + 1, total, approx: !exact, title };
+  R.lastLocation = R.position.location;
+  paintStatus();
+  schedulePositionSave();
+}
+const progressOf = (c, off) => { const s = R.info.starts, total = Math.max(s[s.length - 1], 1); return clamp((s[clamp(c, 0, s.length - 2)] + off) / total, 0, 1); };
+function locate(f) {
+  const s = R.info.starts, total = Math.max(s[s.length - 1], 1);
+  const at = Math.min(Math.floor(clamp(f, 0, 1) * total), total - 1);
+  let c = 0; while (c < s.length - 2 && s[c + 1] <= at) c++;
+  return [c, at - s[c]];
+}
+function resolveLink(path) {
+  const h2 = path.indexOf('#');
+  const file = h2 < 0 ? path : path.slice(0, h2);
+  const c = R.info.chapters.indexOf(file);
+  if (c < 0) return null;
+  const id = h2 < 0 ? '' : path.slice(h2 + 1);
+  return [c, (R.info.anchors[c] || {})[id] || 0, id];
+}
+
+function paintStatus() {
+  const p = R.position, r = R.config.reader;
+  if (!p) return;
+  const pg = p.page, tot = p.total;
+  R.el.sub.textContent = p.title || R.info.author || '';
+  R.el.seekL.textContent = R.pdf ? `Sayfa ${pg}` : (r.indicator === 'PERCENT' ? percent(p.progress) : r.indicator === 'CHAPTERS' ? `Bölüm ${R.chapter + 1} / ${R.info.chapters.length}` : `Sayfa ${pg}${p.approx ? '~' : ''}`);
+  R.el.seekR.textContent = R.pdf ? `${tot} sayfa` : `${percent(p.progress)} · ${tot}${p.approx ? '~' : ''} sayfa`;
+  if (!R.seeking) R.el.seek.value = Math.round(p.progress * 1000);
+  const show = r.showNavBar;
+  R.el.status.style.display = show ? 'flex' : 'none';
+  R.el.status.style.height = (r.navBarHeight || 22) + 'px';
+  R.el.status.style.color = r.navTextColor || palette().text;
+  R.el.status.replaceChildren(h('span', null, R.pdf ? '' : (p.title || '')), h('span', null, [r.showTime ? new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) : '', r.showPageNumbers ? (r.indicator === 'PERCENT' ? percent(p.progress) : `${pg} / ${tot} · ${percent(p.progress)}`) : ''].filter(Boolean).join('   ')));
+  R.el.pbar.style.display = r.showProgress ? 'block' : 'none';
+  R.el.pbar.style.height = (r.progressHeight || 2) + 'px';
+  R.el.pbar.firstChild.style.cssText = `width:${p.progress * 100}%;background:${r.progressColor || '#A8905F'}`;
+  const marked = isBookmarked();
+  R.el.mark.textContent = marked ? '★' : '☆';
+  R.el.mark.classList.toggle('on', marked);
+  paintBack();
+}
+const clock = () => { setInterval(() => R && R.position && paintStatus(), 30000); };
+
+// ---------- saving ----------
+function schedulePositionSave() {
+  clearTimeout(R.saveTimer);
+  R.saveTimer = setTimeout(flushPosition, 500);
+}
+function flushPosition() {
+  if (!R || !R.position) return;
+  clearTimeout(R.saveTimer);
+  const p = R.position;
+  call('savePosition', R.id, p.location, p.progress, p.page, p.total);
+}
+
+// ---------- page turning ----------
+function setEffect() {
+  const r = R.config.reader, d = SPEED[r.speed] || 320;
+  try {
+    const flow = R.frame.contentDocument.getElementById('mr-flow');
+    flow.style.transition = r.effect === 'SLIDE' ? `transform ${d}ms cubic-bezier(.22,.7,.2,1)` : 'none';
+  } catch (e) { /* ignore */ }
+}
+function fade() {
+  const r = R.config.reader;
+  if (r.effect !== 'FADE') return;
+  try { R.frame.contentDocument.getElementById('mr-view').animate([{ opacity: 0.1 }, { opacity: 1 }], { duration: SPEED[r.speed] || 320 }); } catch (e) { /* ignore */ }
+}
+let curling = false;
+const sleepFrame = () => new Promise((r) => requestAnimationFrame(() => r()));
+async function loadImg(src) { const i = new Image(); i.src = src; await i.decode(); return i; }
+// Page curl: the old page is photographed, the page is turned underneath, and the photo is folded away on a canvas.
+async function curlTurn(forward) {
+  const box = R.frame.getBoundingClientRect();
+  const rect = { x: Math.round(box.left), y: Math.round(box.top), width: Math.round(box.width), height: Math.round(box.height) };
+  const old = await loadImg(await call('grab', rect));
+  const moved = forward ? MR().next() : MR().prev();
+  if (!moved) return false;
+  const dpr = devicePixelRatio || 1, W = rect.width, H = rect.height;
+  const cv = h('canvas', { width: Math.round(W * dpr), height: Math.round(H * dpr), style: { position: 'fixed', left: rect.x + 'px', top: rect.y + 'px', width: W + 'px', height: H + 'px', zIndex: 5, pointerEvents: 'none' } });
+  root.append(cv);
+  const ctx = cv.getContext('2d');
+  const paper = (() => { try { const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'); x.drawImage(old, 3, 3, 1, 1, 0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return `rgb(${d[0]},${d[1]},${d[2]})`; } catch (e) { return '#fff'; } })();
+  paintFold(ctx, W, H, dpr, old, forward ? null : old, 0, paper); // first frame: the old page, so nothing flickers
+  let top = old, under = null;
+  if (!forward) { await sleepFrame(); top = await loadImg(await call('grab', rect)); under = old; }
+  const dur = (SPEED[R.config.reader.speed] || 320) * 1.7;
+  const t0 = performance.now();
+  await new Promise((done) => {
+    const step = (now) => {
+      const t = Math.min(1, (now - t0) / dur), e = t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
+      paintFold(ctx, W, H, dpr, top, under, forward ? e : 1 - e, paper);
+      if (t < 1) requestAnimationFrame(step); else done();
+    };
+    requestAnimationFrame(step);
+  });
+  cv.remove();
+  return true;
+}
+// p = 0: the page lies flat; p = 1: it is turned away. The fold runs from the right edge to the left.
+function paintFold(ctx, W, H, dpr, top, under, p, paper) {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  if (under) ctx.drawImage(under, 0, 0, W, H);
+  const f = W * (1 - p);
+  if (f > 0) {
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, f, H); ctx.clip(); ctx.drawImage(top, 0, 0, W, H);
+    const fl = 2 * f - W;
+    if (fl > 0) { const g = ctx.createLinearGradient(fl - 26, 0, fl, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.26)'); ctx.fillStyle = g; ctx.fillRect(fl - 26, 0, 26, H); }
+    ctx.restore();
+  }
+  if (p > 0 && f < W) {
+    const left = Math.max(0, 2 * f - W);
+    if (f > 0) {
+      ctx.save(); ctx.beginPath(); ctx.rect(left, 0, f - left, H); ctx.clip();
+      ctx.fillStyle = paper || '#fff'; ctx.fillRect(left, 0, f - left, H);
+      ctx.globalAlpha = 0.28;
+      ctx.setTransform(-dpr, 0, 0, dpr, 2 * f * dpr, 0); ctx.drawImage(top, 0, 0, W, H);
+      ctx.globalAlpha = 1;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const g = ctx.createLinearGradient(f, 0, left, 0); g.addColorStop(0, 'rgba(0,0,0,0.02)'); g.addColorStop(0.35, 'rgba(0,0,0,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0.30)');
+      ctx.fillStyle = g; ctx.fillRect(left, 0, f - left, H);
+      ctx.restore();
+    }
+    const w = Math.min(46, W - f), g2 = ctx.createLinearGradient(f, 0, f + w, 0); g2.addColorStop(0, 'rgba(0,0,0,0.32)'); g2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save(); ctx.beginPath(); ctx.rect(f, 0, w, H); ctx.clip(); ctx.fillStyle = g2; ctx.fillRect(f, 0, w, H); ctx.restore();
+  }
+}
+export async function turn(forward) {
+  if (!R) return;
+  if (R.pdf) return pdfTurn(forward);
+  if (!R.ready || curling) return;
+  if (R.config.reader.effect === 'CURL') {
+    curling = true;
+    let done = false;
+    try { done = await curlTurn(forward); } catch (e) { done = false; try { window.okur.log("curl: " + (e && e.message)); } catch (x) { /* ignore */ } } finally { curling = false; }
+    if (done) { return; }
+  }
+  const moved = forward ? MR().next() : MR().prev();
+  if (moved) { fade(); return; }
+  if (forward && R.chapter < R.info.chapters.length - 1) { R.waiting = fade; loadChapter(R.chapter + 1, {}); }
+  else if (!forward && R.chapter > 0) { R.waiting = fade; loadChapter(R.chapter - 1, { last: true }); }
+}
+function tap(x) {
+  if (R.panel) { closePanel(); return; }
+  if (R.pop) { closePop(); return; }
+  if (x < 0.27) turn(false); else if (x > 0.73) turn(true); else setBars(!R.bars);
+}
+function onKey(e, fromFrame) {
+  if (!R) return false;
+  if (document.querySelector('#layer .scrim') && !fromFrame) return false;
+  const tag = (e.target && e.target.tagName) || '';
+  if (/INPUT|TEXTAREA|SELECT/.test(tag) && e.key !== 'Escape') return false;
+  const mod = e.metaKey || e.ctrlKey;
+  let handled = true;
+  if (e.key === 'ArrowRight' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey) || e.key === 'ArrowDown') turn(true);
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey) || e.key === 'ArrowUp') turn(false);
+  else if (e.key === 'Home') seekTo(0);
+  else if (e.key === 'End') seekTo(0.9999);
+  else if (e.key === 'Escape') { if (R.pop) closePop(); else if (R.panel) closePanel(); else if (R.selection) { clearSel(); } else if (R.origin) returnToOrigin(); else closeReader(); }
+  else if (mod && e.key === '[') { if (R.origin) returnToOrigin(); else closeReader(); }
+  else if (mod && e.key.toLowerCase() === 'f') panel('search');
+  else if (mod && e.key.toLowerCase() === 'g') jumpDialog();
+  else if (mod && e.key.toLowerCase() === 'b') toggleBookmark();
+  else if (mod && e.key.toLowerCase() === 't') quick(R.el.top.querySelector('button[title^="Okuma ayarları"]'));
+  else if (mod && e.key.toLowerCase() === 'l') closeReader();
+  else if (mod && (e.key === '=' || e.key === '+')) { if (R.pdf) pdfZoomStep(1.25); else changeFont(1); }
+  else if (mod && (e.key === '-' || e.key === '_')) { if (R.pdf) pdfZoomStep(1 / 1.25); else changeFont(-1); }
+  else if (mod && e.key === '0' && R.pdf) pdfZoomTo(1);
+  else handled = false;
+  if (handled && !fromFrame) e.preventDefault();
+  return handled;
+}
+function onWheelTop(e) { if (e.target.closest && e.target.closest('.sidepanel,.dialog,.menu,.pop')) return; onWheel(e); }
+function onWheel(e) {
+  if (!R || R.panel) return;
+  if (R.pdf) {
+    // pinch on the trackpad (and ctrl + wheel) arrives as a wheel event with ctrlKey set
+    if (e.ctrlKey || e.metaKey) { if (e.preventDefault) e.preventDefault(); pdfZoomAt(Math.exp(-Math.max(-40, Math.min(40, e.deltaY)) * 0.01), e.clientX, e.clientY); return; }
+    const w = R.wrap;
+    const scrollable = w && (w.scrollHeight > w.clientHeight + 2 || w.scrollWidth > w.clientWidth + 2);
+    if (scrollable) {
+      // a zoomed (or width fitted) page scrolls; only a push beyond its end turns the page
+      const atEnd = e.deltaY > 0 && w.scrollTop + w.clientHeight >= w.scrollHeight - 2, atStart = e.deltaY < 0 && w.scrollTop <= 1;
+      if (!atEnd && !atStart) { R.wheel.acc = 0; return; }
+      if (e.preventDefault) e.preventDefault();
+    }
+  }
+  const now = Date.now();
+  if (now < R.wheel.until) return;
+  const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+  R.wheel.acc += d;
+  clearTimeout(R.wheel.t);
+  R.wheel.t = setTimeout(() => { R.wheel.acc = 0; }, 160);
+  if (Math.abs(R.wheel.acc) > 55) { const fwd = R.wheel.acc > 0; R.wheel.acc = 0; R.wheel.until = now + 420; turn(fwd); }
+}
+function changeFont(dir) {
+  const r = R.config.reader;
+  r.fontSize = clamp(r.fontSize + dir, 10, 40);
+  applyConfig(true);
+}
+
+// ---------- navigation helpers and jump back ----------
+function markOrigin() {
+  if (R.origin || !R.position) return;
+  R.origin = { location: R.position.location, page: R.position.page, pdf: R.pdf ? R.page : null };
+  paintBack();
+}
+function paintBack() {
+  let chip = R.el.back;
+  if (!R.origin) { if (chip) { chip.remove(); R.el.back = null; } return; }
+  const label = `Sayfa ${R.origin.page} · geri dön`;
+  if (!chip) {
+    chip = R.el.back = h('div', { class: 'back' }, h('button', { onClick: returnToOrigin }, label), h('button', { title: 'Kapat', onClick: () => { R.origin = null; paintBack(); } }, '✕'));
+    root.append(chip);
+  } else chip.firstChild.textContent = label;
+}
+function returnToOrigin() {
+  const o = R.origin; R.origin = null; paintBack();
+  if (o) goLocation(o.location, true);
+}
+export function goLocation(loc, noMark) {
+  if (R.pdf) { const p = parseInt(String(loc).split(':')[0], 10) || 0; if (!noMark) markOrigin(); return pdfGo(p); }
+  const [c, o] = parseLoc(loc, R.info.chapters.length - 1);
+  if (!noMark) markOrigin();
+  jump(c, { offset: o });
+}
+function jump(c, start) {
+  if (c === R.chapter && R.ready) { if (start.anchor) MR().goAnchor(start.anchor); else MR().goOffset(start.offset || 0); }
+  else loadChapter(c, start);
+}
+function seekTo(f) {
+  if (!R) return;
+  markOrigin();
+  if (R.pdf) return pdfGo(Math.floor(clamp(f, 0, 0.9999) * R.pdfDoc.numPages));
+  const [c, o] = locate(f);
+  jump(c, { offset: o });
+}
+function seekLabel(f) {
+  if (R.pdf) return `Sayfa ${Math.floor(f * R.pdfDoc.numPages) + 1}`;
+  const p = R.position;
+  return p ? `Sayfa ${Math.max(1, Math.round(f * p.total))}${p.approx ? '~' : ''} · ${percent(f)}` : percent(f);
+}
+function follow(href, external) {
+  if (external) { call('openExternal', href); return; }
+  const path = resolvePath(R.info.chapters[R.chapter], href);
+  const t = resolveLink(path);
+  if (!t) return;
+  remember(path);
+  markOrigin();
+  jump(t[0], { offset: t[1], anchor: t[2] || null });
+}
+function remember(link) { if (R.visited.has(link)) return; R.visited.add(link); call('setVisited', R.id, R.info.token, [...R.visited]); }
+function jumpDialog() {
+  if (!R || !R.position) return;
+  // Sayfa ya da yüzde yazılır; hangisine en son dokunulduysa o kullanılır (ör. Kindle'daki "%42" için).
+  const total = R.position.total;
+  const box = { width: '120px', padding: '8px', border: '1px solid var(--line)', borderRadius: '9px', background: 'var(--surface)' };
+  let by = 'page';
+  const pageIn = h('input', { type: 'number', min: 1, max: total, value: R.position.page, style: box, onInput: () => { by = 'page'; const n = clamp(parseInt(pageIn.value, 10) || 1, 1, total); pctIn.value = Math.round((n - 1) / Math.max(total - 1, 1) * 100); }, onKeydown: (e) => { if (e.key === 'Enter') run(); } });
+  const pctIn = h('input', { type: 'number', min: 0, max: 100, step: 1, value: Math.round(R.position.progress * 100), style: box, onInput: () => { by = 'pct'; const f = clamp((parseFloat(String(pctIn.value).replace(',', '.')) || 0) / 100, 0, 1); pageIn.value = Math.min(total, Math.floor(f * total) + 1); }, onKeydown: (e) => { if (e.key === 'Enter') run(); } });
+  let closeFn = () => {};
+  const run = () => {
+    closeFn();
+    if (by === 'pct') {
+      const f = clamp((parseFloat(String(pctIn.value).replace(',', '.')) || 0) / 100, 0, 1);
+      seekTo(Math.min(f, 0.9999));
+    } else {
+      const n = clamp(parseInt(pageIn.value, 10) || 1, 1, total);
+      if (R.pdf) { markOrigin(); pdfGo(n - 1); } else seekTo(n === 1 ? 0 : (n - 0.5) / total);
+    }
+  };
+  closeFn = dialog({ title: 'Sayfaya veya yüzdeye git', build: (body) => {
+    body.append(field(`Sayfa (1 – ${total})`, pageIn), field('Yüzde (%)', pctIn, 'Kindle’da “%42” yazan yere gitmek için yüzdeyi yaz.'));
+    setTimeout(() => { pageIn.focus(); pageIn.select(); }, 30);
+  }, buttons: [{ label: 'Git', kind: 'primary', run }] });
+}
+
+// ---------- page counting in a hidden frame ----------
+function layoutKey() {
+  const r = R.config.reader, s = R.frame;
+  return JSON.stringify([s.clientWidth, s.clientHeight, r.fontFamily, r.fontVariant, r.fontSize, r.lineSpacing, r.paragraphSpacing, r.firstLineIndent, r.align, r.hyphenation, r.useBookCss, r.userOverridesBook, r.marginLeft, r.marginRight, r.marginTop, r.marginBottom, R.config.styles]);
+}
+function recount() {
+  if (!R || R.pdf) return;
+  const key = layoutKey();
+  if (key === R.countingKey) return;
+  R.countingKey = key;
+  R.counts = new Array(R.info.chapters.length).fill(-1);
+  if (R.ready) R.counts[R.chapter] = R.pages;
+  countNext(0);
+}
+function countNext(from) {
+  let next = -1;
+  for (let k = from; k < R.counts.length; k++) if (R.counts[k] < 0) { next = k; break; }
+  R.countingChapter = next;
+  if (next < 0) { R.counter.src = 'about:blank'; publish(); return; }
+  R.counter.src = chapterUrl(next);
+}
+function counterEvent(e) {
+  const c = R.countingChapter;
+  if (c < 0) return;
+  if (e.type === 'loaded') R.counter.contentWindow.MR.start({});
+  else if (e.type === 'ready') { R.counts[c] = e.pages; if (c % 8 === 7) publish(); countNext(c + 1); }
+}
+addEventListener('resize', () => { if (R && !R.pdf) { clearTimeout(R.rz); R.rz = setTimeout(() => { R.countingKey = ''; recount(); }, 700); } if (R && R.pdf) pdfRender(); });
+
+// ---------- configuration ----------
+let saveCfg = null;
+export async function applyConfig(structural) {
+  if (!R) return;
+  const old = R.applied || {};
+  R.applied = JSON.parse(JSON.stringify(R.config.reader));
+  applyTheme();
+  clearTimeout(saveCfg);
+  saveCfg = setTimeout(() => call('setSettings', { reader: R ? R.config : null }), 400);
+  if (R.pdf) { pdfRender(); return; }
+  await call('setSessionConfig', R.info.token, R.config);
+  const o = old, r = R.config.reader;
+  if (R.ready && o.useBookCss !== undefined && (o.useBookCss !== r.useBookCss || o.userOverridesBook !== r.userOverridesBook || o.hyphenation !== r.hyphenation)) {
+    loadChapter(R.chapter, { offset: R.offset });
+  } else if (R.ready) {
+    const { css, fonts } = await call('cssFor', R.info.token, R.config);
+    MR().setStyle(css, fonts);
+    setEffect();
+  }
+  clearTimeout(R.recountTimer);
+  R.recountTimer = setTimeout(() => { R.countingKey = ''; recount(); }, 900);
+  paintStatus();
+}
+
+function quick(anchor) {
+  if (R.panel === 'quick') { closePanel(); return; }
+  closePanel();
+  R.panel = 'quick';
+  const pop = quickPanel({ R, config: () => R.config, apply: applyConfig, advanced: () => { closePanel(); advancedDialog({ R, config: () => R.config, apply: applyConfig, pdf: R.pdf }); }, close: closePanel, snap: state.snap });
+  root.append(pop);
+  R.panelEl = pop;
+}
+
+// ---------- panels: search, contents, info ----------
+function closePanel() { if (!R) return; if (R.panelEl) R.panelEl.remove(); R.panelEl = null; R.panel = null; clearSearchMark(); }
+function panel(kind) {
+  if (!R) return;
+  const same = R.panel === kind;
+  closePanel();
+  if (same) return;
+  R.panel = kind;
+  setBars(true);
+  const side = h('div', { class: 'sidepanel' });
+  R.panelEl = side;
+  root.append(side);
+  const title = { search: 'Kitapta ara', contents: 'İçindekiler', info: 'Kitap bilgisi' }[kind];
+  side.append(h('header', null, h('h2', null, title), h('button', { class: 'icon', onClick: closePanel }, '✕')));
+  const body = h('div', { class: 'body' });
+  side.append(body);
+  if (kind === 'search') searchPanel(body);
+  else if (kind === 'contents') contentsPanel(side, body);
+  else infoPanel(body);
+}
+function searchPanel(body) {
+  const results = h('div');
+  const run = async () => {
+    const q = inp.value.trim();
+    if (q.length < 2) { results.replaceChildren(h('p', { class: 'note', style: { padding: '0 10px' } }, 'En az iki harf yaz.')); return; }
+    results.replaceChildren(h('p', { class: 'note', style: { padding: '0 10px' } }, 'Aranıyor…'));
+    const hits = R.pdf ? await pdfSearch(q) : await call('search', R.info.token, q);
+    if (!hits.length) { results.replaceChildren(h('p', { class: 'note', style: { padding: '0 10px' } }, 'Sonuç yok.')); return; }
+    results.replaceChildren(h('p', { class: 'note', style: { padding: '0 10px' } }, hits.length >= 500 ? '500+ sonuç' : `${hits.length} sonuç`),
+      ...hits.map((x) => h('button', { class: 'item hit', onClick: () => showHit(x) }, h('span', null, x.before, h('mark', null, x.match), x.after), h('small', null, x.label || x.percent + '%'))));
+  };
+  const inp = h('input', { type: 'search', placeholder: 'Ara…', value: R.lastQuery || '', onKeydown: (e) => { if (e.key === 'Enter') { R.lastQuery = inp.value; run(); } } });
+  body.append(inp, results);
+  setTimeout(() => { inp.focus(); inp.select(); if (inp.value) run(); }, 30);
+}
+function showHit(x) {
+  markOrigin();
+  if (R.pdf) { pdfGo(x.page); return; }
+  const [c, s, e] = x.location.split(':').map(Number);
+  R.searchMark = { c, s, e };
+  if (c === R.chapter && R.ready) { pushMarks(); MR().goOffset(s); } else loadChapter(c, { offset: s });
+}
+function clearSearchMark() { if (R && R.searchMark) { R.searchMark = null; pushMarks(); } }
+function contentsPanel(side, body) {
+  let tab = 0;
+  const tabs = h('div', { class: 'tabs' });
+  const draw = () => {
+    tabs.replaceChildren(...['İçindekiler', 'Yer imleri', 'Notlar'].map((t, i) => h('button', { class: i === tab ? 'on' : '', onClick: () => { tab = i; draw(); } }, t)));
+    body.replaceChildren();
+    if (tab === 0) {
+      const toc = R.pdf ? R.info.toc : R.info.toc;
+      if (!toc.length) body.append(h('p', { class: 'note', style: { padding: '8px 10px' } }, 'Bu kitapta içindekiler yok.'));
+      toc.forEach((t) => body.append(h('button', { class: 'item toc' + Math.min(3, t.depth || 0), onClick: () => { goLocation(t.location); closePanel(); } }, t.title || '(adsız)')));
+    } else if (tab === 1) {
+      if (!R.bookmarks.length) body.append(h('p', { class: 'note', style: { padding: '8px 10px' } }, 'Yer imi yok. Üstteki ☆ ile ekleyebilirsin.'));
+      R.bookmarks.forEach((m) => body.append(h('div', { style: { display: 'flex', alignItems: 'center' } },
+        h('button', { class: 'item', style: { flex: 1 }, onClick: () => { goLocation(m.location); closePanel(); } }, m.title || 'Yer imi', h('small', null, new Date(m.createdAt).toLocaleString('tr-TR'))),
+        h('button', { class: 'icon', title: 'Sil', onClick: async () => { await call('removeBookmark', m.id); await reloadAnnots(); draw(); paintStatus(); } }, '🗑'))));
+    } else {
+      body.append(h('button', { class: 'item', onClick: () => highlightsTextDialog(R.id) }, 'Metin olarak gör ve dışarı aktar', h('small', null, 'Renklere göre gruplu, notlarla birlikte (.txt)')));
+      if (!R.highlights.length) body.append(h('p', { class: 'note', style: { padding: '8px 10px' } }, 'Metni seçip renkli vurgu ya da not ekleyebilirsin.'));
+      R.highlights.forEach((m) => body.append(h('div', { style: { display: 'flex', alignItems: 'center' } },
+        h('button', { class: 'item', style: { flex: 1, borderLeft: `4px solid ${m.color}`, borderRadius: '4px 9px 9px 4px' }, onClick: () => { goLocation(m.location); closePanel(); } }, m.selectedText.slice(0, 160), m.note ? h('small', { style: { fontStyle: 'italic' } }, '✎ ' + m.note) : null),
+        h('button', { class: 'icon', title: 'Sil', onClick: async () => { await call('removeHighlight', m.id); await reloadAnnots(); draw(); } }, '🗑'))));
+    }
+  };
+  side.insertBefore(tabs, body);
+  draw();
+}
+async function infoPanel(body) {
+  const b = state.snap.books.find((x) => x.id === R.id);
+  const p = R.position || {};
+  const rows = [['Başlık', R.info.title], ['Yazar', R.info.author], ['Tür', b && (b.format || b.fileType)], ['Dil', b && b.language], ['Yayıncı', b && b.publisher], ['İlerleme', p.progress != null ? percent(p.progress) : ''], ['Sayfa', p.page ? `${p.page} / ${p.total}${p.approx ? ' (tahmini)' : ''}` : ''], ['Bu oturum', durText(Date.now() - R.startedAt)]].filter((r) => r[1]);
+  body.append(h('dl', { style: { display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '6px 14px', padding: '6px 10px', margin: 0 } }, rows.map(([k, v]) => [h('dt', { style: { color: 'var(--muted)' } }, k), h('dd', { style: { margin: 0 } }, v)])));
+  if (b && b.description) body.append(h('p', { class: 'note', style: { padding: '0 10px' }, html: b.description.replace(/<[^>]+>/g, ' ').slice(0, 900) }));
+}
+async function reloadAnnots() {
+  const d = await call('bookData', R.id);
+  R.bookmarks = d.bookmarks; R.highlights = d.highlights;
+  pushMarks();
+}
+
+// ---------- bookmarks ----------
+function isBookmarked() {
+  if (!R.position) return false;
+  if (R.pdf) return R.bookmarks.some((m) => parseInt(m.location, 10) === R.page);
+  return R.bookmarks.some((m) => { const [c, o] = parseLoc(m.location, 1e9); return c === R.chapter && o >= R.offset && o < Math.max(R.visibleEnd, R.offset + 1); });
+}
+async function toggleBookmark() {
+  if (!R || !R.position) return;
+  if (isBookmarked()) {
+    const hit = R.bookmarks.filter((m) => R.pdf ? parseInt(m.location, 10) === R.page : (() => { const [c, o] = parseLoc(m.location, 1e9); return c === R.chapter && o >= R.offset && o < Math.max(R.visibleEnd, R.offset + 1); })());
+    for (const m of hit) await call('removeBookmark', m.id);
+    toast('Yer imi kaldırıldı');
+  } else {
+    let title = R.position.title || '';
+    if (!R.pdf) { const ex = await call('excerpt', R.info.token, R.chapter, R.offset); title = ex || title; }
+    else title = `Sayfa ${R.page + 1}`;
+    await call('addBookmark', R.id, R.position.location, title || `Sayfa ${R.position.page}`);
+    toast('Yer imi eklendi');
+  }
+  await reloadAnnots();
+  paintStatus();
+}
+
+// ---------- marks, selection, highlights ----------
+function pushMarks() {
+  if (R && R.pdf) { pdfMarks(); return; }
+  if (!R || R.pdf || !R.ready) return;
+  const items = [];
+  for (const h2 of R.highlights) { const p = h2.location.split(':').map(Number); if (p.length === 3 && p[0] === R.chapter) items.push({ id: h2.id, start: p[1], end: p[2], color: h2.color, note: !!(h2.note || '').trim() }); }
+  const m = { highlights: items };
+  if (R.searchMark && R.searchMark.c === R.chapter) m.search = [R.searchMark.s, R.searchMark.e];
+  if (R.spoken) m.tts = R.spoken;
+  MR().setMarks(m);
+}
+function clearSel() { if (!R) return; R.selection = null; hideSelection(); if (R.pdf) { try { getSelection().removeAllRanges(); } catch (e) { /* ignore */ } return; } try { MR().clearSelection(); } catch (e) { /* ignore */ } }
+function hideSelection() { if (R && R.selbar) { R.selbar.remove(); R.selbar = null; } }
+function showSelection(e) {
+  R.selection = { text: e.text, location: `${R.chapter}:${e.start}:${e.end}`, start: e.start, end: e.end };
+  const rect = R.frame.getBoundingClientRect();
+  placeSelbar(rect.top + e.top * rect.height, rect.top + e.bottom * rect.height, rect.left + rect.width / 2);
+}
+function placeSelbar(top, bottom, centerX) {
+  hideSelection();
+  const bar = h('div', { class: 'selbar' },
+    COLORS.map((c) => h('button', { class: 'dot', style: { background: c }, title: 'Vurgula', onClick: () => addHighlight(c) })),
+    h('div', { class: 'sep' }),
+    h('button', { class: 'icon', title: 'Not ekle', onClick: () => noteDialog(null) }, '✎'),
+    h('button', { class: 'icon', title: 'Kopyala', onClick: () => { navigator.clipboard.writeText(R.selection.text); toast('Kopyalandı'); clearSel(); } }, '⧉'),
+    h('button', { class: 'icon', title: 'Çevir', onClick: translateSel }, '🌐'),
+    h('button', { class: 'icon', title: 'Web’de ara', onClick: () => { call('openExternal', 'https://www.google.com/search?q=' + encodeURIComponent(R.selection.text.replace(/\s+/g, ' ').trim().slice(0, 200))); clearSel(); } }, '🔍'),
+    h('button', { class: 'icon', title: 'Paylaş', onClick: async () => { const b = state.snap.books.find((x) => x.id === R.id); const q = `“${R.selection.text.trim()}”\n\n— ${[b && b.title, b && b.author].filter(Boolean).join(', ')}`; const ok = await call('shareText', q); if (!ok) { navigator.clipboard.writeText(q); toast('Alıntı kopyalandı'); } clearSel(); } }, '↗'),
+    R.pdf ? null : h('button', { class: 'icon', title: 'Buradan sesli oku', onClick: () => { const s = R.selection.start; clearSel(); MR().goOffset(s); startSpeaking(s); } }, '🔊'));
+  root.append(bar);
+  R.selbar = bar;
+  const position = () => {
+    const w = bar.offsetWidth || 260, hgt = bar.offsetHeight || 44;
+    const y = top - hgt - 10 > 60 ? top - hgt - 10 : bottom + 10;
+    bar.style.top = Math.min(y, innerHeight - hgt - 80) + 'px';
+    bar.style.left = clamp(centerX, w / 2 + 10, innerWidth - w / 2 - 10) + 'px';
+  };
+  position();
+  // the offline dictionary answers at once: the meaning sits on top of the bar, no tap needed
+  const text = R.selection.text;
+  call('dictLookup', text).then((e) => {
+    if (!e || R.selbar !== bar) return;
+    bar.prepend(h('div', { class: 'selq', title: 'Ayrıntı için dokun', onClick: translateSel }, e.short));
+    position();
+  }).catch(() => { /* no dictionary */ });
+}
+const googleUrl = (text) => { const b = state.snap.books.find((x) => x.id === R.id); const to = b && /^tr/i.test(b.language || '') ? 'en' : 'tr'; return `https://translate.google.com/?sl=auto&tl=${to}&op=translate&text=${encodeURIComponent(text.slice(0, 1500))}`; };
+/** Çevir: the word goes into the vocabulary notebook; the offline dictionary answers; Google Translate opens when there is no entry. */
+async function translateSel() {
+  if (!R || !R.selection) return;
+  const text = R.selection.text.replace(/\s+/g, ' ').trim();
+  clearSel();
+  const entry = await call('dictLookup', text);
+  const saved = await call('vocabQualifies', text);
+  if (saved) await call('vocabAdd', text, entry ? entry.short : '', R.id);
+  const online = navigator.onLine;
+  if (!entry && online) { call('openExternal', googleUrl(text)); if (saved) toast('Sözcük defterine eklendi'); return; }
+  dialog({ title: text.length > 40 ? text.slice(0, 40) + '…' : text, build: (body) => {
+    if (entry) {
+      const lines = entry.lines;
+      // long entries run on into idioms and phrases: show the senses first, the rest on a tap
+      const brief = (l) => { if (l.length <= 260) return l; const cut = l.slice(0, 260); const k = Math.max(cut.lastIndexOf(';'), cut.lastIndexOf(',')); return (k > 80 ? cut.slice(0, k) : cut).trim() + ' …'; };
+      body.append(h('div', { class: 'dictlines' }, lines.map((l, i) => { const p = h('p', { style: { cursor: l.length > 260 ? 'pointer' : 'default' } }, (lines.length > 1 ? `${i + 1}. ` : '') + brief(l)); if (l.length > 260) p.addEventListener('click', () => { p.textContent = (lines.length > 1 ? `${i + 1}. ` : '') + l; p.style.cursor = 'default'; }, { once: true }); return p; })));
+    } else body.append(h('p', null, 'Bu kelime çevrimdışı sözlükte yok. İnternete bağlanınca Google Çeviri açılır.'));
+    if (saved) body.append(h('p', { class: 'note' }, 'Sözcük defterine eklendi.'));
+    body.append(h('p', { class: 'note', style: { fontSize: '11.5px' } }, 'Çevrimdışı sözlük: FreeDict İngilizce–Türkçe (GPL).'));
+  }, buttons: [...(online ? [{ label: 'Google Çeviri’de aç', run: (c) => { c(); call('openExternal', googleUrl(text)); } }] : []), { label: 'Tamam', kind: 'primary', run: (c) => c() }] });
+}
+async function addHighlight(color, note = '') {
+  const s = R.selection;
+  if (!s) return;
+  await call('addHighlight', { bookId: R.id, selectedText: s.text, location: s.location, color, note });
+  clearSel();
+  await reloadAnnots();
+}
+function noteDialog(existing) {
+  const sel = R.selection;
+  let color = existing ? existing.color : COLORS[0];
+  const area = h('textarea', { rows: 5, placeholder: 'Notun…', style: { width: '100%', padding: '10px', border: '1px solid var(--line)', borderRadius: '10px', background: 'var(--surface)', resize: 'vertical', outline: 'none' } });
+  area.value = existing ? existing.note || '' : '';
+  const text = existing ? existing.selectedText : sel.text;
+  const dots = h('div', { style: { display: 'flex', gap: '8px', margin: '10px 0' } }, COLORS.map((c) => h('button', { class: 'dot', style: { width: '26px', height: '26px', borderRadius: '50%', border: c === color ? '3px solid var(--text)' : '2px solid var(--line)', background: c }, onClick: (e) => { color = c; dots.querySelectorAll('button').forEach((b) => { b.style.border = '2px solid var(--line)'; }); e.currentTarget.style.border = '3px solid var(--text)'; } })));
+  dialog({ title: existing ? 'Vurgu ve not' : 'Not ekle', build: (body) => { body.append(h('p', { class: 'note', style: { borderLeft: '3px solid var(--line)', paddingLeft: '10px' } }, text.slice(0, 300)), dots, area); setTimeout(() => area.focus(), 40); },
+    buttons: [...(existing ? [{ label: 'Sil', kind: 'danger', run: async (c) => { c(); await call('removeHighlight', existing.id); await reloadAnnots(); } }] : []), { label: 'Vazgeç', run: (c) => c() },
+      { label: 'Kaydet', kind: 'primary', run: async (c) => { c(); if (existing) { await call('updateHighlight', existing.id, { note: area.value.trim(), color }); await reloadAnnots(); } else await addHighlight(color, area.value.trim()); } }] });
+}
+function editHighlight(id) { const x = R.highlights.find((y) => y.id === id); if (x) noteDialog(x); }
+function footnote(text, link) {
+  if (link) remember(link);
+  closePop();
+  const pop = h('div', { class: 'pop', style: { left: '50%', bottom: '90px', transform: 'translateX(-50%)', width: 'min(560px,92vw)', maxHeight: '40vh', overflow: 'auto' } }, h('div', { style: { display: 'flex' } }, h('b', { style: { flex: 1 } }, 'Dipnot'), h('button', { class: 'icon', style: { width: '26px', height: '26px' }, onClick: closePop }, '✕')), h('p', { style: { margin: '6px 0 2px' } }, text));
+  root.append(pop); R.pop = pop;
+}
+function closePop() { if (R && R.pop) { R.pop.remove(); R.pop = null; } }
+
+// ---------- text to speech ----------
+function toggleSpeaking() { if (R.speaking) stopSpeaking(); else startSpeaking(R.offset); }
+async function startSpeaking(from) {
+  if (R.pdf) { toast('Sesli okuma PDF’lerde yok'); return; }
+  if (!('speechSynthesis' in window)) { toast('Bu sistemde sesli okuma yok'); return; }
+  R.speaking = true; R.ttsBad = 0; $('#tts').classList.add('on');
+  const lang = (R.info.language || 'tr').slice(0, 2);
+  const run = (offset) => {
+    const list = JSON.parse(js(`JSON.stringify(MR.sentences(${offset | 0}))`) || '[]');
+    let i = 0;
+    const next = () => {
+      if (!R || !R.speaking) return;
+      if (i >= list.length) {
+        R.spoken = null; pushMarks();
+        if (R.chapter < R.info.chapters.length - 1) { R.waiting = () => run(0); loadChapter(R.chapter + 1, {}); } else stopSpeaking();
+        return;
+      }
+      const s = list[i++];
+      R.spoken = [s.s, s.e]; pushMarks();
+      if (s.s >= R.visibleEnd || s.s < R.offset) MR().goOffset(s.s);
+      const u = new SpeechSynthesisUtterance(s.t);
+      u.lang = lang === 'tr' ? 'tr-TR' : R.info.language || 'tr-TR'; u.rate = settings().speechRate || 1;
+      const v = speechSynthesis.getVoices().find((x) => x.lang.toLowerCase().startsWith(lang));
+      if (v) u.voice = v;
+      const t0 = Date.now();
+      // an engine that "finishes" without speaking would race through the whole book: stop after three in a row
+      const bad = () => { if (++R.ttsBad >= 3) { toast('Sesli okuma çalışmadı. Sistem Ayarları ▸ Erişilebilirlik ▸ Söylenen İçerik bölümünden Türkçe bir ses indir.', 6000); stopSpeaking(); return true; } return false; };
+      u.onend = () => { if (R && R.speaking && s.t.length >= 12 && Date.now() - t0 < Math.max(150, s.t.length * 6)) { if (bad()) return; } else if (R) R.ttsBad = 0; next(); };
+      u.onerror = (ev) => { if (!R || !R.speaking) return; if (ev && (ev.error === 'canceled' || ev.error === 'interrupted')) return; if (bad()) return; next(); };
+      speechSynthesis.speak(u);
+    };
+    next();
+  };
+  run(from);
+}
+function stopSpeaking() {
+  if (!R) return;
+  R.speaking = false; R.spoken = null;
+  try { speechSynthesis.cancel(); } catch (e) { /* ignore */ }
+  const t = $('#tts'); if (t) t.classList.remove('on');
+  if (!R.pdf && R.ready) pushMarks();
+}
+
+// ---------- PDF ----------
+async function openPdf() {
+  const pdfjs = await import('okur://local/pdfjs/build/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = 'okur://local/pdfjs/build/pdf.worker.min.mjs';
+  R.pdfjs = pdfjs;
+  R.pdfDoc = await pdfjs.getDocument({ url: R.info.pdf, isEvalSupported: false }).promise;
+  R.zoom = 1; R.renderedZoom = 1;
+  R.wrap = h('div', { class: 'pdfwrap' });
+  R.el.stage.append(R.wrap);
+  R.rot = parseInt(localStorage.getItem('okur.rot.' + R.id) || '0', 10) || 0;
+  R.hlColor = COLORS[0]; R.hlMode = false; R.markup = false; R.tool = 'select'; R.tbSize = 0.02;
+  pdfToolbar();
+  R.wrap.addEventListener('dblclick', (e) => { if (e.altKey || R.zoom > 1.01) { e.preventDefault(); pdfZoomTo(R.zoom > 1.01 ? 1 : 2.5, e.clientX, e.clientY); } });
+  R.wrap.addEventListener('click', (e) => {
+    if (window.getSelection().toString()) return;
+    if (R.selbar) { clearSel(); return; }
+    if (R.tool === 'text' && R.markup) { const b = R.holder.getBoundingClientRect(); const at = { fx: (e.clientX - b.left) / b.width, fy: (e.clientY - b.top) / b.height }; if (at.fx >= 0 && at.fx <= 1 && at.fy >= 0 && at.fy <= 1) { R.tool = 'select'; pdfToolbarState(); textBoxDialog(null, at); } return; }
+    const hit = pdfHitTest(e); if (hit) { editHighlight(hit.id); return; }
+    const x = e.clientX / innerWidth; if (R.zoom > 1.01 && R.wrap.scrollWidth > R.wrap.clientWidth + 2) setBars(!R.bars); else if (x < 0.2) turn(false); else if (x > 0.8) turn(true); else setBars(!R.bars);
+  });
+  R.wrap.addEventListener('mouseup', () => setTimeout(pdfSelected, 10));
+  svgFilter();
+  R.info.toc = [];
+  try { R.info.toc = await pdfOutline(); } catch (e) { /* none */ }
+  const start = parseInt(String(R.info.location || '0').split(':')[0], 10) || 0;
+  R.page = clamp(start, 0, R.pdfDoc.numPages - 1);
+  await pdfRender();
+}
+async function pdfOutline() {
+  const out = [];
+  const walk = async (items, depth) => {
+    for (const it of items || []) {
+      let dest = it.dest; if (typeof dest === 'string') dest = await R.pdfDoc.getDestination(dest);
+      if (dest && dest[0]) { const idx = await R.pdfDoc.getPageIndex(dest[0]); out.push({ title: it.title, depth, location: `${idx}:0` }); }
+      await walk(it.items, depth + 1);
+    }
+  };
+  await walk(await R.pdfDoc.getOutline(), 0);
+  return out;
+}
+function svgFilter() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('width', 0); svg.setAttribute('height', 0); svg.style.position = 'absolute';
+  svg.innerHTML = '<filter id="pdftheme" color-interpolation-filters="sRGB"><feColorMatrix id="pdfm" type="matrix" values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/></filter>';
+  R.el.stage.append(svg);
+}
+function hex(c) { const m = /^#?([0-9a-f]{6})/i.exec(c || ''); const n = m ? parseInt(m[1], 16) : 0xffffff; return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; }
+function pdfTheme() {
+  const m = document.getElementById('pdfm');
+  if (!m) return;
+  if (!settings().pdfTheme) { m.setAttribute('values', '1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0'); return; }
+  const p = palette(), bg = hex(p.background), fg = hex(p.text);
+  const rows = [0, 1, 2].map((k) => { const d = bg[k] - fg[k]; return `${(d * 0.2126).toFixed(4)} ${(d * 0.7152).toFixed(4)} ${(d * 0.0722).toFixed(4)} 0 ${fg[k].toFixed(4)}`; });
+  m.setAttribute('values', rows.join(' ') + ' 0 0 0 1 0');
+}
+let pdfToken = 0;
+async function pdfRender() {
+  if (!R || !R.pdf || !R.pdfDoc) return;
+  const my = ++pdfToken;
+  const page = await R.pdfDoc.getPage(R.page + 1);
+  const fitW = settings().pdfFit === 'WIDTH';
+  const rotation = (((page.rotate || 0) + (R.rot || 0)) % 360 + 360) % 360;
+  const base = page.getViewport({ scale: 1, rotation });
+  // measured without scroll bars, so a zoomed page's bars do not shrink the fitted page
+  R.wrap.style.overflow = 'hidden';
+  const aw = R.wrap.clientWidth, ah = R.wrap.clientHeight;
+  R.wrap.style.overflow = '';
+  const fit = fitW ? aw / base.width : Math.min(aw / base.width, ah / base.height);
+  const zoom = R.zoom || 1;
+  const scale = fit * zoom;
+  const vp = page.getViewport({ scale, rotation });
+  // the canvas stays under ~36 million pixels so a deep zoom cannot exhaust memory
+  const dpr = Math.max(1, Math.min(devicePixelRatio || 1, Math.sqrt(36e6 / (vp.width * vp.height))));
+  const canvas = h('canvas', { width: Math.floor(vp.width * dpr), height: Math.floor(vp.height * dpr), style: { width: vp.width + 'px', height: vp.height + 'px', filter: 'url(#pdftheme)' } });
+  const text = h('div', { class: 'textLayer', style: { width: vp.width + 'px', height: vp.height + 'px' } });
+  text.style.setProperty('--scale-factor', String(scale));
+  const holder = h('div', { class: 'pdfpage', style: { width: vp.width + 'px', height: vp.height + 'px' } }, canvas, text);
+  await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
+  if (my !== pdfToken) return;
+  R.wrap.replaceChildren(holder);
+  R.renderedZoom = zoom;
+  R.holder = holder;
+  const a = R.zoomAnchor; R.zoomAnchor = null;
+  if (a) {
+    // keep the point under the cursor (or the pinch center) where it was
+    const wr = R.wrap.getBoundingClientRect();
+    R.wrap.scrollLeft = holder.offsetLeft + a.fx * vp.width - (a.cx - wr.left);
+    R.wrap.scrollTop = holder.offsetTop + a.fy * vp.height - (a.cy - wr.top);
+  } else {
+    R.wrap.scrollLeft = (R.wrap.scrollWidth - R.wrap.clientWidth) / 2;
+    R.wrap.scrollTop = R.pdfFromEnd ? R.wrap.scrollHeight : 0;
+  }
+  R.pdfFromEnd = false;
+  pdfZoomLabel();
+  pdfTheme();
+  pdfMarks();
+  try { const tl = new R.pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: vp }); tl.render(); } catch (e) { /* no text layer */ }
+  const n = R.pdfDoc.numPages;
+  R.position = { location: `${R.page}:0`, progress: (R.page + 1) / n, page: R.page + 1, total: n, approx: false, title: '' };
+  R.lastLocation = R.position.location;
+  paintStatus(); schedulePositionSave();
+}
+// ----- PDF highlights: rectangles are stored relative to the page ("page:-1:-1@x0,y0,x1,y1;…") so Android and Mac agree
+const parseRects = (str) => String(str || '').split(';').map((r) => r.split(',').map(Number)).filter((r) => r.length === 4 && r.every(Number.isFinite));
+const pdfRects = (h2) => {
+  if (h2.rects) return Array.isArray(h2.rects) ? h2.rects : parseRects(h2.rects);
+  const at = String(h2.location || '').indexOf('@');
+  return at < 0 ? [] : parseRects(h2.location.slice(at + 1));
+};
+const pdfOnPage = (h2) => parseInt(String(h2.location).split(':')[0], 10) === R.page && pdfRects(h2).length;
+// page-fraction rotation: the stored rectangles belong to the page as it is; the reader may have turned it
+const rotPt = (x, y, r) => (r === 90 ? [1 - y, x] : r === 180 ? [1 - x, 1 - y] : r === 270 ? [y, 1 - x] : [x, y]);
+const rotRect = ([x0, y0, x1, y1], r) => { const a = rotPt(x0, y0, r), b = rotPt(x1, y1, r); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; };
+const unrot = (rect, r) => rotRect(rect, (360 - r) % 360);
+// a text box is a highlight whose location ends in ";t,<font size as a fraction of the page height>"; the phone shows it as a coloured note
+const TBX = /;t,([\d.]+)$/;
+const isTextBox = (h2) => TBX.test(String(h2.location));
+const tbSizeOf = (h2) => parseFloat(TBX.exec(h2.location)[1]);
+const rectStr = (r) => r.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000).join(',');
+function pdfMarks() {
+  if (!R || !R.pdf || !R.holder) return;
+  R.holder.querySelectorAll('.pdfhl,.pdftbl').forEach((n) => n.remove());
+  const layer = h('div', { class: 'pdfhl' }), boxes = h('div', { class: 'pdftbl' });
+  const r = R.rot || 0, H = R.holder;
+  for (const h2 of R.highlights) {
+    if (!pdfOnPage(h2)) continue;
+    if (isTextBox(h2)) {
+      const [x0, y0, x1, y1] = rotRect(pdfRects(h2)[0], r);
+      const uw = r % 2 ? H.clientHeight : H.clientWidth, uh = r % 2 ? H.clientWidth : H.clientHeight;   // the page as it is, before it was turned
+      const q = pdfRects(h2)[0];
+      const inner = h('div', { class: 'tb', style: { width: (q[2] - q[0]) * uw + 'px', minHeight: (q[3] - q[1]) * uh + 'px', fontSize: uh * tbSizeOf(h2) + 'px', background: h2.color + 'd9', transform: `translate(-50%,-50%) rotate(${r}deg)` } }, h2.note || h2.selectedText || '');
+      const el = h('div', { class: 'tbo', 'data-id': h2.id, style: { left: x0 * 100 + '%', top: y0 * 100 + '%', width: (x1 - x0) * 100 + '%', height: (y1 - y0) * 100 + '%' } }, inner);
+      el.addEventListener('mousedown', (e) => tbDrag(e, h2, el));
+      boxes.append(el);
+      continue;
+    }
+    for (const rect of pdfRects(h2)) { const [x0, y0, x1, y1] = rotRect(rect, r); layer.append(h('i', { style: { left: x0 * 100 + '%', top: y0 * 100 + '%', width: (x1 - x0) * 100 + '%', height: (y1 - y0) * 100 + '%', background: h2.color } })); }
+    if ((h2.note || '').trim()) { const q = rotRect(pdfRects(h2)[0], r); layer.append(h('b', { style: { left: Math.min(q[2], 0.97) * 100 + '%', top: q[1] * 100 + '%' } }, '✎')); }
+  }
+  R.holder.insertBefore(layer, R.holder.querySelector('.textLayer'));
+  R.holder.append(boxes);
+}
+function pdfHitTest(e) {
+  if (!R.holder) return null;
+  const b = R.holder.getBoundingClientRect();
+  const x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+  if (x < 0 || y < 0 || x > 1 || y > 1) return null;
+  const r = R.rot || 0;
+  return R.highlights.find((h2) => !isTextBox(h2) && pdfOnPage(h2) && pdfRects(h2).some((q) => { const [x0, y0, x1, y1] = rotRect(q, r); return x >= x0 && x <= x1 && y >= y0 && y <= y1; })) || null;
+}
+function pdfSelected() {
+  if (!R || !R.pdf || !R.holder) return;
+  const sel = getSelection();
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return;
+  const text = sel.toString().replace(/\s+/g, ' ').trim();
+  if (!text || !R.holder.contains(sel.anchorNode)) return;
+  const b = R.holder.getBoundingClientRect();
+  const raw = [...sel.getRangeAt(0).getClientRects()].filter((r) => r.width > 1 && r.height > 3);
+  // one rectangle per line
+  const lines = [];
+  for (const r of raw) {
+    const l = lines.find((q) => Math.abs((q.top + q.bottom) / 2 - (r.top + r.bottom) / 2) < Math.min(q.bottom - q.top, r.bottom - r.top) * 0.6);
+    if (l) { l.left = Math.min(l.left, r.left); l.right = Math.max(l.right, r.right); l.top = Math.min(l.top, r.top); l.bottom = Math.max(l.bottom, r.bottom); }
+    else lines.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+  }
+  if (!lines.length) return;
+  // stored relative to the page as it is, so a turned view still agrees with the phone
+  const rects = lines.map((l) => unrot([(l.left - b.left) / b.width, (l.top - b.top) / b.height, (l.right - b.left) / b.width, (l.bottom - b.top) / b.height], R.rot || 0));
+  R.selection = { text, location: `${R.page}:-1:-1@${rects.map(rectStr).join(';')}`, start: 0, end: 0 };
+  // highlight mode: the selection becomes a highlight at once, in the chosen colour
+  if (R.hlMode) { addHighlight(R.hlColor); return; }
+  placeSelbar(Math.min(...lines.map((l) => l.top)), Math.max(...lines.map((l) => l.bottom)), (Math.min(...lines.map((l) => l.left)) + Math.max(...lines.map((l) => l.right))) / 2);
+}
+// ----- text boxes
+function tbDrag(e, h2, el) {
+  if (e.button !== 0) return;
+  e.stopPropagation();
+  const b = R.holder.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, l0 = el.offsetLeft, t0 = el.offsetTop;
+  let moved = false;
+  const move = (ev) => { const dx = ev.clientX - x0, dy = ev.clientY - y0; if (!moved && Math.hypot(dx, dy) < 4) return; moved = true; el.style.left = l0 + dx + 'px'; el.style.top = t0 + dy + 'px'; };
+  const up = async () => {
+    document.removeEventListener('mousemove', move, true); document.removeEventListener('mouseup', up, true);
+    if (!moved) { textBoxDialog(h2); return; }
+    const r = R.rot || 0, q = rotRect(pdfRects(h2)[0], r), w = q[2] - q[0], hh = q[3] - q[1];
+    const nx = Math.min(1 - w, Math.max(0, el.offsetLeft / b.width)), ny = Math.min(1 - hh, Math.max(0, el.offsetTop / b.height));
+    await call('updateHighlight', h2.id, { location: `${R.page}:-1:-1@${rectStr(unrot([nx, ny, nx + w, ny + hh], r))};t,${tbSizeOf(h2)}` });
+    await reloadAnnots();
+  };
+  document.addEventListener('mousemove', move, true); document.addEventListener('mouseup', up, true);
+}
+/** Height of a text box (as a fraction of the page height) for its text, measured in the page. */
+function tbHeight(text, wFrac, size) {
+  const H = R.holder, r = R.rot || 0;
+  const uw = r % 2 ? H.clientHeight : H.clientWidth, uh = r % 2 ? H.clientWidth : H.clientHeight;
+  const probe = h('div', { class: 'tb', style: { position: 'absolute', visibility: 'hidden', width: wFrac * uw + 'px', fontSize: uh * size + 'px', left: 0, top: 0 } }, text || ' ');
+  H.append(probe); const px = probe.offsetHeight; probe.remove();
+  return Math.min(0.9, px / uh);
+}
+/** Rectangle (in the page as it is) of a box whose top-left corner sits at (fx, fy) in the turned view. */
+function tbPlace(fx, fy, wFrac, hgt) {
+  const H = R.holder, r = R.rot || 0;
+  const uw = r % 2 ? H.clientHeight : H.clientWidth, uh = r % 2 ? H.clientWidth : H.clientHeight;
+  const dw = (r % 2 ? hgt * uh : wFrac * uw) / H.clientWidth, dh = (r % 2 ? wFrac * uw : hgt * uh) / H.clientHeight;
+  const x = Math.min(Math.max(0, fx), 1 - dw), y = Math.min(Math.max(0, fy), 1 - dh);
+  return unrot([x, y, x + dw, y + dh], r);
+}
+function textBoxDialog(existing, at) {
+  const r = R.rot || 0;
+  let size = existing ? tbSizeOf(existing) : R.tbSize, color = existing ? existing.color : '#FFF59D';
+  let wFrac = existing ? (() => { const q = pdfRects(existing)[0]; return q[2] - q[0]; })() : 0.3;
+  const area = h('textarea', { rows: 5, placeholder: 'Metin…', style: { width: '100%', padding: '10px', border: '1px solid var(--line)', borderRadius: '10px', background: 'var(--surface)', resize: 'vertical', outline: 'none' } });
+  area.value = existing ? existing.note || '' : '';
+  const sizes = [['Küçük', 0.014], ['Orta', 0.02], ['Büyük', 0.03]];
+  const TBC = ['#FFF59D', '#FFFFFF', '#A5D6A7', '#90CAF9', '#F8BBD0'];
+  const sizeRow = h('div', { style: { display: 'flex', gap: '6px', margin: '10px 0' } }), dots = h('div', { style: { display: 'flex', gap: '8px', margin: '8px 0' } });
+  const drawRows = () => {
+    sizeRow.replaceChildren(...sizes.map(([l, v]) => h('button', { class: 'btn small' + (Math.abs(size - v) < 0.001 ? ' primary' : ''), onClick: () => { size = v; R.tbSize = v; drawRows(); } }, l)));
+    dots.replaceChildren(...TBC.map((c) => h('button', { class: 'dot', style: { width: '26px', height: '26px', borderRadius: '50%', background: c, border: c === color ? '3px solid var(--text)' : '2px solid var(--line)', cursor: 'pointer', padding: 0 }, onClick: () => { color = c; drawRows(); } })));
+  };
+  drawRows();
+  const wr = h('input', { type: 'range', min: 0.1, max: 0.9, step: 0.02, value: wFrac, style: { width: '100%' }, onInput: (e) => { wFrac = parseFloat(e.target.value); } });
+  dialog({ title: existing ? 'Metin kutusu' : 'Yeni metin kutusu', build: (body) => { body.append(area, sizeRow, dots, h('div', { class: 'note', style: { margin: '4px 0 0' } }, 'Genişlik'), wr); setTimeout(() => area.focus(), 40); },
+    buttons: [...(existing ? [{ label: 'Sil', kind: 'danger', run: async (c) => { c(); await call('removeHighlight', existing.id); await reloadAnnots(); } }] : []), { label: 'Vazgeç', run: (c) => c() },
+      { label: 'Kaydet', kind: 'primary', run: async (c) => {
+        const text = area.value.trim();
+        c();
+        if (!text) { if (existing) { await call('removeHighlight', existing.id); await reloadAnnots(); } return; }
+        const hgt = tbHeight(text, wFrac, size);
+        const corner = existing ? rotRect(pdfRects(existing)[0], r) : [at.fx, at.fy];
+        const loc = `${R.page}:-1:-1@${rectStr(tbPlace(corner[0], corner[1], wFrac, hgt))};t,${size}`;
+        if (existing) await call('updateHighlight', existing.id, { location: loc, note: text, selectedText: text.slice(0, 200), color });
+        else await call('addHighlight', { bookId: R.id, selectedText: text.slice(0, 200), location: loc, color, note: text });
+        await reloadAnnots();
+      } }] });
+}
+// ----- the Preview-style toolbar
+function pdfToolbar() {
+  const btn = (label, title, onClick, extra) => h('button', Object.assign({ class: 'pt', title, onClick }, extra || {}), label);
+  R.zoomLabel = btn('100%', 'Sayfaya sığdır (⌘0)', () => pdfZoomTo(1), { class: 'pt zl' });
+  R.pt = {};
+  R.pt.hl = btn('🖍', 'Vurgu modu: seçilen metin hemen boyanır', () => { R.hlMode = !R.hlMode; if (R.hlMode) { R.tool = 'select'; clearSel(); } pdfToolbarState(); });
+  R.pt.hlc = btn('▾', 'Vurgu rengi', (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    menu(r.left, r.bottom + 6, COLORS.map((c, i) => ({ label: ['Sarı', 'Yeşil', 'Mavi', 'Pembe'][i], run: () => { R.hlColor = c; R.hlMode = true; R.tool = 'select'; pdfToolbarState(); } })));
+  });
+  R.pt.markup = btn('Ⓐ', 'Markup araçları', () => { R.markup = !R.markup; if (!R.markup) R.tool = 'select'; pdfToolbarState(); });
+  R.pt.select = btn('A⌶', 'Metin seç', () => { R.tool = 'select'; pdfToolbarState(); });
+  R.pt.text = btn('▣A', 'Metin kutusu: sayfada bir yere tıkla', () => { R.tool = R.tool === 'text' ? 'select' : 'text'; R.hlMode = false; pdfToolbarState(); });
+  R.pt.dots = COLORS.map((c) => h('button', { class: 'pd', title: 'Vurgu rengi', style: { background: c }, onClick: () => { R.hlColor = c; pdfToolbarState(); } }));
+  const group = (...c) => h('div', { class: 'pg' }, ...c);
+  R.pt.row2 = h('div', { class: 'prow2' }, group(R.pt.select, R.pt.text), group(...R.pt.dots));
+  R.ptools = h('div', { class: 'pdftools' },
+    h('div', { class: 'prow1' },
+      group(btn('🔍−', 'Uzaklaştır (⌘−)', () => pdfZoomStep(1 / 1.25)), R.zoomLabel, btn('🔍+', 'Yakınlaştır (⌘+)', () => pdfZoomStep(1.25))),
+      group(R.pt.hl, R.pt.hlc),
+      group(btn('⟳', 'Sayfayı döndür', () => pdfRotate())),
+      group(R.pt.markup),
+      group(btn('ⓘ', 'Kitap bilgisi', () => panel('info'))),
+      group(btn('⇪', 'Paylaş ve kaydet', (e) => { const r = e.currentTarget.getBoundingClientRect(); menu(r.left, r.bottom + 6, [{ label: 'Vurgu ve notlarla PDF olarak kaydet…', run: pdfSaveAs }, { label: 'Finder’da göster', run: () => call('revealBook', R.id) }]); })),
+      group(btn('⌕', 'Ara (⌘F)', () => panel('search')))),
+    R.pt.row2);
+  R.ptools.addEventListener('mousedown', (e) => e.stopPropagation());
+  R.ptools.addEventListener('click', (e) => e.stopPropagation());
+  root.append(R.ptools);
+  pdfToolbarState();
+}
+function pdfToolbarState() {
+  if (!R || !R.ptools) return;
+  R.pt.hl.classList.toggle('on', R.hlMode);
+  R.pt.markup.classList.toggle('on', R.markup);
+  R.pt.select.classList.toggle('on', R.tool === 'select');
+  R.pt.text.classList.toggle('on', R.tool === 'text');
+  R.pt.dots.forEach((d, i) => d.classList.toggle('on', COLORS[i] === R.hlColor));
+  R.pt.hl.style.boxShadow = R.hlMode ? `inset 0 -3px 0 ${R.hlColor}` : '';
+  R.pt.row2.classList.toggle('show', R.markup);
+  R.wrap.classList.toggle('texttool', R.tool === 'text');
+}
+async function pdfRotate() {
+  R.rot = ((R.rot || 0) + 90) % 360;
+  try { localStorage.setItem('okur.rot.' + R.id, String(R.rot)); } catch (e) { /* ignore */ }
+  R.zoomAnchor = null; await pdfRender();
+}
+async function pdfSaveAs() {
+  const r = await call('pdfExport', R.id, R.rot || 0);
+  if (!r) return;
+  toast(r.error ? 'Kaydedilemedi: ' + r.error : `PDF kaydedildi (${r.marks} vurgu, ${r.boxes} metin kutusu)`, 4500);
+}
+function pdfTurn(forward) { const p = R.page + (forward ? 1 : -1); if (p >= 0 && p < R.pdfDoc.numPages) { R.pdfFromEnd = !forward; pdfGo(p); } }
+// ----- PDF zoom: pinch / ctrl+wheel / buttons / ⌘+ ⌘- ⌘0. 1 = page fitted; the picture follows the fingers at once and is redrawn sharp when they rest
+const ZOOM_MAX = 5;
+function pdfZoomLabel() {
+  if (!R || !R.zoomLabel) return;
+  R.zoomLabel.textContent = Math.round(R.zoom * 100) + '%';
+}
+function pdfZoomAt(factor, cx, cy) {
+  if (!R || !R.holder) return;
+  const target = Math.min(ZOOM_MAX, Math.max(1, (R.zoomWant || R.zoom) * factor));
+  pdfZoomApply(target, cx, cy);
+}
+function pdfZoomApply(target, cx, cy) {
+  if (cx === undefined) { const wr = R.wrap.getBoundingClientRect(); cx = wr.left + wr.width / 2; cy = wr.top + wr.height / 2; }
+  const b = R.holder.getBoundingClientRect();
+  // the anchor is measured on the page itself, so a transform that is still in flight does not matter
+  if (!R.zoomPending) R.zoomPending = { fx: Math.min(1, Math.max(0, (cx - b.left) / b.width)), fy: Math.min(1, Math.max(0, (cy - b.top) / b.height)), cx, cy };
+  else { R.zoomPending.cx = cx; R.zoomPending.cy = cy; }
+  R.zoomWant = target;
+  R.zoom = target; pdfZoomLabel();
+  const k = target / (R.renderedZoom || 1);
+  const a = R.zoomPending;
+  R.holder.style.transformOrigin = `${a.fx * 100}% ${a.fy * 100}%`;
+  R.holder.style.transform = `scale(${k})`;
+  clearTimeout(R.zoomTimer);
+  R.zoomTimer = setTimeout(() => { R.zoomAnchor = R.zoomPending; R.zoomPending = null; R.zoomWant = 0; pdfRender(); }, 140);
+}
+function pdfZoomStep(f) { if (R && R.pdf && R.holder) pdfZoomAt(f, undefined, undefined); }
+function pdfZoomTo(z, cx, cy) { if (R && R.pdf && R.holder) { R.zoomWant = 0; pdfZoomApply(Math.min(ZOOM_MAX, Math.max(1, z)), cx, cy); } }
+function pdfGo(p) { R.page = clamp(p, 0, R.pdfDoc.numPages - 1); return pdfRender(); }
+async function pdfSearch(q) {
+  const key = q.toLocaleLowerCase('tr');
+  if (!R.pdfText) {
+    R.pdfText = [];
+    for (let i = 1; i <= R.pdfDoc.numPages; i++) { const t = await (await R.pdfDoc.getPage(i)).getTextContent(); R.pdfText.push(t.items.map((x) => x.str).join(' ')); }
+  }
+  const out = [];
+  R.pdfText.forEach((t, i) => {
+    const low = t.toLocaleLowerCase('tr'); let k = low.indexOf(key);
+    while (k >= 0 && out.length < 500) { out.push({ page: i, before: t.slice(Math.max(0, k - 40), k), match: t.slice(k, k + key.length), after: t.slice(k + key.length, k + key.length + 60), label: `Sayfa ${i + 1}` }); k = low.indexOf(key, k + key.length); }
+  });
+  return out;
+}
+
+// ---------- commands from the menu ----------
+export function readerCommand(c, arg) {
+  if (!R) return;
+  if (c === 'find') panel('search');
+  else if (c === 'quick') quick();
+  else if (c === 'zoomIn') { if (R.pdf) pdfZoomStep(1.25); else changeFont(1); }
+  else if (c === 'zoomOut') { if (R.pdf) pdfZoomStep(1 / 1.25); else changeFont(-1); }
+  else if (c === 'zoomFit') { if (R.pdf) pdfZoomTo(1); }
+  else if (c === 'synced') { /* positions of other devices apply the next time the book is opened */ }
+}

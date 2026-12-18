@@ -1,0 +1,22 @@
+'use strict';
+const Epub = require('./epub');
+const Mobi = require('./mobi');
+const TextIndex = require('./textindex');
+const Html = require('./html');
+const Css = require('./css');
+const Settings = require('./settings');
+const Paths = require('./paths');
+const Hyphenator = require('./hyphenator');
+const Txt = require('./txt');
+const HtmlFile = require('./htmlfile');
+const Rtf = require('./rtf');
+const Docx = require('./docx');
+const MsDoc = require('./msdoc');
+
+const OPENERS = { EPUB: Epub.open, MOBI: Mobi.open, TXT: Txt.open, HTML: HtmlFile.open, RTF: Rtf.open, DOCX: Docx.open, DOC: MsDoc.open };
+function openReflow(file, type) {
+  const open = OPENERS[type];
+  if (!open) throw new Paths.BadBookError('Bu dosya türü okunamıyor');
+  return open(file);
+}
+module.exports = { MsDoc, openReflow, TextIndex, Html, Css, Settings, Paths, Hyphenator, Epub, Mobi };

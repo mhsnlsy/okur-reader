@@ -1,0 +1,22 @@
+const fs = require('fs');
+module.exports = async ({ lib: A, app }) => {
+  const { Sync } = require('../src/main/sync');
+  fs.rmSync('/tmp/xshared', { recursive: true, force: true }); fs.mkdirSync('/tmp/xshared');
+  const sa = new Sync(A, 'mac');
+  A.state.sync.folder = '/tmp/xshared'; A.state.sync.files = true; sa.ensureDevice('MacTest'); A.state.sync.deviceId = 'mac-test';
+  const r = await A.importFile('/home/claude/ereader/samples/test-epub3.epub');
+  const a = A.book(r.added);
+  A.savePosition(a.id, '2:120', 0.3, 5, 23);
+  A.addBookmark(a.id, '2:50', 'mac yer imi', 1700000000000);
+  A.addHighlight({ bookId: a.id, selectedText: 'Köprüsü’nde serin', location: '2:10:30', color: '#81C784', note: 'mac notu', createdAt: 1700000001000 });
+  A.state.settings.reader.reader.theme = 'NIGHT'; A.state.settings.reader.styles.map.H1 = { bold: true, size: 150, color: '#336699' };
+  A.state.settings.reader.reader.palettes.NIGHT = { background: '#000000', text: '#DDDDDD', link: '#7FB4FF', visited: '#C39BE0', search: '#7A6200', selection: '#2F4F7A' };
+  const sh = A.addShelf('Roman'); A.setShelf(a.id, sh.id, true);
+  await new Promise((r) => setTimeout(r, 30));
+  await sa.run();
+  console.log('MADE', fs.readdirSync('/tmp/xshared/devices'), fs.readdirSync('/tmp/xshared/books'), a.fingerprint);
+  fs.writeFileSync('/tmp/xshared-fp.txt', a.fingerprint);
+  fs.writeFileSync('/tmp/mac-state.json', JSON.stringify(A.state));
+  A.flush();
+  app.quit();
+};

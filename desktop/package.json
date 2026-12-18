@@ -1,0 +1,23 @@
+{
+  "name": "okur",
+  "productName": "Okur",
+  "version": "1.12.0",
+  "description": "Okur e-kitap okuyucu (macOS)",
+  "main": "src/main/main.js",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/engine.test.js && node test/formats.test.js && node test/kindle.test.js && node test/highlightstext.test.js && node test/vocab.test.js"
+  },
+  "dependencies": {
+    "@pdf-lib/fontkit": "^1.1.1",
+    "adm-zip": "^0.5.16",
+    "cheerio": "^1.0.0",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^4.10.38"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1"
+  }
+}

@@ -1,0 +1,468 @@
+package app.okur
+
+import android.graphics.Bitmap
+import android.graphics.Color
+import android.net.Uri
+import android.os.SystemClock
+import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.WebView
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.UiDevice
+import app.okur.engine.*
+import app.okur.reader.PdfColors
+import app.okur.reader.PdfPageView
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.json.JSONArray
+import org.json.JSONTokener
+import org.junit.Assert.*
+import org.junit.FixMethodOrder
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.ExternalResource
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.junit.runners.MethodSorters
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
+private val app get() = instrumentation.targetContext.applicationContext as OkurApp
+private val device get() = UiDevice.getInstance(instrumentation)
+/** The emulator may run without hardware acceleration. */
+private const val LONG = 120_000L
+
+private fun importSample(name: String): Long = runBlocking {
+    val f = File(app.cacheDir, name)
+    instrumentation.context.assets.open(name).use { input -> f.outputStream().use { input.copyTo(it) } }
+    val r = app.library.import(listOf(Uri.fromFile(f)))
+    assertTrue("$name: ${r.errors}", r.errors.isEmpty())
+    (r.added + r.duplicates).first()
+}
+
+private fun reset() = runBlocking {
+    app.db.clearAllTables()
+    app.prefs.setConfig(ReadingConfig())
+    app.filesDir.resolve("books").listFiles()?.forEach { it.delete() }
+}
+
+@RunWith(AndroidJUnit4::class)
+@FixMethodOrder(MethodSorters.NAME_ASCENDING)
+class DeviceTest {
+    private val compose = createAndroidComposeRule<MainActivity>()
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(object : ExternalResource() {
+        override fun before() { device.wakeUp(); device.executeShellCommand("wm dismiss-keyguard"); reset() }
+    }).around(compose)
+
+    // ---------- helpers ----------
+
+    private fun waitFor(what: String, millis: Long = LONG, condition: () -> Boolean) {
+        val end = SystemClock.elapsedRealtime() + millis
+        while (SystemClock.elapsedRealtime() < end) {
+            compose.waitForIdle()
+            if (runCatching(condition).getOrDefault(false)) return
+            SystemClock.sleep(300)
+        }
+        fail("zaman aşımı: $what | " + diagnose())
+    }
+
+    private fun diagnose(): String {
+        runCatching { device.takeScreenshot(File(app.getExternalFilesDir(null), "failure.png")) }
+        return runCatching {
+            val webs = views().filterIsInstance<WebView>().joinToString { "alpha=${it.alpha} ${it.width}x${it.height} url=${onMain { it.url }} progress=${onMain { it.progress }}" }
+            val page = if (web() == null) "-" else js("JSON.stringify([document.readyState, typeof window.MR, document.body&&document.body.className, document.body&&document.body.innerHTML.length, window.__errors])")
+            "webs=[$webs] page=$page"
+        }.getOrElse { "tanı alınamadı: $it" }
+    }
+
+    private fun <T> onMain(block: () -> T): T {
+        var result: T? = null
+        instrumentation.runOnMainSync { result = block() }
+        @Suppress("UNCHECKED_CAST") return result as T
+    }
+
+    private fun views(): List<View> = onMain {
+        val out = ArrayList<View>()
+        fun walk(v: View) { out.add(v); if (v is ViewGroup) for (i in 0 until v.childCount) walk(v.getChildAt(i)) }
+        walk(compose.activity.window.decorView)
+        out
+    }
+
+    /** The visible page (the other WebView only counts pages). */
+    private fun web(): WebView? = views().filterIsInstance<WebView>().firstOrNull { it.alpha == 1f }
+
+    private fun js(script: String): String {
+        val view = web() ?: error("WebView yok")
+        val latch = CountDownLatch(1)
+        var value = "null"
+        instrumentation.runOnMainSync { view.evaluateJavascript(script) { value = it; latch.countDown() } }
+        assertTrue("JavaScript yanıt vermedi", latch.await(60, TimeUnit.SECONDS))
+        return value
+    }
+
+    private fun text(script: String) = JSONTokener(js(script)).nextValue().toString()
+    private fun computed(selector: String, property: String) = text("(function(){var e=document.querySelector(${org.json.JSONObject.quote(selector)});return e?getComputedStyle(e)['$property']:'yok'})()")
+    private fun state(key: String) = text("MR.state().$key").toInt()
+
+    private fun openBook(title: String) {
+        waitFor("kitaplıkta $title") { compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText(title).onLast().performClick()
+    }
+
+    private fun openReflow(sample: String = "test-epub3.epub", title: String = TITLE) {
+        importSample(sample)
+        openBook(title)
+        waitReady()
+    }
+
+    private fun waitReady() = waitFor("sayfa hazır") { web() != null && js("window.MR && document.body.classList.contains('mr-on')") == "true" }
+
+    private fun setConfig(change: (ReadingConfig) -> ReadingConfig) = runBlocking { app.prefs.setConfig(change(app.prefs.config.first())) }
+
+    private fun showToolbar() {
+        compose.waitForIdle()
+        onView(0.5f)
+        waitFor("araç çubuğu") { compose.onAllNodesWithTag("back").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** A real touch on the reading area, at a fraction of its width. */
+    private fun onView(x: Float) {
+        val view = web() ?: views().filterIsInstance<PdfPageView>().first()
+        val at = IntArray(2)
+        onMain { view.getLocationOnScreen(at) }
+        device.click(at[0] + (view.width * x).toInt(), at[1] + view.height / 2)
+    }
+
+    private fun tag(t: String) = compose.onNodeWithTag(t)
+    private fun exists(t: String) = compose.onAllNodesWithTag(t).fetchSemanticsNodes().isNotEmpty()
+
+    private fun screenshot(name: String) {
+        compose.waitForIdle()
+        SystemClock.sleep(1500)
+        device.takeScreenshot(File(app.getExternalFilesDir(null), "$name.png"))
+    }
+
+    private fun goToChapter(title: String) {
+        showToolbar()
+        tag("toc").performClick()
+        waitFor("içindekiler") { compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty() }
+        compose.onAllNodesWithText(title).onLast().performClick()
+        waitReady()
+        waitFor(title) { js("MR.text()").contains(title) }
+    }
+
+    // ---------- the 20 required checks ----------
+
+    @Test fun t01_epubOpens() {
+        openReflow()
+        assertTrue(views().filterIsInstance<WebView>().isNotEmpty())
+        screenshot("01-epub-kapak")
+        goToChapter("Birinci Bölüm")
+        screenshot("01-epub-bolum")
+    }
+
+    @Test fun t02_mobiOpens() {
+        for (sample in listOf("test-mobi6.mobi", "test-kf8.mobi", "test-both.mobi")) {
+            reset()
+            openReflow(sample)
+            goToChapter("Birinci Bölüm")
+            assertTrue(sample, text("MR.text()").contains("Birinci Bölüm"))
+            screenshot("02-" + sample.substringBefore('.'))
+            showToolbar()
+            tag("back").performClick()
+        }
+    }
+
+    private fun pdfView() = views().filterIsInstance<PdfPageView>().first()
+    private fun snapshot(view: View): Bitmap = onMain { Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(android.graphics.Canvas(it)) } }
+    private fun colorCount(b: Bitmap, match: (Int) -> Boolean): Int {
+        var n = 0
+        for (x in 0 until b.width step 4) for (y in 0 until b.height step 4) if (match(b.getPixel(x, y))) n++
+        return n
+    }
+
+    @Test fun t03_pdfOpensThemesAndZooms() {
+        importSample("test.pdf")
+        openBook("PDF Deneme Belgesi")
+        waitFor("PDF sayfası çizildi") { colorCount(snapshot(pdfView())) { Color.red(it) < 90 && Color.blue(it) < 90 && Color.green(it) < 90 } > 50 }
+        val red = { c: Int -> Color.red(c) > 150 && Color.green(c) < 100 && Color.blue(c) < 100 }
+        assertTrue("kırmızı daire görünmeli", colorCount(snapshot(pdfView()), red) > 5)
+        screenshot("03-pdf-day")
+        fun inkBounds(): List<Int> {
+            val b = snapshot(pdfView())
+            val paper = b.getPixel(b.width / 2, b.height / 2 - 0)
+            var top = b.height; var left = b.width
+            for (x in 0 until b.width step 3) for (y in 0 until b.height step 3) {
+                val c = b.getPixel(x, y)
+                if (Color.red(c) > 150 && Color.green(c) < 110 && Color.blue(c) < 110) { top = minOf(top, y); left = minOf(left, x) }
+            }
+            return listOf(left, top).also { paper.hashCode() }
+        }
+        val dayBounds = inkBounds()
+        showToolbar()
+        tag("quick").performClick()
+        waitFor("panel") { exists("chip:Night") }
+        tag("chip:Night").performClick()
+        compose.waitForIdle()
+        device.pressBack()
+        waitFor("gece filtresi") { colorCount(snapshot(pdfView())) { Color.red(it) < 40 && Color.green(it) < 40 && Color.blue(it) < 45 } > 2000 }
+        screenshot("03-pdf-night")
+        // same layout: the red circle stays where it was (its hue survives the night filter)
+        val nightBounds = inkBounds()
+        assertTrue("düzen değişmemeli $dayBounds $nightBounds", kotlin.math.abs(dayBounds[0] - nightBounds[0]) <= 9 && kotlin.math.abs(dayBounds[1] - nightBounds[1]) <= 9)
+        onView(0.9f)
+        waitFor("sayfa 2") { runBlocking { app.db.dao().lastOpened()!!.currentPage == 2 } }
+        onMain { pdfView().zoomBy(2.5f); pdfView().render() }
+        assertEquals(2.5f, pdfView().zoomLevel, 0.01f)
+        screenshot("03-pdf-zoom")
+    }
+
+    private fun themeCheck(chip: String, background: String, foreground: String) {
+        openReflow()
+        goToChapter("Birinci Bölüm")
+        showToolbar()
+        tag("quick").performClick()
+        waitFor("panel") { exists("chip:$chip") }
+        tag("chip:$chip").performClick()
+        device.pressBack()
+        waitFor("$chip arka planı") { computed("html", "backgroundColor") == background }
+        assertEquals(foreground, computed("#mr-flow [data-mr~=regular]", "color"))
+        screenshot("theme-$chip")
+    }
+
+    @Test fun t04_dayMode() = themeCheck("Day", "rgb(255, 255, 255)", "rgb(28, 27, 31)")
+    @Test fun t05_sepiaMode() = themeCheck("Sepia", "rgb(245, 236, 217)", "rgb(74, 59, 42)")
+    @Test fun t06_nightMode() = themeCheck("Night", "rgb(18, 19, 22)", "rgb(201, 199, 194)")
+
+    private val paragraph = "#mr-flow [data-mr~=regular]"
+
+    @Test fun t07_fontChange() {
+        openReflow()
+        goToChapter("Birinci Bölüm")
+        assertTrue(computed(paragraph, "fontFamily").contains("Literata"))
+        showToolbar()
+        tag("quick").performClick()
+        waitFor("panel") { exists("drop:Font") }
+        tag("drop:Font").performClick()
+        compose.onNodeWithText("Lora").performClick()
+        waitFor("Lora uygulanmalı") { computed(paragraph, "fontFamily").contains("Lora") }
+        waitFor("Lora yüklenmeli") { js("[...document.fonts].some(f=>f.family.includes('Lora')&&f.status==='loaded')") == "true" }
+    }
+
+    @Test fun t08_fontSize() {
+        openReflow()
+        goToChapter("Birinci Bölüm")
+        assertEquals("19px", computed(paragraph, "fontSize"))
+        showToolbar()
+        tag("quick").performClick()
+        waitFor("panel") { exists("plus:Yazı boyutu") }
+        repeat(3) { tag("plus:Yazı boyutu").performClick() }
+        waitFor("22px") { computed(paragraph, "fontSize") == "22px" }
+        screenshot("08-panel")
+    }
+
+    @Test fun t09_fourMargins() {
+        setConfig { it.copy(reader = it.reader.copy(marginLeft = 60, marginRight = 12, marginTop = 70, marginBottom = 44)) }
+        openReflow()
+        goToChapter("İkinci Bölüm")
+        assertEquals("60px", computed("#mr-flow", "marginLeft"))
+        assertEquals("70px", computed("#mr-view", "top"))
+        assertEquals("44px", computed("#mr-view", "bottom"))
+        val right = text("(innerWidth - document.querySelector('#mr-flow').getBoundingClientRect().right)").toFloat()
+        assertEquals(12f, right, 1.5f)
+    }
+
+    @Test fun t10_11_12_lineParagraphSpacingAndAlignment() {
+        setConfig { it.copy(reader = it.reader.copy(fontSize = 20, lineSpacing = 2f, paragraphSpacing = 1.5f, firstLineIndent = 3f, align = Align.RIGHT)) }
+        openReflow()
+        goToChapter("Birinci Bölüm")
+        assertEquals("40px", computed(paragraph, "lineHeight"))
+        assertEquals("30px", computed(paragraph, "marginBottom"))
+        assertEquals("60px", computed(paragraph, "textIndent"))
+        assertEquals("right", computed(paragraph, "textAlign"))
+    }
+
+    @Test fun t13_colors() {
+        setConfig {
+            it.copy(reader = it.reader.copy(theme = Theme.SOLID, palettes = mapOf(Theme.SOLID to Palette("#102030", "#EEEEEE", "#FF8800", "#00AAFF", "#112233", "#445566"))))
+        }
+        openReflow()
+        goToChapter("Metin Türleri")
+        assertEquals("rgb(16, 32, 48)", computed("html", "backgroundColor"))
+        assertEquals("rgb(238, 238, 238)", computed("#duz", "color"))
+        assertEquals("rgb(255, 136, 0)", computed("#dis", "color"))
+        js("document.querySelector('#nr').click()")
+        waitFor("dipnot penceresi") { compose.onAllNodesWithText("Birinci dipnotun metni.").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun t14_progressBar() {
+        setConfig { it.copy(reader = it.reader.copy(progressHeight = 9, navBarHeight = 48)) }
+        openReflow()
+        waitFor("alt çubuk") { exists("progress") && exists("indicator") && exists("clock") && exists("battery") }
+        tag("navBar").assertHeightIsEqualTo(androidx.compose.ui.unit.Dp(48f))
+        val before = runBlocking { app.db.dao().lastOpened()!!.progress }
+        tag("progress").performTouchInput { click(percentOffset(0.7f, 0.5f)) }
+        waitFor("ilerleme çubuğuna dokunma") { runBlocking { app.db.dao().lastOpened()!!.progress > before + 0.4f } }
+        screenshot("14-ilerleme")
+    }
+
+    @Test fun t15_chapterNavigation() {
+        openReflow()
+        goToChapter("Üçüncü Bölüm")
+        assertTrue(text("MR.text()").trimStart().startsWith("Üçüncü Bölüm"))
+        goToChapter("Süleymaniye")
+        waitFor("alt başlık bağlantısı") { js("(function(){var r=document.getElementById('hedef').getClientRects()[0];return r.left>=0&&r.left<innerWidth})()") == "true" }
+    }
+
+    @Test fun t16_bookmarksSaved() {
+        openReflow()
+        goToChapter("İkinci Bölüm")
+        showToolbar()
+        tag("bookmark").performClick()
+        val id = runBlocking { app.db.dao().lastOpened()!!.id }
+        waitFor("yer imi kaydı") { runBlocking { app.db.dao().bookmarks(id).first().isNotEmpty() } }
+        val mark = runBlocking { app.db.dao().bookmarks(id).first().single() }
+        assertTrue(mark.location, mark.location.startsWith("3:"))
+        assertTrue(mark.title, mark.title.contains("İkinci Bölüm"))
+    }
+
+    @Test fun t17_lastPositionKept() {
+        openReflow()
+        goToChapter("İkinci Bölüm")
+        repeat(3) { val p = state("page"); onView(0.9f); waitFor("sayfa ilerlemeli") { state("page") == p + 1 } }
+        val offset = state("offset")
+        val page = state("page")
+        showToolbar()
+        tag("back").performClick()
+        openBook(TITLE)
+        waitReady()
+        assertEquals(page, state("page"))
+        assertEquals(offset, state("offset"))
+        // rotation keeps the place too
+        device.setOrientationLeft()
+        waitFor("yatay") { web()!!.width > web()!!.height }
+        SystemClock.sleep(4000)
+        assertEquals(offset, state("offset"))
+        screenshot("17-yatay")
+        device.setOrientationNatural()
+    }
+
+    @Test fun t19_volumeKeys() {
+        setConfig { it.copy(reader = it.reader.copy(volumeKeys = true)) }
+        openReflow()
+        goToChapter("İkinci Bölüm")
+        val start = state("page")
+        device.pressKeyCode(KeyEvent.KEYCODE_VOLUME_DOWN)
+        waitFor("ses kısma ileri") { state("page") == start + 1 }
+        device.pressKeyCode(KeyEvent.KEYCODE_VOLUME_UP)
+        waitFor("ses açma geri") { state("page") == start }
+    }
+
+    @Test fun t20_keepScreenOn() {
+        openReflow()
+        assertFalse(views().any { it.keepScreenOn })
+        showToolbar()
+        tag("quick").performClick()
+        waitFor("panel") { exists("advanced") }
+        tag("advanced").performScrollTo().performClick()
+        waitFor("gelişmiş ayarlar") { exists("switch:Ekran uykuya geçmesin") }
+        screenshot("20-ayarlar-page")
+        tag("switch:Ekran uykuya geçmesin").performClick()
+        waitFor("keepScreenOn") { views().any { it.keepScreenOn } }
+        for (name in listOf("Yazı", "Renkler", "Gezinme", "Metin stilleri")) {
+            tag("tab:$name").performScrollTo().performClick()
+            screenshot("20-ayarlar-" + name.substringBefore(' ').lowercase())
+        }
+    }
+
+    @Test fun t21_everyTextStyleOnDevice() {
+        openReflow()
+        val sample = TextStyle(color = "#FF00FF", background = "#00FF00", italic = true, bold = true, fontFamily = "monospace", align = Align.RIGHT)
+        val found = LinkedHashSet<String>()
+        for (chapter in listOf("Kapak", "Metin Türleri", "Birinci Bölüm")) {
+            goToChapter(chapter)
+            for (type in StyleType.entries) {
+                val css = Css.user(ReaderSettings(), TextStyles().with(type, sample))
+                js("MR.setStyle(${org.json.JSONObject.quote(css)})")
+                val rows = JSONArray(text("""JSON.stringify([...document.querySelectorAll('#mr-flow [data-mr~="${type.token}"]')].map(e=>{var s=getComputedStyle(e);
+                    return [s.color,s.backgroundColor,s.fontStyle,s.fontWeight,s.textAlign,s.fontFamily]}))"""))
+                for (i in 0 until rows.length()) {
+                    val v = rows.getJSONArray(i)
+                    val got = (0 until v.length()).map { v.getString(it) }
+                    assertEquals(type.label, listOf("rgb(255, 0, 255)", "rgb(0, 255, 0)", "italic", "700", "right", "monospace"), got)
+                    found += type.token
+                }
+                // nothing outside the type (or its children) picks up the style
+                val leaked = text("""[...document.querySelectorAll('#mr-flow *')].filter(e=>!e.closest('[data-mr~="${type.token}"]') && getComputedStyle(e).color==='rgb(255, 0, 255)').length""")
+                assertEquals("${type.label} sızdı", "0", leaked)
+            }
+        }
+        assertEquals(StyleType.entries.map { it.token }.toSet(), found)
+    }
+
+    @Test fun t22_searchHighlightsAndNotes() {
+        openReflow()
+        showToolbar()
+        tag("search").performClick()
+        tag("searchField").performTextInput("süleymaniye")
+        tag("runSearch").performClick()
+        waitFor("sonuç") { exists("hit") }
+        compose.onAllNodesWithTag("hit").onFirst().performClick()
+        waitFor("arama sonucu işaretli") { js("document.querySelectorAll('mr-h.mr-search').length") != "0" }
+        screenshot("22-arama")
+        // select a word as a long press would, then highlight it
+        js("(function(){var e=document.getElementById('hedef').querySelector('[data-mr~=bold]');var r=document.createRange();r.selectNodeContents(e);var s=getSelection();s.removeAllRanges();s.addRange(r)})()")
+        waitFor("seçim çubuğu") { exists("selectionBar") }
+        tag("highlight:#FFD54F").performClick()
+        waitFor("vurgu çizildi") { js("document.querySelectorAll('mr-h.mr-hl').length") != "0" }
+        val id = runBlocking { app.db.dao().lastOpened()!!.id }
+        assertEquals("Süleymaniye", runBlocking { app.db.dao().highlights(id).first().single().selectedText })
+        screenshot("22-vurgu")
+    }
+
+    @Test fun t23_errorsAndStats() {
+        runBlocking {
+            for (name in listOf("broken.epub", "broken.pdf", "drm.mobi")) {
+                val f = File(app.cacheDir, name)
+                instrumentation.context.assets.open(name).use { input -> f.outputStream().use { input.copyTo(it) } }
+                val r = app.library.import(listOf(Uri.fromFile(f)))
+                assertTrue("$name kontrollü hata vermeli", r.added.isEmpty() && r.errors.size == 1)
+            }
+        }
+        openReflow("test-epub2.epub", "Eski Biçim Kitabı")
+        SystemClock.sleep(4000)
+        showToolbar()
+        tag("back").performClick()
+        waitFor("okuma süresi kaydı") { runBlocking { app.db.dao().history().first().isNotEmpty() } }
+        screenshot("23-kitaplik")
+    }
+
+    @Test fun t24_curlEffect() {
+        setConfig { it.copy(reader = it.reader.copy(effect = Effect.CURL, speed = Speed.SLOW)) }
+        openReflow()
+        goToChapter("İkinci Bölüm")
+        for (effect in 0..1) { val p = state("page"); onView(0.9f); waitFor("curl sayfa çevirme") { state("page") == p + 1 } }
+    }
+
+    private companion object { const val TITLE = "Test Kitabı: Şehir ve Işık" }
+}
+
+/** Test 18: run SettingsWrite, stop the app process, then run SettingsRead. */
+@RunWith(AndroidJUnit4::class)
+class PersistenceTest {
+    private val config = ReadingConfig(
+        ReaderSettings(fontSize = 31, theme = Theme.SEPIA, marginLeft = 48, align = Align.LEFT, effect = Effect.FADE, showBattery = false),
+        TextStyles().with(StyleType.VERSE, TextStyle(color = "#123456", size = 130)),
+    )
+
+    @Test fun write() = runBlocking { app.prefs.setConfig(config) }
+    @Test fun read() = runBlocking { assertEquals(config, app.prefs.config.first()) }
+}

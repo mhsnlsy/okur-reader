@@ -1,0 +1,15 @@
+# secrets and local files: never commit
+okur.keystore
+*.jks
+*.keystore
+local.properties
+desktop/src/main/google-secret.js
+.env
+# build output
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+node_modules/
+dist/

@@ -1,0 +1,33 @@
+'use strict';
+const assert = require('assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { Dictionary } = require('../src/main/dictionary');
+const { Vocab, qualifies } = require('../src/main/vocab');
+let failed = 0;
+const check = (n, f) => { try { f(); console.log('ok   ', n); } catch (e) { failed++; console.log('FAIL ', n, '\n      ', e.message); } };
+const d = new Dictionary(path.join(__dirname, '..', 'assets', 'dict', 'en-tr.tsv'));
+check('sözlük yüklendi', () => assert(d.size > 34000, String(d.size)));
+check('düz kelime', () => assert(d.lookup('house') && d.lookup('house').meaning.length > 0));
+check('çekimli: jumping, carried, cities, quickly', () => { for (const [w, h] of [['jumping', 'jump'], ['carried', 'carry'], ['cities', 'city'], ['quickly', 'quick']]) { const e = d.lookup(w); assert(e && e.headword === h, w + ' → ' + (e && e.headword)); } });
+check('(bak.) yönlendirmesi: ran → run', () => { const e = d.lookup('ran'); assert(e && e.headword === 'run', JSON.stringify(e)); });
+check('noktalama ve büyük harf', () => assert(d.lookup('“House,”') && d.lookup('HOUSE.')));
+check('çok kelime: satır başına kelime', () => { const e = d.lookup('old house'); assert(e && e.meaning.includes('\n'), JSON.stringify(e)); });
+check('bilinmeyen kelime null', () => assert.strictEqual(d.lookup('qzxwv'), null));
+check('kısa anlam', () => { const s = Dictionary.shorten(d.lookup('house').meaning); assert(s.length > 0 && s.length <= 110); });
+check('qualifies', () => { assert(qualifies('word')); assert(qualifies('a few words here')); assert(!qualifies('too many words in this selection')); assert(!qualifies('123')); assert(!qualifies('x'.repeat(41))); });
+check('defter: ekle, say, düzenle, sil, CSV', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vocab-'));
+  const v = new Vocab(dir);
+  v.add('House', 'ev', { id: 'b1', title: 'Kitap "A"' }, 1700000000000);
+  v.add('house', 'x', null, 1700000001000);
+  assert.strictEqual(v.list().length, 1); assert.strictEqual(v.list()[0].count, 2); assert.strictEqual(v.list()[0].meaning, 'ev');
+  assert.strictEqual(v.add('this is far too long for a vocabulary line', ''), null);
+  v.edit(v.list()[0].id, 'konut');
+  const csv = new Vocab(dir).csv();   // reloaded from disk
+  assert(csv.startsWith('\uFEFFKelime,Anlam,Kitap,Tarih,Kaç kez\r\n'), csv);
+  assert(csv.includes('"House","konut","Kitap ""A""",') && csv.trimEnd().endsWith('"2"'), csv);
+  v.remove(v.list()[0].id); assert.strictEqual(v.list().length, 0);
+});
+console.log(failed ? 'BAŞARISIZ' : 'TAMAM'); process.exit(failed ? 1 : 0);

@@ -1,0 +1,3 @@
+English-Turkish FreeDict dictionary (eng-tur 0.3), https://freedict.org/
+Data taken from the GPL program gtksozluk2 by Mehmet Ali Vardar. Distributed under the GNU General Public License.
+Source: https://github.com/freedict/fd-dictionaries (directory eng-tur).
