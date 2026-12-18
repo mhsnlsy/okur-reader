@@ -40,15 +40,17 @@ module.exports = async ({ win, api, lib }) => {
     // 0. unknown language: asks, does not speak, does not move
     await ev(`window.__giveVoices()`);
     await ev(`document.getElementById('tts').click()`); await sleep(800);
-    ok((await ev('window.__spoken.length')) === 0 && /Sesli okuma ayarları/.test(await ev(`(document.querySelector('.pop')||{}).innerText||''`)), 'dil bilinmiyor: konuşmadan dil soruyor');
+    ok((await ev('window.__spoken.length')) === 0 && /Sesli okuma ayarları/.test(await ev(`(document.querySelector('.dialog')||{}).innerText||''`)), 'dil bilinmiyor: konuşmadan dil soruyor');
     ok(at30 === await ev(`document.querySelector('.rbar.bottom').innerText.replace(/\\s+/g,' ')`), 'dil sorusu okuma konumunu değiştirmedi');
-    await ev(`document.querySelectorAll('.pop').forEach((e) => e.remove()); localStorage.setItem('okur.ttslang.${bookId}', 'tr-TR')`);
+    fs.writeFileSync('/tmp/ui-tts-dialog.png', (await win.webContents.capturePage()).toPNG());
+    await ev(`document.querySelectorAll('.scrim').forEach((e) => e.remove()); localStorage.setItem('okur.ttslang.${bookId}', 'tr-TR')`);
     out.push('ls: ' + await ev(`JSON.stringify(Object.keys(localStorage)) + ' bookId=${bookId}'`));
     // 1. voices not loaded yet: press -> waits; then voices arrive -> speech starts
     await ev(`document.getElementById('tts').click()`); await sleep(2500);
     const n1 = await ev('window.__spoken.length');
     out.push('toasts: ' + await ev(`[...document.querySelectorAll('[class*=toast]')].map(e=>e.textContent).join(' // ')`) + ' spoken=' + await ev('JSON.stringify(window.__spoken.slice(0,2))') + ' bar=' + await ev(`!!document.querySelector('.ttsbar')`));
     ok(n1 >= 1, 'voiceschanged sonrası konuşma başladı (' + n1 + ' cümle)');
+    fs.writeFileSync('/tmp/ui-tts-bar.png', (await win.webContents.capturePage()).toPNG());
     // 2. pressing again stops (toggle) and never runs two sessions
     await ev(`document.querySelector('.ttsbar') ? 1 : 0`).then((v) => ok(v === 1, 'kontrol çubuğu göründü'));
     const first = await ev('window.__spoken[0]');

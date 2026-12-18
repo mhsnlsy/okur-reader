@@ -222,3 +222,8 @@ button{cursor:pointer}
 .tbo{position:absolute;pointer-events:auto;cursor:move}
 .tb{position:absolute;left:50%;top:50%;box-sizing:border-box;padding:.35em .5em;color:#1a1a1a;line-height:1.25;white-space:pre-wrap;word-break:break-word;border-radius:3px;box-shadow:0 0 0 1px rgba(0,0,0,.12)}
 .ttsbar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px 8px; background: var(--panel, #fff); border: 1px solid var(--line, #ccc); border-radius: 22px; box-shadow: 0 4px 18px rgba(0,0,0,.25); z-index: 40; }
+.ttsbar{background:var(--surface);color:var(--text);border:1px solid var(--line);box-shadow:var(--shadow)}
+.ttsbar button{color:var(--text);opacity:1;font-size:16px}
+.ttsbar button:hover{background:var(--surface2)}
+.ttssel{width:100%;padding:8px 10px;font:inherit;color:var(--text);background:var(--surface2);border:1px solid var(--line);border-radius:10px}
+.mac .stage{top:30px}

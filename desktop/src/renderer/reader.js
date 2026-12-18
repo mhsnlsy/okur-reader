@@ -887,18 +887,17 @@ async function ttsDialog() {
     u.rate = settings().speechRate || 1; u.onerror = (e) => toast('Örnek çalınamadı' + (e && e.error ? ` (${e.error})` : ''));
     speechSynthesis.speak(u);
   };
-  const box = h('div', { class: 'pop', style: { left: '50%', top: '80px', transform: 'translateX(-50%)', width: 'min(460px,92vw)', zIndex: 50 } },
-    h('b', {}, 'Sesli okuma ayarları'),
-    h('p', {}, 'Okuma dili', h('br'), langSel), h('p', {}, 'Ses', h('br'), voiceSel),
-    h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } },
-      h('button', { onClick: preview }, 'Dinle'),
-      h('button', { onClick: () => { speechSynthesis.cancel(); box.remove(); } }, 'Vazgeç'),
-      h('button', { onClick: () => {
-        speechSynthesis.cancel();
-        if (langSel.value) { localStorage.setItem('okur.ttslang.' + R.id, langSel.value); if (voiceSel.value) localStorage.setItem('okur.ttsvoice.' + langSel.value.slice(0, 2).toLowerCase(), voiceSel.value); }
-        box.remove();
-      } }, 'Kaydet')));
-  root.append(box);
+  dialog({ title: 'Sesli okuma ayarları', build: (body) => {
+    body.append(field('Okuma dili', langSel), field('Ses', voiceSel));
+    langSel.className = voiceSel.className = 'ttssel';
+  }, buttons: [
+    { label: 'Dinle', run: () => preview() },
+    { label: 'Vazgeç', run: (c) => { speechSynthesis.cancel(); c(); } },
+    { label: 'Kaydet', kind: 'primary', run: (c) => {
+      speechSynthesis.cancel();
+      if (langSel.value) { localStorage.setItem('okur.ttslang.' + R.id, langSel.value); if (voiceSel.value) localStorage.setItem('okur.ttsvoice.' + langSel.value.slice(0, 2).toLowerCase(), voiceSel.value); }
+      c();
+    } }] });
 }
 
 // ---------- PDF ----------
