@@ -163,7 +163,7 @@ function onEvent(e) {
     case 'swipe': turn(e.dir > 0); break;
     case 'link': follow(e.href, e.external); break;
     case 'footnote': footnote(e.text, resolvePath(R.info.chapters[R.chapter], e.href)); break;
-    case 'selection': showSelection(e); break;
+    case 'selection': if (R.tapTimer) { clearTimeout(R.tapTimer); R.tapTimer = null; } showSelection(e); break;
     case 'selectionClear': hideSelection(); break;
     case 'highlight': editHighlight(e.id); break;
   }
@@ -333,7 +333,11 @@ export async function turn(forward) {
 function tap(x) {
   if (R.panel) { closePanel(); return; }
   if (R.pop) { closePop(); return; }
-  if (x < 0.27) turn(false); else if (x > 0.73) turn(true); else setBars(!R.bars);
+  if (x >= 0.27 && x <= 0.73) { setBars(!R.bars); return; }
+  // a double click on a word near the edge is a selection, not two page turns: the turn waits a moment and is dropped
+  // when a second click or a selection arrives
+  if (R.tapTimer) { clearTimeout(R.tapTimer); R.tapTimer = null; return; }
+  R.tapTimer = setTimeout(() => { R.tapTimer = null; if (R && !R.selection) turn(x > 0.73); }, 350);
 }
 function onKey(e, fromFrame) {
   if (!R) return false;
