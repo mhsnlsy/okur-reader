@@ -65,8 +65,8 @@ fun SpeechSettingsDialog(speech: Speech, rate: Float, onRate: (Float) -> Unit, o
                     if (shown.isEmpty()) Text("Yüklü ses motoru bulunamadı.")
                     shown.forEach { e ->
                         val selected = (engine.ifEmpty { cat.defaultEngine }) == e.name
-                        Row(Modifier.fillMaxWidth().clickable { if (!selected) { prefs.engine = e.name; engine = e.name } }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected, { if (!selected) { prefs.engine = e.name; engine = e.name } })
+                        Row(Modifier.fillMaxWidth().clickable { if (!selected) { prefs.engine = e.name; engine = e.name; speech.reconfigure() } }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected, { if (!selected) { prefs.engine = e.name; engine = e.name; speech.reconfigure() } })
                             Text(e.label ?: e.name)
                         }
                     }
@@ -80,7 +80,7 @@ fun SpeechSettingsDialog(speech: Speech, rate: Float, onRate: (Float) -> Unit, o
                         DropdownMenu(menu, { menu = false }) {
                             langs.forEach { l ->
                                 DropdownMenuItem({ Text(l.getDisplayName(Locale("tr"))) }, onClick = {
-                                    val tag = l.toLanguageTag(); language = tag; speech.prefs.setBookLanguage(speech.bookId, tag); menu = false
+                                    val tag = l.toLanguageTag(); language = tag; speech.prefs.setBookLanguage(speech.bookId, tag); menu = false; speech.reconfigure()
                                 })
                             }
                         }
@@ -94,7 +94,7 @@ fun SpeechSettingsDialog(speech: Speech, rate: Float, onRate: (Float) -> Unit, o
                     Text("Ses", style = MaterialTheme.typography.labelLarge)
                     if (language.isEmpty()) Text("Önce dil seç.", style = MaterialTheme.typography.bodySmall)
                     else if (forLanguage.isEmpty()) Text("Bu dil için ses bulunamadı. Motor ayarlarından ses verisini indir.", style = MaterialTheme.typography.bodySmall)
-                    ListItem({ Text("Otomatik (motorun varsayılanı)") }, Modifier.clickable { voiceName = ""; prefs.setVoice(language, "") }, leadingContent = { RadioButton(voiceName.isEmpty(), { voiceName = ""; prefs.setVoice(language, "") }) })
+                    ListItem({ Text("Otomatik (motorun varsayılanı)") }, Modifier.clickable { voiceName = ""; prefs.setVoice(language, ""); speech.reconfigure() }, leadingContent = { RadioButton(voiceName.isEmpty(), { voiceName = ""; prefs.setVoice(language, ""); speech.reconfigure() }) })
                     forLanguage.forEach { v ->
                         val missing = v.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
                         ListItem(
@@ -103,12 +103,12 @@ fun SpeechSettingsDialog(speech: Speech, rate: Float, onRate: (Float) -> Unit, o
                                 v.locale.getDisplayName(Locale("tr")),
                                 if (v.isNetworkConnectionRequired) "internet gerekir" else "çevrimdışı",
                                 if (missing) "indirilmesi gerekir" else null).joinToString(" · ")) },
-                            leadingContent = { RadioButton(voiceName == v.name, { if (!missing) { voiceName = v.name; prefs.setVoice(language, v.name) } }, enabled = !missing) },
+                            leadingContent = { RadioButton(voiceName == v.name, { if (!missing) { voiceName = v.name; prefs.setVoice(language, v.name); speech.reconfigure() } }, enabled = !missing) },
                             trailingContent = {
                                 if (missing) TextButton({ installVoiceData(context) }) { Text("İndir") }
                                 else IconButton({ previewing = cat.preview(v, v.locale, sample(v.locale), rateNow, pitch); if (!previewing) note = "Örnek çalınamadı" }) { Icon(Icons.Default.PlayArrow, "Örnek dinle") }
                             },
-                            modifier = Modifier.clickable(enabled = !missing) { voiceName = v.name; prefs.setVoice(language, v.name) },
+                            modifier = Modifier.clickable(enabled = !missing) { voiceName = v.name; prefs.setVoice(language, v.name); speech.reconfigure() },
                         )
                     }
                     if (language.isNotEmpty()) {
@@ -120,7 +120,7 @@ fun SpeechSettingsDialog(speech: Speech, rate: Float, onRate: (Float) -> Unit, o
                     Text("Hız: ${"%.2f".format(rateNow)}x", style = MaterialTheme.typography.labelLarge)
                     Slider(rateNow, { rateNow = it }, valueRange = 0.5f..2.5f, onValueChangeFinished = { onRate(rateNow) })
                     Text("Perde: ${"%.2f".format(pitch)}", style = MaterialTheme.typography.labelLarge)
-                    Slider(pitch, { pitch = it }, valueRange = 0.5f..2f, onValueChangeFinished = { speech.setPitch2(pitch) })
+                    Slider(pitch, { pitch = it }, valueRange = 0.5f..2f, onValueChangeFinished = { speech.setPitch2(pitch); speech.reconfigure() })
                 }
                 TextButton({ openSystemTtsSettings(context) }) { Text("Telefonun metin okuma ayarlarını aç") }
             }

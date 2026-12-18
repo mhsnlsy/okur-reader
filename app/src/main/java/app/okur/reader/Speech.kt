@@ -168,6 +168,13 @@ class Speech(
     fun pause() { pausedByFocus = false; session.pause() }
     fun resume() { if (requestFocus()) session.resume() }
     fun skip(step: Int) = session.skip(step)
+    /** Engine, voice, language or pitch changed in the settings: a running reading restarts with them from the sentence being read. */
+    fun reconfigure() {
+        if (!active) return
+        val wasPaused = paused
+        session.stop()
+        main.post { start(); if (wasPaused) main.postDelayed({ pause() }, 400) }
+    }
     fun stopAll() { session.stop(); abandonFocus() }
     /** Compatibility name used by the reader's back handling. */
     fun stop2() = stopAll()

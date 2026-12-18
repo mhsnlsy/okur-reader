@@ -15,8 +15,8 @@ android {
         applicationId = "app.okur.reader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "1.13.1"
+        versionCode = 29
+        versionName = "1.13.2"
         buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"${cfg("OKUR_GOOGLE_CLIENT_SECRET") ?: ""}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
