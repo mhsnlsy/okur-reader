@@ -1,0 +1,5 @@
+English-German, English-Spanish, English-French, English-Chinese (en-de.tsv, en-es.tsv, en-fr.tsv, en-zh.tsv) and the reversed Spanish-English part of es-en.tsv:
+derived from the npm packages @langle/en-de, en-es, en-fr, en-zh (https://github.com/stkhat/langle), which are built from English and German Wiktionary
+(extracted by wiktextract, published by kaikki.org) and Wikidata labels. Some meanings and the order of senses were written by AI for Langle.
+Licensed under Creative Commons Attribution-ShareAlike 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). By the contributors to Wiktionary.
+The files here were changed from the sources: entries selected, shortened and reformatted. This data stays under CC BY-SA 4.0.

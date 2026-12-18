@@ -293,6 +293,7 @@ export function openSettings() {
         field('PDF sayfaya sığdırma', segmented([['PAGE', 'Sayfa'], ['WIDTH', 'Genişlik']], st.pdfFit, (v) => setSettings({ pdfFit: v }))),
         field('PDF’e tema uygula', toggle(st.pdfTheme, (v) => setSettings({ pdfTheme: v }))),
         field('Kindle vurguları', h('button', { class: 'btn', onClick: () => kindleImport() }, 'Al…'), 'Kindle’daki vurgu ve notları Okur’a aktarır.'),
+        field('Çevrimdışı sözlük', (() => { const sel = h('select', { class: 'ttssel', onChange: () => localStorage.setItem('okur.dict', sel.value) }); call('dictList').then((l) => l.forEach((d) => sel.append(h('option', { value: d.id, selected: d.id === (localStorage.getItem('okur.dict') || 'en-tr') }, d.label)))); return sel; })(), 'Seçili kelimenin anlamı bu sözlükten gelir.'),
         field('Sözcük defteri', h('button', { class: 'btn', onClick: () => vocabDialog() }, 'Aç…'), 'Çevirdiğin kelimeler; CSV olarak dışa aktarılır.'),
         h('div', { class: 'sec' }, 'Goodreads'),
         ...goodreadsRows(draw),

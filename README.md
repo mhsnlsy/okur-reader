@@ -19,3 +19,6 @@ Depo → Settings → Secrets and variables → Actions içine: `OKUR_KEYSTORE_B
 
 ## Lisans notu
 Çevrimdışı sözlük verisi **FreeDict İngilizce–Türkçe** (GPL; gtksozluk2'den) olup `app/src/main/assets/dict` ve `desktop/assets/dict` altındadır; lisans metni `LICENSE.txt`. Uygulama kodu için henüz lisans seçilmedi.
+
+## Çevrimdışı sözlükler (1.14.0)
+İngilizce→Türkçe/İngilizce/İspanyolca/Çince/Fransızca/Almanca ve İspanyolca→İngilizce sözlükleri uygulamanın içinde. Android: Ayarlar ▸ Çevrimdışı sözlük (ve Çevir penceresinde); Mac: Ayarlar ▸ Çevrimdışı sözlük. Kaynaklar ve lisanslar `assets/dict/LICENSE-*.txt`; dosyalar `tools/make_dicts.py` ile üretilir (Wiktionary verisi CC BY-SA 4.0, WordNet, FreeDict GPL).

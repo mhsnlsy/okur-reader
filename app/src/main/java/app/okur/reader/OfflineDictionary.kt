@@ -18,25 +18,47 @@ import java.util.Locale
  * English → Turkish dictionary that works without a connection: the FreeDict English–Turkish data (36,000+ headwords, GPL; see assets/dict/LICENSE.txt),
  * kept as a sorted file in the app and searched with a binary search. Inflected forms are traced back to their headword.
  */
+/** The offline dictionaries shipped in the app (assets/dict). The user's choice is kept in [DictPrefs]. */
+enum class Dict(val id: String, val label: String, val file: String, val credit: String) {
+    EN_TR("en-tr", "İngilizce → Türkçe", "en-tr.tsv", "FreeDict (GPL)"),
+    EN_EN("en-en", "İngilizce → İngilizce", "en-en.tsv", "Princeton WordNet 3.1"),
+    ES_EN("es-en", "İspanyolca → İngilizce", "es-en.tsv", "FreeDict (GPL) + Wiktionary (CC BY-SA)"),
+    EN_ES("en-es", "İngilizce → İspanyolca", "en-es.tsv", "Wiktionary (CC BY-SA 4.0)"),
+    EN_ZH("en-zh", "İngilizce → Çince", "en-zh.tsv", "Wiktionary (CC BY-SA 4.0)"),
+    EN_FR("en-fr", "İngilizce → Fransızca", "en-fr.tsv", "Wiktionary (CC BY-SA 4.0)"),
+    EN_DE("en-de", "İngilizce → Almanca", "en-de.tsv", "Wiktionary (CC BY-SA 4.0)");
+    companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } ?: EN_TR }
+}
+
+object DictPrefs {
+    private fun p(c: Context) = c.applicationContext.getSharedPreferences("dict", Context.MODE_PRIVATE)
+    fun selected(c: Context): Dict = Dict.of(p(c).getString("selected", "en-tr"))
+    fun select(c: Context, d: Dict) { p(c).edit().putString("selected", d.id).apply() }
+}
+
+/**
+ * Dictionaries that work without a connection: sorted files in the app (see assets/dict/LICENSE-*.txt), searched with a binary search.
+ * Inflected forms are traced back to their headword. One file is loaded the first time it is used.
+ */
 object OfflineDictionary {
-    private var core: DictionaryCore? = null
+    private val cores = HashMap<String, DictionaryCore>()
     private val mutex = Mutex()
 
-    private suspend fun load(context: Context): DictionaryCore {
-        core?.let { return it }
+    private suspend fun load(context: Context, d: Dict): DictionaryCore {
+        synchronized(cores) { cores[d.id] }?.let { return it }
         return mutex.withLock {
-            core ?: withContext(Dispatchers.IO) {
-                val k = ArrayList<String>(36000); val v = ArrayList<String>(36000)
-                context.assets.open("dict/en-tr.tsv").bufferedReader(Charsets.UTF_8).useLines { lines ->
+            synchronized(cores) { cores[d.id] } ?: withContext(Dispatchers.IO) {
+                val k = ArrayList<String>(80000); val v = ArrayList<String>(80000)
+                context.assets.open("dict/${d.file}").bufferedReader(Charsets.UTF_8).useLines { lines ->
                     for (line in lines) { val t = line.indexOf('\t'); if (t > 0) { k += line.substring(0, t); v += line.substring(t + 1) } }
                 }
                 DictionaryCore(k.toTypedArray(), v.toTypedArray())
-            }.also { core = it }
+            }.also { c -> synchronized(cores) { cores[d.id] = c } }
         }
     }
 
     /** A word, an entry such as "a la carte", or up to three words. Null if nothing is found. */
-    suspend fun lookup(context: Context, raw: String): DictEntry? = load(context).lookup(raw)
+    suspend fun lookup(context: Context, raw: String, dict: Dict = DictPrefs.selected(context)): DictEntry? = load(context, dict).lookup(raw)
     fun shorten(meaning: String) = DictionaryCore.shorten(meaning)
     fun lines(meaning: String) = DictionaryCore.lines(meaning)
 }

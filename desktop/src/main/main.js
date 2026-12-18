@@ -268,9 +268,13 @@ app.whenReady().then(() => {
   api.goodreadsState = () => gr.state();
   api.goodreadsSync = () => gr.sync();
   api.goodreadsSignOut = () => gr.signOut();
-  const dict = new Dictionary(path.join(__dirname, '..', '..', 'assets', 'dict', 'en-tr.tsv'));
+  const DICTS = [['en-tr', 'İngilizce → Türkçe', 'FreeDict (GPL)'], ['en-en', 'İngilizce → İngilizce', 'Princeton WordNet 3.1'], ['es-en', 'İspanyolca → İngilizce', 'FreeDict (GPL) + Wiktionary (CC BY-SA)'],
+    ['en-es', 'İngilizce → İspanyolca', 'Wiktionary (CC BY-SA 4.0)'], ['en-zh', 'İngilizce → Çince', 'Wiktionary (CC BY-SA 4.0)'], ['en-fr', 'İngilizce → Fransızca', 'Wiktionary (CC BY-SA 4.0)'], ['en-de', 'İngilizce → Almanca', 'Wiktionary (CC BY-SA 4.0)']];
+  const dicts = new Map();
+  const dictFor = (id) => { const k = DICTS.some((d) => d[0] === id) ? id : 'en-tr'; if (!dicts.has(k)) dicts.set(k, new Dictionary(path.join(__dirname, '..', '..', 'assets', 'dict', k + '.tsv'))); return dicts.get(k); };
+  api.dictList = () => DICTS.map(([id, label, credit]) => ({ id, label, credit }));
   const vocab = new Vocab(app.getPath('userData'));
-  api.dictLookup = (text) => { const e = dict.lookup(text); return e ? { headword: e.headword, meaning: e.meaning, short: Dictionary.shorten(e.meaning), lines: Dictionary.lines(e.meaning) } : null; };
+  api.dictLookup = (text, id) => { const e = dictFor(id).lookup(text); return e ? { headword: e.headword, meaning: e.meaning, short: Dictionary.shorten(e.meaning), lines: Dictionary.lines(e.meaning) } : null; };
   api.vocabList = () => vocab.list();
   api.vocabAdd = (text, meaning, bookId) => { const b = bookId ? lib.book(bookId) : null; return vocab.add(text, meaning, b); };
   api.vocabEdit = (id, meaning) => vocab.edit(id, meaning);

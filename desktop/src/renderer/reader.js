@@ -672,19 +672,20 @@ function placeSelbar(top, bottom, centerX) {
   position();
   // the offline dictionary answers at once: the meaning sits on top of the bar, no tap needed
   const text = R.selection.text;
-  call('dictLookup', text).then((e) => {
+  call('dictLookup', text, dictId()).then((e) => {
     if (!e || R.selbar !== bar) return;
     bar.prepend(h('div', { class: 'selq', title: 'Ayrıntı için dokun', onClick: translateSel }, e.short));
     position();
   }).catch(() => { /* no dictionary */ });
 }
 const googleUrl = (text) => { const b = state.snap.books.find((x) => x.id === R.id); const to = b && /^tr/i.test(b.language || '') ? 'en' : 'tr'; return `https://translate.google.com/?sl=auto&tl=${to}&op=translate&text=${encodeURIComponent(text.slice(0, 1500))}`; };
+const dictId = () => localStorage.getItem('okur.dict') || 'en-tr';
 /** Çevir: the word goes into the vocabulary notebook; the offline dictionary answers; Google Translate opens when there is no entry. */
 async function translateSel() {
   if (!R || !R.selection) return;
   const text = R.selection.text.replace(/\s+/g, ' ').trim();
   clearSel();
-  const entry = await call('dictLookup', text);
+  const entry = await call('dictLookup', text, dictId());
   const saved = await call('vocabQualifies', text);
   if (saved) await call('vocabAdd', text, entry ? entry.short : '', R.id);
   const online = navigator.onLine;
@@ -697,7 +698,11 @@ async function translateSel() {
       body.append(h('div', { class: 'dictlines' }, lines.map((l, i) => { const p = h('p', { style: { cursor: l.length > 260 ? 'pointer' : 'default' } }, (lines.length > 1 ? `${i + 1}. ` : '') + brief(l)); if (l.length > 260) p.addEventListener('click', () => { p.textContent = (lines.length > 1 ? `${i + 1}. ` : '') + l; p.style.cursor = 'default'; }, { once: true }); return p; })));
     } else body.append(h('p', null, 'Bu kelime çevrimdışı sözlükte yok. İnternete bağlanınca Google Çeviri açılır.'));
     if (saved) body.append(h('p', { class: 'note' }, 'Sözcük defterine eklendi.'));
-    body.append(h('p', { class: 'note', style: { fontSize: '11.5px' } }, 'Çevrimdışı sözlük: FreeDict İngilizce–Türkçe (GPL).'));
+    call('dictList').then((list) => {
+      const cur = list.find((d) => d.id === dictId()) || list[0];
+      const sel = h('select', { class: 'ttssel', onChange: async () => { localStorage.setItem('okur.dict', sel.value); const e2 = await call('dictLookup', text, sel.value); let box = body.querySelector('.dictlines'); if (!box) { box = h('div', { class: 'dictlines' }); body.prepend(box); } box.replaceChildren(...(e2 ? e2.lines : ['Bu sözlükte bulunamadı.']).map((l) => h('p', null, l.length > 400 ? l.slice(0, 400) + ' …' : l))); } }, ...list.map((d) => h('option', { value: d.id, selected: d.id === cur.id }, d.label)));
+      body.append(h('p', { class: 'note', style: { fontSize: '11.5px' } }, 'Çevrimdışı sözlük: ', sel), h('p', { class: 'note', style: { fontSize: '11.5px' } }, cur.credit));
+    });
   }, buttons: [...(online ? [{ label: 'Google Çeviri’de aç', run: (c) => { c(); call('openExternal', googleUrl(text)); } }] : []), { label: 'Tamam', kind: 'primary', run: (c) => c() }] });
 }
 async function addHighlight(color, note = '') {

@@ -111,3 +111,6 @@ Mac'te PDF açıkken, menü çubuğu görününce altında Önizleme tarzı bir 
 - **Bilgi, Ara.**
 - Metin kutuları Okur içinde saklanır ve telefonla eşitlenir; Android'de renkli not alanı olarak görünür (metin kutusunun yazısı Android'de sayfa üstünde çizilmez, notlar listesinde okunur).
 - **Android:** zoom çubuğuna vurgu modu (renk seçimli) ve arama eklendi. Döndürme ve metin kutusu oluşturma Android'de yok.
+
+## Çevrimdışı sözlükler (1.14.0)
+İngilizce→Türkçe/İngilizce/İspanyolca/Çince/Fransızca/Almanca ve İspanyolca→İngilizce sözlükleri uygulamanın içinde. Android: Ayarlar ▸ Çevrimdışı sözlük (ve Çevir penceresinde); Mac: Ayarlar ▸ Çevrimdışı sözlük. Kaynaklar ve lisanslar `assets/dict/LICENSE-*.txt`; dosyalar `tools/make_dicts.py` ile üretilir (Wiktionary verisi CC BY-SA 4.0, WordNet, FreeDict GPL).

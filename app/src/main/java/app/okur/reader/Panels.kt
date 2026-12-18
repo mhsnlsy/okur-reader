@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -360,11 +361,16 @@ class DictView(val text: String, val entry: DictEntry?, val online: Boolean, val
 @Composable
 fun DictionaryDialog(v: DictView, bookLanguage: String, onDismiss: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    var dict by remember { mutableStateOf(DictPrefs.selected(context)) }
+    val entry by produceState(v.entry, dict) { value = if (dict == DictPrefs.selected(context) && v.entry != null) v.entry else OfflineDictionary.lookup(context, v.text, dict) }
     AlertDialog(onDismiss,
         title = { Text(v.text.trim().take(60)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val e = v.entry
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Dict.entries.forEach { d -> FilterChip(dict == d, { dict = d; DictPrefs.select(context, d) }, { Text(d.label, style = MaterialTheme.typography.labelSmall) }) }
+                }
+                val e = entry
                 if (e != null) {
                     if (!e.headword.equals(v.text.trim(), ignoreCase = true) && !v.text.trim().contains(' ')) Text("Sözlük maddesi: ${e.headword}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     OfflineDictionary.lines(e.meaning).forEachIndexed { i, line ->
@@ -378,7 +384,7 @@ fun DictionaryDialog(v: DictView, bookLanguage: String, onDismiss: () -> Unit) {
                     }
                 } else Text(if (v.online) "Sözlükte bulunamadı." else "Sözlükte bulunamadı. İnternete bağlanınca “Çevir” Google Çeviri'yi açar.", style = MaterialTheme.typography.bodyMedium)
                 if (v.saved) Text("Sözcük defterine eklendi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Çevrimdışı sözlük: FreeDict İngilizce–Türkçe", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Çevrimdışı sözlük: ${dict.label} · ${dict.credit}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { TextButton(onDismiss) { Text("Kapat") } },

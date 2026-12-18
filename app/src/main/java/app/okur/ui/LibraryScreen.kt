@@ -1,5 +1,8 @@
 package app.okur.ui
 
+import androidx.compose.foundation.clickable
+import app.okur.reader.Dict
+import app.okur.reader.DictPrefs
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -203,6 +206,17 @@ fun LibraryScreen(app: OkurApp, settings: AppSettings, onOpen: (Long) -> Unit, o
         SheetTitle("Ayarlar")
         SheetRow(Icons.Outlined.TextFields, "Okuma ayarları", "Yazı, renk, sayfa ve metin stilleri") { appSheet = false; onSettings() }
         SheetRow(Icons.Outlined.Translate, "Sözcük defteri", "Çevirdiğin kelimeler · CSV olarak dışa aktar") { appSheet = false; onVocab() }
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        var dictPick by remember { mutableStateOf(false) }
+        var dictNow by remember { mutableStateOf(DictPrefs.selected(ctx)) }
+        SheetRow(Icons.Outlined.Translate, "Çevrimdışı sözlük", dictNow.label) { dictPick = true }
+        if (dictPick) AlertDialog({ dictPick = false }, title = { Text("Çevrimdışı sözlük") },
+            text = { Column {
+                Dict.entries.forEach { d -> Row(Modifier.fillMaxWidth().clickable { DictPrefs.select(ctx, d); dictNow = d; dictPick = false }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(dictNow == d, { DictPrefs.select(ctx, d); dictNow = d; dictPick = false })
+                    Column { Text(d.label); Text(d.credit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                } }
+            } }, confirmButton = { TextButton({ dictPick = false }) { Text("Tamam") } })
         SheetRow(Icons.Outlined.Folder, "Koleksiyonlar", "Kitaplarını grupla") { appSheet = false; shelfDialog = true }
         Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) { WarmControls(app) }
         AccountSync(app, onGoodreads = { appSheet = false; onGoodreadsLogin() })
