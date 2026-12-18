@@ -18,20 +18,21 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.OKUR_KEYSTORE_BASE64 }}
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/okur.keystore"; echo "OKUR_KEYSTORE_FILE=$RUNNER_TEMP/okur.keystore" >> "$GITHUB_ENV"; fi
-      - name: Build APK
+      - name: Build APK and Play bundle (AAB)
         env:
           OKUR_KEYSTORE_PASSWORD: ${{ secrets.OKUR_KEYSTORE_PASSWORD }}
           OKUR_KEY_ALIAS: ${{ secrets.OKUR_KEY_ALIAS }}
           OKUR_KEY_PASSWORD: ${{ secrets.OKUR_KEY_PASSWORD }}
           OKUR_GOOGLE_CLIENT_SECRET: ${{ secrets.OKUR_GOOGLE_CLIENT_SECRET }}
-        run: ./gradlew :app:assembleRelease
-      - name: Name the APK
+        run: ./gradlew :app:assembleRelease :app:bundleRelease
+      - name: Name the APK and AAB
         run: |
           V=$(grep -m1 versionName app/build.gradle.kts | sed 's/.*"\(.*\)".*/\1/')
           cp app/build/outputs/apk/release/app-release.apk "Papyrio-$V.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "Papyrio-$V.aab"
       - uses: actions/upload-artifact@v4
-        with: { name: okur-apk, path: Papyrio-*.apk }
+        with: { name: papyrio-android, path: "Papyrio-*.apk\nPapyrio-*.aab" }
       - name: Attach to the release (tags)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
-        with: { files: Papyrio-*.apk }
+        with: { files: "Papyrio-*.apk\nPapyrio-*.aab" }

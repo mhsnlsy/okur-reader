@@ -12,7 +12,7 @@ android {
     namespace = "app.okur"
     compileSdk = 36
     defaultConfig {
-        applicationId = "app.okur.reader"
+        applicationId = "app.papyrio.reader"
         minSdk = 26
         targetSdk = 36
         versionCode = 31

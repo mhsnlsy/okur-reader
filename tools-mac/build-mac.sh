@@ -32,7 +32,7 @@ import plistlib, glob, os
 C = os.environ['C']; VER = os.environ['VER']
 p = C + '/Info.plist'
 d = plistlib.load(open(p, 'rb'))
-d.update({'CFBundleExecutable': 'Papyrio', 'CFBundleName': 'Papyrio', 'CFBundleDisplayName': 'Papyrio', 'CFBundleIdentifier': 'app.okur.reader', 'CFBundleIconFile': 'Papyrio.icns',
+d.update({'CFBundleExecutable': 'Papyrio', 'CFBundleName': 'Papyrio', 'CFBundleDisplayName': 'Papyrio', 'CFBundleIdentifier': 'app.papyrio.reader', 'CFBundleIconFile': 'Papyrio.icns',
           'CFBundleShortVersionString': VER, 'CFBundleVersion': VER, 'LSApplicationCategoryType': 'public.app-category.books', 'NSHumanReadableCopyright': 'Papyrio'})
 d.pop('ElectronAsarIntegrity', None)
 d['CFBundleDocumentTypes'] = [{'CFBundleTypeName': 'E-kitap', 'CFBundleTypeRole': 'Viewer', 'LSHandlerRank': 'Alternate', 'CFBundleTypeExtensions': ['epub', 'mobi', 'azw3', 'pdf']}]
@@ -46,7 +46,7 @@ for app in sorted(glob.glob(fw + 'Electron Helper*.app')):
     hp = na + '/Contents/Info.plist'
     h = plistlib.load(open(hp, 'rb'))
     h['CFBundleExecutable'] = new; h['CFBundleName'] = new; h['CFBundleDisplayName'] = new
-    h['CFBundleIdentifier'] = 'app.okur.reader.helper' + new.replace('Papyrio Helper', '').replace(' (', '.').replace(')', '').lower()
+    h['CFBundleIdentifier'] = 'app.papyrio.reader.helper' + new.replace('Papyrio Helper', '').replace(' (', '.').replace(')', '').lower()
     plistlib.dump(h, open(hp, 'wb'))
 PY
 
