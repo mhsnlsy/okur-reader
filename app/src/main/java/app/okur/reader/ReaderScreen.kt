@@ -141,6 +141,8 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
     val context = LocalContext.current
     val activity = context as Activity
     val dao = app.db.dao()
+    // opening a book makes it the most recent one, even before a page is turned
+    LaunchedEffect(book.id) { dao.touch(book.id, System.currentTimeMillis()) }
     val r = config.reader
     var chrome by rememberSaveable { mutableStateOf(false) }
     /** PDF highlight mode: a finished selection becomes a highlight in this colour at once (null: off). */

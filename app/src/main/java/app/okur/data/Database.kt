@@ -87,6 +87,7 @@ interface LibraryDao {
 
     @Query("UPDATE books SET location = :location, progress = :progress, currentPage = :page, totalPages = :pages, lastOpenedAt = :at, readingStatus = :status WHERE id = :id")
     suspend fun savePosition(id: Long, location: String, progress: Float, page: Int, pages: Int, at: Long, status: ReadingStatus)
+    @Query("UPDATE books SET lastOpenedAt = :at WHERE id = :id") suspend fun touch(id: Long, at: Long)
     @Query("UPDATE books SET readingStatus = :status WHERE id = :id") suspend fun setStatus(id: Long, status: ReadingStatus)
     @Query("UPDATE books SET visited = :visited WHERE id = :id") suspend fun setVisited(id: Long, visited: String)
 
