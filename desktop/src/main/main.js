@@ -227,6 +227,7 @@ const api = {
 };
 
 function createWindow() {
+  pageReady = false;
   win = new BrowserWindow({
     width: 1180, height: 820, minWidth: 720, minHeight: 520, title: 'Papyrio', show: false,
     backgroundColor: nativeTheme.shouldUseDarkColors ? '#131110' : '#FAF7F1',
@@ -238,7 +239,8 @@ function createWindow() {
   win.loadURL('okur://local/ui/index.html');
   win.webContents.setWindowOpenHandler(({ url }) => { api.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('okur://')) { e.preventDefault(); api.openExternal(url); } });
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => { win = null; pageReady = false; });
+  win.webContents.on('did-finish-load', () => setTimeout(() => { pageReady = true; flushOpen(); }, 400));
   win.on('enter-full-screen', () => win && win.webContents.send('fullscreen', true));
   win.on('leave-full-screen', () => win && win.webContents.send('fullscreen', false));
 }
@@ -272,7 +274,10 @@ function openFiles(list) {
   flushOpen();
 }
 function flushOpen() {
-  if (!pageReady || !win || win.isDestroyed() || !pendingOpen.length) return;
+  if (!pendingOpen.length) return;
+  // the app can stay alive in the Dock with its window closed: bring a window back, the queue is flushed when it has loaded
+  if ((!win || win.isDestroyed()) && app.isReady()) { createWindow(); return; }
+  if (!pageReady || !win || win.isDestroyed()) return;
   const paths = pendingOpen.splice(0);
   if (win.isMinimized()) win.restore();
   win.show(); win.focus();
@@ -339,7 +344,6 @@ app.whenReady().then(() => {
   ipcMain.handle('captureTest', async () => { const img = await win.webContents.capturePage(); return img.toPNG().toString('base64'); });
   menu();
   createWindow();
-  win.webContents.on('did-finish-load', () => setTimeout(() => { pageReady = true; flushOpen(); }, 400));
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   if (process.env.OKUR_SCRIPT) win.webContents.once('did-finish-load', () => setTimeout(() => require(process.env.OKUR_SCRIPT)({ win, api, lib, sync, app }), 800));
 });
