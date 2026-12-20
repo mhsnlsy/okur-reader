@@ -262,6 +262,27 @@ const dataDir = app.getPath('userData');
 app.setName('Papyrio');
 app.setPath('userData', dataDir);
 if (process.env.OKUR_DATA) app.setPath('userData', process.env.OKUR_DATA);
+// Files handed to the app by Finder ("Open with", double click, drag onto the Dock icon) or by the command line.
+// macOS can deliver them before the window exists, so they wait in a queue until the page has loaded.
+const BOOK_EXT = /\.(epub|mobi|azw3?|pdf|txt|rtf|html?|docx?)$/i;
+const pendingOpen = [];
+let pageReady = false;
+function openFiles(list) {
+  for (const f of list) if (f && BOOK_EXT.test(f)) pendingOpen.push(f);
+  flushOpen();
+}
+function flushOpen() {
+  if (!pageReady || !win || win.isDestroyed() || !pendingOpen.length) return;
+  const paths = pendingOpen.splice(0);
+  if (win.isMinimized()) win.restore();
+  win.show(); win.focus();
+  win.webContents.send('openFiles', paths);
+}
+app.on('open-file', (e, file) => { e.preventDefault(); openFiles([file]); });
+if (!process.env.OKUR_SCRIPT && !app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', (e, argv) => openFiles(argv.slice(1)));
+openFiles(process.argv.slice(app.isPackaged ? 1 : 2));
+
 app.whenReady().then(() => {
   protocol.handle('okur', handle);
   lib = new Library(app.getPath('userData'));
@@ -318,6 +339,7 @@ app.whenReady().then(() => {
   ipcMain.handle('captureTest', async () => { const img = await win.webContents.capturePage(); return img.toPNG().toString('base64'); });
   menu();
   createWindow();
+  win.webContents.on('did-finish-load', () => setTimeout(() => { pageReady = true; flushOpen(); }, 400));
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   if (process.env.OKUR_SCRIPT) win.webContents.once('did-finish-load', () => setTimeout(() => require(process.env.OKUR_SCRIPT)({ win, api, lib, sync, app }), 800));
 });

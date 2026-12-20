@@ -35,7 +35,7 @@ d = plistlib.load(open(p, 'rb'))
 d.update({'CFBundleExecutable': 'Papyrio', 'CFBundleName': 'Papyrio', 'CFBundleDisplayName': 'Papyrio', 'CFBundleIdentifier': 'app.papyrio.reader', 'CFBundleIconFile': 'Papyrio.icns',
           'CFBundleShortVersionString': VER, 'CFBundleVersion': VER, 'LSApplicationCategoryType': 'public.app-category.books', 'NSHumanReadableCopyright': 'Papyrio'})
 d.pop('ElectronAsarIntegrity', None)
-d['CFBundleDocumentTypes'] = [{'CFBundleTypeName': 'E-kitap', 'CFBundleTypeRole': 'Viewer', 'LSHandlerRank': 'Alternate', 'CFBundleTypeExtensions': ['epub', 'mobi', 'azw3', 'pdf']}]
+d['CFBundleDocumentTypes'] = [{'CFBundleTypeName': 'E-kitap', 'CFBundleTypeRole': 'Viewer', 'LSHandlerRank': 'Alternate', 'CFBundleTypeExtensions': ['epub','mobi','azw3','azw','pdf','txt','rtf','html','htm','doc','docx']}]
 d.pop('NSMicrophoneUsageDescription', None); d.pop('NSCameraUsageDescription', None)
 plistlib.dump(d, open(p, 'wb'))
 fw = C + '/Frameworks/'

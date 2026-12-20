@@ -428,6 +428,17 @@ window.okur.on('command', (c) => {
   else if (c === 'library') { if (readerOpen()) closeReader(); }
   else readerCommand(c);
 });
+// a book opened from Finder: it is added to the library when it is new, then opened
+window.okur.on('openFiles', async (paths) => {
+  try {
+    const res = await call('importPaths', paths);
+    await refresh();
+    const id = res && (res.added[0] || res.duplicates[0]);
+    const b = id && state.snap.books.find((x) => x.id === id);
+    if (b) { if (readerOpen()) closeReader(); await openBook(b); }
+    else if (res && res.errors.length) toast(res.errors[0], 5000);
+  } catch (e) { toast('Dosya açılamadı: ' + (e.message || e), 5000); }
+});
 window.okur.on('changed', () => { /* main process changes arrive through refresh() calls */ });
 
 // ---------- start ----------
