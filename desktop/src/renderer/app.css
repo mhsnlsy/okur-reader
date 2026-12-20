@@ -230,3 +230,19 @@ button{cursor:pointer}
 .navbtn{position:absolute;top:50%;transform:translateY(-50%);z-index:9;width:34px;height:84px;border:0;border-radius:12px;background:color-mix(in srgb,var(--surface) 55%,transparent);color:var(--text);font-size:30px;line-height:1;opacity:.35;cursor:pointer;display:grid;place-items:center;padding:0 0 4px}
 .navbtn:hover{opacity:.95}
 .navbtn.left{left:6px}.navbtn.right{right:6px}
+
+/* ---- tabs ---- */
+#tabs{position:fixed;top:0;left:0;right:0;height:34px;z-index:50;display:flex;align-items:flex-end;gap:2px;padding:0 10px;background:var(--surface);border-bottom:1px solid color-mix(in srgb,var(--text) 14%,transparent);overflow-x:auto;-webkit-app-region:drag}
+#tabs.hidden{display:none}
+.mac #tabs{padding-left:84px}
+#tabs .tab{-webkit-app-region:no-drag;display:flex;align-items:center;gap:6px;max-width:200px;min-width:70px;height:28px;padding:0 6px 0 12px;border-radius:8px 8px 0 0;font-size:12.5px;color:color-mix(in srgb,var(--text) 70%,transparent);cursor:pointer;white-space:nowrap;flex:none}
+#tabs .tab:hover{background:color-mix(in srgb,var(--text) 8%,transparent)}
+#tabs .tab.on{background:var(--bg);color:var(--text);font-weight:600}
+#tabs .tl{overflow:hidden;text-overflow:ellipsis;flex:1}
+#tabs .tx{border:0;background:none;color:inherit;font-size:15px;line-height:1;width:18px;height:18px;border-radius:9px;cursor:pointer;padding:0;opacity:.6}
+#tabs .tx:hover{background:color-mix(in srgb,var(--text) 18%,transparent);opacity:1}
+body.hastabs #app{top:34px}
+.mac.hastabs .stage{top:0}
+.mac.hastabs .rbar.top{padding-left:16px}
+.mac.hastabs .topbar{padding-left:22px}
+.mac.hastabs .pdftools{top:12px}

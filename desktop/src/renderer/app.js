@@ -208,16 +208,64 @@ addEventListener('drop', async (e) => {
 });
 
 // ---------- opening ----------
+// Tabs: every book opened stays in the strip until its tab is closed. Switching saves the reading place and reopens
+// the other book where it was left (one reader is live at a time).
+const tabs = { list: [], active: 'lib' };
+const tabsEl = h('div', { id: 'tabs', class: 'hidden' });
+document.body.append(tabsEl);
+function renderTabs() {
+  const show = tabs.list.length > 0;
+  tabsEl.classList.toggle('hidden', !show);
+  document.body.classList.toggle('hastabs', show);
+  if (!show) { tabsEl.replaceChildren(); return; }
+  const tab = (id, label, closable) => h('div', { class: 'tab' + (tabs.active === id ? ' on' : ''), title: label, onClick: () => switchTab(id), onAuxclick: (e) => { if (e.button === 1 && closable) closeTab(id); } },
+    h('span', { class: 'tl' }, label),
+    closable ? h('button', { class: 'tx', title: 'Sekmeyi kapat (⌘W)', onClick: (e) => { e.stopPropagation(); closeTab(id); } }, '×') : null);
+  tabsEl.replaceChildren(tab('lib', 'Kütüphane', false), ...tabs.list.map((t) => tab(t.id, t.title, true)));
+}
+async function switchTab(id) {
+  if (id === tabs.active && (id === 'lib' ? !readerOpen() : readerOpen())) return;
+  if (id === 'lib') { tabs.active = 'lib'; if (readerOpen()) closeReader(); else showLibrary(); renderTabs(); return; }
+  const b = (state.snap.books || []).find((x) => x.id === id);
+  if (!b) { closeTab(id); return; }
+  await openBook(b);
+}
+function closeTab(id) {
+  const i = tabs.list.findIndex((t) => t.id === id);
+  if (i < 0) return;
+  const wasActive = tabs.active === id;
+  tabs.list.splice(i, 1);
+  if (wasActive) {
+    const next = tabs.list[i] || tabs.list[i - 1];
+    if (next) switchTab(next.id); else { tabs.active = 'lib'; if (readerOpen()) closeReader(); else showLibrary(); }
+  }
+  renderTabs();
+}
+window.addEventListener('keydown', (e) => {
+  const mod = e.metaKey || e.ctrlKey;
+  if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'w' && tabs.active !== 'lib') { e.preventDefault(); closeTab(tabs.active); }
+  else if (e.ctrlKey && e.key === 'Tab' && tabs.list.length) {
+    e.preventDefault();
+    const ids = ['lib', ...tabs.list.map((t) => t.id)], at = ids.indexOf(tabs.active);
+    switchTab(ids[(at + (e.shiftKey ? ids.length - 1 : 1)) % ids.length]);
+  }
+}, true);
+window.__tabs = tabs;
+
 async function openBook(b) {
   try {
     document.getElementById('library').classList.add('hidden');
+    if (!tabs.list.some((t) => t.id === b.id)) tabs.list.push({ id: b.id, title: b.title || 'Kitap' });
+    tabs.active = b.id; renderTabs();
     await openReader(b.id);
   } catch (e) {
     toast('Kitap açılamadı: ' + (e.message || e).toString().replace(/^Error invoking remote method 'api': Error: /, ''), 5000);
+    tabs.list = tabs.list.filter((t) => t.id !== b.id); tabs.active = 'lib'; renderTabs();
     showLibrary();
   }
 }
 export function showLibrary() {
+  tabs.active = 'lib'; renderTabs();
   lib.classList.remove('hidden');
   document.getElementById('reader').classList.add('hidden');
   refresh().then(renderLibrary);
