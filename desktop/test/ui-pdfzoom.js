@@ -45,6 +45,13 @@ module.exports = async ({ win, api }) => {
     await sleep(1500);
     ok((await bar()) !== before, 'dinlendikten sonra bilinçli itme sayfayı çeviriyor');
     await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))`); await sleep(1500);
+    // tab round trip keeps zoom and scroll place
+    await ev(`(() => { const w = document.querySelector('.pdfwrap'); w.scrollLeft = w.scrollWidth * 0.3; w.scrollTop = w.scrollHeight * 0.4; })()`); await sleep(200);
+    const pre = await ev(`(() => { const w = document.querySelector('.pdfwrap'); return { l: document.querySelector('.pdftools .zl').textContent, fx: Math.round(w.scrollLeft / w.scrollWidth * 100), fy: Math.round(w.scrollTop / w.scrollHeight * 100) }; })()`);
+    await ev(`document.querySelector('#tabs .tab').click()`); await sleep(1500);
+    await ev(`document.querySelectorAll('#tabs .tab')[1].click()`); await sleep(4000);
+    const post = await ev(`(() => { const w = document.querySelector('.pdfwrap'); return { l: document.querySelector('.pdftools .zl').textContent, fx: Math.round(w.scrollLeft / w.scrollWidth * 100), fy: Math.round(w.scrollTop / w.scrollHeight * 100) }; })()`);
+    ok(pre.l === post.l && Math.abs(pre.fx - post.fx) <= 2 && Math.abs(pre.fy - post.fy) <= 2, 'sekme değişince zoom ve kaydırma korunur ' + JSON.stringify([pre, post]));
     // fit button
     await ev(`document.querySelector('.pdftools .zl').click()`); await sleep(4000);
     const z2 = await info();

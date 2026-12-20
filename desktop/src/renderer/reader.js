@@ -41,8 +41,10 @@ export async function openReader(id) {
   flashBars();
 }
 
+const viewState = new Map(); // per book, this session: PDF zoom and scroll survive tab switches
 export function closeReader(silent) {
   if (!R) return;
+  if (R.pdf && R.wrap && R.holder) viewState.set(R.id, { zoom: R.zoom || 1, page: R.page, fx: R.wrap.scrollLeft / Math.max(1, R.wrap.scrollWidth), fy: R.wrap.scrollTop / Math.max(1, R.wrap.scrollHeight) });
   stopSpeaking();
   flushPosition();
   const spent = Date.now() - R.startedAt;
@@ -943,6 +945,8 @@ async function openPdf() {
   try { R.info.toc = await pdfOutline(); } catch (e) { /* none */ }
   const start = parseInt(String(R.info.location || '0').split(':')[0], 10) || 0;
   R.page = clamp(start, 0, R.pdfDoc.numPages - 1);
+  const vs = viewState.get(R.id);
+  if (vs) { R.zoom = vs.zoom; R.page = clamp(vs.page, 0, R.pdfDoc.numPages - 1); R.restoreScroll = vs; pdfZoomLabel(); }
   await pdfRender();
 }
 async function pdfOutline() {
@@ -1006,6 +1010,10 @@ async function pdfRender() {
     const wr = R.wrap.getBoundingClientRect();
     R.wrap.scrollLeft = holder.offsetLeft + a.fx * vp.width - (a.cx - wr.left);
     R.wrap.scrollTop = holder.offsetTop + a.fy * vp.height - (a.cy - wr.top);
+  } else if (R.restoreScroll) {
+    R.wrap.scrollLeft = R.restoreScroll.fx * R.wrap.scrollWidth;
+    R.wrap.scrollTop = R.restoreScroll.fy * R.wrap.scrollHeight;
+    R.restoreScroll = null;
   } else {
     R.wrap.scrollLeft = (R.wrap.scrollWidth - R.wrap.clientWidth) / 2;
     R.wrap.scrollTop = R.pdfFromEnd ? R.wrap.scrollHeight : 0;
