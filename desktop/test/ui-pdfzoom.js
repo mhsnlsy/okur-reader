@@ -27,6 +27,24 @@ module.exports = async ({ win, api }) => {
     await ev(`document.querySelector('.pdfwrap').dispatchEvent(new WheelEvent('wheel', { deltaY: 30, bubbles: true, cancelable: true }))`);
     await sleep(300);
     ok((await ev(`document.querySelector('.rbar.bottom').innerText.replace(/\\s+/g,' ')`)) === before, 'yakınken tekerlek sayfa çevirmiyor');
+    // sideways scrolling at the bottom edge, and momentum right after scrolling, must not turn the page
+    const bar = () => ev(`document.querySelector('.rbar.bottom').innerText.replace(/\\s+/g,' ')`);
+    const W = (dx, dy) => ev(`document.querySelector('.pdfwrap').dispatchEvent(new WheelEvent('wheel', { deltaX: ${dx}, deltaY: ${dy}, bubbles: true, cancelable: true }))`);
+    await ev(`(() => { const w = document.querySelector('.pdfwrap'); w.scrollTop = w.scrollHeight; })()`);
+    for (let i = 0; i < 12; i++) { await W(60, 25); await sleep(20); }
+    await sleep(300);
+    ok((await bar()) === before, 'alt kenarda yana kaydırma sayfa çevirmiyor');
+    await ev(`(() => { const w = document.querySelector('.pdfwrap'); w.scrollTop = w.scrollHeight - w.clientHeight - 300; })()`);
+    await W(0, 20); await sleep(30);
+    await ev(`(() => { const w = document.querySelector('.pdfwrap'); w.scrollTop = w.scrollHeight; })()`);
+    await ev(`(async () => { for (let i = 0; i < 20; i++) { document.querySelector('.pdfwrap').dispatchEvent(new WheelEvent('wheel', { deltaY: 40, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 16)); } })()`);
+    await sleep(300);
+    ok((await bar()) === before, 'kaydırma ivmesi sayfa çevirmiyor');
+    await sleep(600);
+    for (let i = 0; i < 8; i++) { await W(0, 40); await sleep(20); }
+    await sleep(1500);
+    ok((await bar()) !== before, 'dinlendikten sonra bilinçli itme sayfayı çeviriyor');
+    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }))`); await sleep(1500);
     // fit button
     await ev(`document.querySelector('.pdftools .zl').click()`); await sleep(4000);
     const z2 = await info();

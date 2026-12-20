@@ -373,10 +373,18 @@ function onWheel(e) {
     const w = R.wrap;
     const scrollable = w && (w.scrollHeight > w.clientHeight + 2 || w.scrollWidth > w.clientWidth + 2);
     if (scrollable) {
-      // a zoomed (or width fitted) page scrolls; only a push beyond its end turns the page
+      // a zoomed (or width fitted) page only scrolls. A page turn needs a separate, deliberate vertical push after the
+      // page has rested at its end; sideways movement and trackpad momentum never turn the page.
+      const t = Date.now();
+      const vertical = Math.abs(e.deltaY) > Math.abs(e.deltaX) * 1.5;
       const atEnd = e.deltaY > 0 && w.scrollTop + w.clientHeight >= w.scrollHeight - 2, atStart = e.deltaY < 0 && w.scrollTop <= 1;
-      if (!atEnd && !atStart) { R.wheel.acc = 0; return; }
+      if (!vertical || (!atEnd && !atStart)) { R.wheel.acc = 0; R.wheel.moved = t; return; }
       if (e.preventDefault) e.preventDefault();
+      if (t - (R.wheel.moved || 0) < 600) { R.wheel.acc = 0; return; }
+      const now2 = t; if (now2 < R.wheel.until) return;
+      R.wheel.acc += e.deltaY; clearTimeout(R.wheel.t); R.wheel.t = setTimeout(() => { R.wheel.acc = 0; }, 200);
+      if (Math.abs(R.wheel.acc) > 160) { const fwd = R.wheel.acc > 0; R.wheel.acc = 0; R.wheel.until = now2 + 700; turn(fwd); }
+      return;
     }
   }
   const now = Date.now();

@@ -155,7 +155,7 @@ button{cursor:pointer}
 .sidepanel input[type=text],.sidepanel input[type=search]{width:calc(100% - 16px);margin:6px 8px 10px;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:8px 12px;outline:none}
 .hit mark{background:var(--accent-soft);color:inherit;border-radius:3px}
 .toc1{padding-left:22px}.toc2{padding-left:36px}.toc3{padding-left:50px}
-.pdfwrap{position:absolute;inset:0;overflow:auto;display:flex}
+.pdfwrap{position:absolute;inset:0;overflow:auto;display:flex;overscroll-behavior:contain}
 .pdfpage{margin:auto;position:relative;flex:none}
 .pdfpage canvas{display:block}
 .textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;user-select:text;--scale-factor:1}
