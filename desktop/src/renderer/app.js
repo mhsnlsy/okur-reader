@@ -479,6 +479,7 @@ window.okur.on('command', (c) => {
 // a book opened from Finder: it is added to the library when it is new, then opened
 window.okur.on('openFiles', async (paths) => {
   try {
+    toast('Dosya alındı: ' + String(paths[0]).split('/').pop(), 2500);
     const res = await call('importPaths', paths);
     await refresh();
     const id = res && (res.added[0] || res.duplicates[0]);
