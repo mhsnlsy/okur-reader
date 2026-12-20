@@ -44,6 +44,7 @@ export async function openReader(id) {
 const viewState = new Map(); // per book, this session: PDF zoom and scroll survive tab switches
 export function closeReader(silent) {
   if (!R) return;
+  if (R.io) R.io.disconnect();
   if (R.pdf && R.wrap && R.holder) viewState.set(R.id, { zoom: R.zoom || 1, page: R.page, fx: R.wrap.scrollLeft / Math.max(1, R.wrap.scrollWidth), fy: R.wrap.scrollTop / Math.max(1, R.wrap.scrollHeight) });
   stopSpeaking();
   flushPosition();
@@ -372,6 +373,7 @@ function onWheel(e) {
   if (R.pdf) {
     // pinch on the trackpad (and ctrl + wheel) arrives as a wheel event with ctrlKey set
     if (e.ctrlKey || e.metaKey) { if (e.preventDefault) e.preventDefault(); pdfZoomAt(Math.exp(-Math.max(-40, Math.min(40, e.deltaY)) * 0.01), e.clientX, e.clientY); return; }
+    if (pdfMode() === 'cont') return;   // continuous scrolling is just scrolling
     const w = R.wrap;
     const scrollable = w && (w.scrollHeight > w.clientHeight + 2 || w.scrollWidth > w.clientWidth + 2);
     if (scrollable) {
@@ -935,9 +937,9 @@ async function openPdf() {
   R.wrap.addEventListener('click', (e) => {
     if (window.getSelection().toString()) return;
     if (R.selbar) { clearSel(); return; }
-    if (R.tool === 'text' && R.markup) { const b = R.holder.getBoundingClientRect(); const at = { fx: (e.clientX - b.left) / b.width, fy: (e.clientY - b.top) / b.height }; if (at.fx >= 0 && at.fx <= 1 && at.fy >= 0 && at.fy <= 1) { R.tool = 'select'; pdfToolbarState(); textBoxDialog(null, at); } return; }
+    if (R.tool === 'text' && R.markup) { const H = pdfHolderUnder(e); if (!H) return; const b = H.getBoundingClientRect(); const at = { fx: (e.clientX - b.left) / b.width, fy: (e.clientY - b.top) / b.height, pg: pdfPageOf(H), H }; if (at.fx >= 0 && at.fx <= 1 && at.fy >= 0 && at.fy <= 1) { R.tool = 'select'; pdfToolbarState(); textBoxDialog(null, at); } return; }
     const hit = pdfHitTest(e); if (hit) { editHighlight(hit.id); return; }
-    const x = e.clientX / innerWidth; if (R.zoom > 1.01 && R.wrap.scrollWidth > R.wrap.clientWidth + 2) setBars(!R.bars); else if (x < 0.2) turn(false); else if (x > 0.8) turn(true); else setBars(!R.bars);
+    const x = e.clientX / innerWidth; if (pdfMode() === 'cont' || (R.zoom > 1.01 && R.wrap.scrollWidth > R.wrap.clientWidth + 2)) setBars(!R.bars); else if (x < 0.2) turn(false); else if (x > 0.8) turn(true); else setBars(!R.bars);
   });
   R.wrap.addEventListener('mouseup', () => setTimeout(pdfSelected, 10));
   svgFilter();
@@ -945,6 +947,9 @@ async function openPdf() {
   try { R.info.toc = await pdfOutline(); } catch (e) { /* none */ }
   const start = parseInt(String(R.info.location || '0').split(':')[0], 10) || 0;
   R.page = clamp(start, 0, R.pdfDoc.numPages - 1);
+  try { R.viewMode = localStorage.getItem('okur.pdfview') || 'single'; } catch (e) { R.viewMode = 'single'; }
+  if (!['single', 'two', 'cont'].includes(R.viewMode)) R.viewMode = 'single';
+  R.wrap.addEventListener('scroll', () => { clearTimeout(R.scrollT); R.scrollT = setTimeout(pdfScrolled, 80); }, { passive: true });
   const vs = viewState.get(R.id);
   if (vs) { R.zoom = vs.zoom; R.page = clamp(vs.page, 0, R.pdfDoc.numPages - 1); R.restoreScroll = vs; pdfZoomLabel(); }
   await pdfRender();
@@ -978,55 +983,109 @@ function pdfTheme() {
   m.setAttribute('values', rows.join(' ') + ' 0 0 0 1 0');
 }
 let pdfToken = 0;
-async function pdfRender() {
-  if (!R || !R.pdf || !R.pdfDoc) return;
-  const my = ++pdfToken;
-  const page = await R.pdfDoc.getPage(R.page + 1);
-  const fitW = settings().pdfFit === 'WIDTH';
-  const rotation = (((page.rotate || 0) + (R.rot || 0)) % 360 + 360) % 360;
-  const base = page.getViewport({ scale: 1, rotation });
-  // measured without scroll bars, so a zoomed page's bars do not shrink the fitted page
-  R.wrap.style.overflow = 'hidden';
-  const aw = R.wrap.clientWidth, ah = R.wrap.clientHeight;
-  R.wrap.style.overflow = '';
-  const fit = fitW ? aw / base.width : Math.min(aw / base.width, ah / base.height);
-  const zoom = R.zoom || 1;
-  const scale = fit * zoom;
-  const vp = page.getViewport({ scale, rotation });
+const PDF_GAP = 12;
+const pdfMode = () => (R && R.viewMode) || 'single';
+const pdfPageOf = (el) => parseInt(el.dataset.pg, 10);
+const pdfHolderOfPage = (pg) => (R.pageEls || []).find((el) => pdfPageOf(el) === pg) || null;
+const pdfHolderUnder = (e) => pdfHolderAt(e.target) || pdfHolderAt(document.elementFromPoint(e.clientX, e.clientY));
+const pdfHolderAt = (node) => (node && node.closest ? node.closest('.pdfpage') : (node && node.parentElement ? node.parentElement.closest('.pdfpage') : null));
+// Paints one page into its holder (canvas + selectable text + highlights). Cheap to call again; a newer call wins.
+async function pdfPaint(holder) {
+  const pg = pdfPageOf(holder), view = R.pdfView, tok = (holder._t = (holder._t || 0) + 1);
+  const page = await R.pdfDoc.getPage(pg + 1);
+  if (holder._t !== tok || !R || R.pdfView !== view) return;
+  const vp = page.getViewport({ scale: view.scale, rotation: (((page.rotate || 0) + (R.rot || 0)) % 360 + 360) % 360 });
   // the canvas stays under ~36 million pixels so a deep zoom cannot exhaust memory
   const dpr = Math.max(1, Math.min(devicePixelRatio || 1, Math.sqrt(36e6 / (vp.width * vp.height))));
   const canvas = h('canvas', { width: Math.floor(vp.width * dpr), height: Math.floor(vp.height * dpr), style: { width: vp.width + 'px', height: vp.height + 'px', filter: 'url(#pdftheme)' } });
   const text = h('div', { class: 'textLayer', style: { width: vp.width + 'px', height: vp.height + 'px' } });
-  text.style.setProperty('--scale-factor', String(scale));
-  const holder = h('div', { class: 'pdfpage', style: { width: vp.width + 'px', height: vp.height + 'px' } }, canvas, text);
+  text.style.setProperty('--scale-factor', String(view.scale));
   await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise;
+  if (holder._t !== tok || !R || R.pdfView !== view) return;
+  holder.style.width = vp.width + 'px'; holder.style.height = vp.height + 'px';
+  holder.replaceChildren(canvas, text);
+  pdfMarksFor(holder);
+  try { const tl = new R.pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: vp }); tl.render(); } catch (e) { /* no text layer */ }
+}
+function pdfRelease(holder) { holder._t = (holder._t || 0) + 1; holder.replaceChildren(); }
+function pdfPosition() {
+  const n = R.pdfDoc.numPages, two = pdfMode() === 'two' && R.page + 1 < n;
+  R.position = { location: `${R.page}:0`, progress: (R.page + (two ? 2 : 1)) / n, page: R.page + 1, total: n, approx: false, title: '' };
+  R.lastLocation = R.position.location;
+  paintStatus(); schedulePositionSave();
+}
+async function pdfRender() {
+  if (!R || !R.pdf || !R.pdfDoc) return;
+  const my = ++pdfToken;
+  const mode = pdfMode(), n = R.pdfDoc.numPages;
+  if (mode === 'two') R.page -= R.page % 2;
+  const first = await R.pdfDoc.getPage(mode === 'cont' ? 1 : R.page + 1);
+  const fitW = settings().pdfFit === 'WIDTH';
+  const rotation = (((first.rotate || 0) + (R.rot || 0)) % 360 + 360) % 360;
+  const base = first.getViewport({ scale: 1, rotation });
+  // measured without scroll bars, so a zoomed page's bars do not shrink the fitted page
+  R.wrap.style.overflow = 'hidden';
+  const aw = R.wrap.clientWidth, ah = R.wrap.clientHeight;
+  R.wrap.style.overflow = '';
+  let fit;
+  if (mode === 'cont') fit = (aw - PDF_GAP * 2) / base.width;
+  else if (mode === 'two') { const pw = (aw - PDF_GAP * 3) / 2; fit = fitW ? pw / base.width : Math.min(pw / base.width, ah / base.height); }
+  else fit = fitW ? aw / base.width : Math.min(aw / base.width, ah / base.height);
+  const zoom = R.zoom || 1;
+  const scale = fit * zoom;
+  const vp = first.getViewport({ scale, rotation });
   if (my !== pdfToken) return;
+  if (R.io) { R.io.disconnect(); R.io = null; }
+  R.pdfView = { scale, rotation };
+  const mk = (pg) => h('div', { class: 'pdfpage', 'data-pg': String(pg), style: { width: vp.width + 'px', height: vp.height + 'px' } });
+  let holder, pages;
+  if (mode === 'cont') {
+    pages = Array.from({ length: n }, (_, i) => mk(i));
+    holder = h('div', { class: 'pdfcol' }, pages);
+  } else if (mode === 'two') {
+    pages = [mk(R.page)]; if (R.page + 1 < n) pages.push(mk(R.page + 1));
+    holder = h('div', { class: 'pdfspread' }, pages);
+  } else { pages = [mk(R.page)]; holder = pages[0]; }
   R.wrap.replaceChildren(holder);
-  R.renderedZoom = zoom;
-  R.holder = holder;
+  R.holder = holder; R.pageEls = pages; R.renderedZoom = zoom;
+  if (mode === 'cont') {
+    R.io = new IntersectionObserver((entries) => { for (const en of entries) { if (en.isIntersecting) pdfPaint(en.target); else pdfRelease(en.target); } }, { root: R.wrap, rootMargin: '120% 0px' });
+    pages.forEach((p) => R.io.observe(p));
+  } else await Promise.all(pages.map(pdfPaint));
+  if (my !== pdfToken) return;
   const a = R.zoomAnchor; R.zoomAnchor = null;
   if (a) {
     // keep the point under the cursor (or the pinch center) where it was
     const wr = R.wrap.getBoundingClientRect();
-    R.wrap.scrollLeft = holder.offsetLeft + a.fx * vp.width - (a.cx - wr.left);
-    R.wrap.scrollTop = holder.offsetTop + a.fy * vp.height - (a.cy - wr.top);
+    R.wrap.scrollLeft = holder.offsetLeft + a.fx * holder.offsetWidth - (a.cx - wr.left);
+    R.wrap.scrollTop = holder.offsetTop + a.fy * holder.offsetHeight - (a.cy - wr.top);
   } else if (R.restoreScroll) {
     R.wrap.scrollLeft = R.restoreScroll.fx * R.wrap.scrollWidth;
     R.wrap.scrollTop = R.restoreScroll.fy * R.wrap.scrollHeight;
     R.restoreScroll = null;
   } else {
     R.wrap.scrollLeft = (R.wrap.scrollWidth - R.wrap.clientWidth) / 2;
-    R.wrap.scrollTop = R.pdfFromEnd ? R.wrap.scrollHeight : 0;
+    R.wrap.scrollTop = mode === 'cont' ? Math.max(0, pages[R.page].offsetTop - PDF_GAP) : R.pdfFromEnd ? R.wrap.scrollHeight : 0;
   }
   R.pdfFromEnd = false;
-  pdfZoomLabel();
+  pdfZoomLabel(); pdfToolbarState();
   pdfTheme();
-  pdfMarks();
-  try { const tl = new R.pdfjs.TextLayer({ textContentSource: page.streamTextContent(), container: text, viewport: vp }); tl.render(); } catch (e) { /* no text layer */ }
-  const n = R.pdfDoc.numPages;
-  R.position = { location: `${R.page}:0`, progress: (R.page + 1) / n, page: R.page + 1, total: n, approx: false, title: '' };
-  R.lastLocation = R.position.location;
-  paintStatus(); schedulePositionSave();
+  pdfPosition();
+}
+// continuous mode: the page nearest the top of the window is the current one
+function pdfScrolled() {
+  if (!R || !R.pdf || pdfMode() !== 'cont' || !R.pageEls || !R.pageEls.length) return;
+  const y = R.wrap.scrollTop + R.wrap.clientHeight * 0.35, els = R.pageEls;
+  let lo = 0, hi = els.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (els[m].offsetTop <= y) lo = m; else hi = m - 1; }
+  if (lo !== R.page) { R.page = lo; pdfPosition(); }
+}
+function pdfSetMode(m) {
+  if (!R || !R.pdf || R.viewMode === m) return;
+  R.viewMode = m;
+  try { localStorage.setItem('okur.pdfview', m); } catch (e) { /* ignore */ }
+  R.zoomAnchor = null; R.restoreScroll = null; R.pdfFromEnd = false;
+  pdfRender();
 }
 // ----- PDF highlights: rectangles are stored relative to the page ("page:-1:-1@x0,y0,x1,y1;…") so Android and Mac agree
 const parseRects = (str) => String(str || '').split(';').map((r) => r.split(',').map(Number)).filter((r) => r.length === 4 && r.every(Number.isFinite));
@@ -1035,7 +1094,8 @@ const pdfRects = (h2) => {
   const at = String(h2.location || '').indexOf('@');
   return at < 0 ? [] : parseRects(h2.location.slice(at + 1));
 };
-const pdfOnPage = (h2) => parseInt(String(h2.location).split(':')[0], 10) === R.page && pdfRects(h2).length;
+const pdfPageOfMark = (h2) => parseInt(String(h2.location).split(':')[0], 10);
+const pdfOnPage = (h2, pg) => pdfPageOfMark(h2) === pg && pdfRects(h2).length;
 // page-fraction rotation: the stored rectangles belong to the page as it is; the reader may have turned it
 const rotPt = (x, y, r) => (r === 90 ? [1 - y, x] : r === 180 ? [1 - x, 1 - y] : r === 270 ? [y, 1 - x] : [x, y]);
 const rotRect = ([x0, y0, x1, y1], r) => { const a = rotPt(x0, y0, r), b = rotPt(x1, y1, r); return [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])]; };
@@ -1045,13 +1105,15 @@ const TBX = /;t,([\d.]+)$/;
 const isTextBox = (h2) => TBX.test(String(h2.location));
 const tbSizeOf = (h2) => parseFloat(TBX.exec(h2.location)[1]);
 const rectStr = (r) => r.map((v) => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000).join(',');
-function pdfMarks() {
-  if (!R || !R.pdf || !R.holder) return;
-  R.holder.querySelectorAll('.pdfhl,.pdftbl').forEach((n) => n.remove());
+function pdfMarks() { if (R && R.pdf) for (const el of R.pageEls || []) pdfMarksFor(el); }
+function pdfMarksFor(H) {
+  if (!R || !R.pdf || !H || !H.querySelector('.textLayer')) return;
+  H.querySelectorAll('.pdfhl,.pdftbl').forEach((n) => n.remove());
+  const pg = pdfPageOf(H);
   const layer = h('div', { class: 'pdfhl' }), boxes = h('div', { class: 'pdftbl' });
-  const r = R.rot || 0, H = R.holder;
+  const r = R.rot || 0;
   for (const h2 of R.highlights) {
-    if (!pdfOnPage(h2)) continue;
+    if (!pdfOnPage(h2, pg)) continue;
     if (isTextBox(h2)) {
       const [x0, y0, x1, y1] = rotRect(pdfRects(h2)[0], r);
       const uw = r % 2 ? H.clientHeight : H.clientWidth, uh = r % 2 ? H.clientWidth : H.clientHeight;   // the page as it is, before it was turned
@@ -1065,25 +1127,28 @@ function pdfMarks() {
     for (const rect of pdfRects(h2)) { const [x0, y0, x1, y1] = rotRect(rect, r); layer.append(h('i', { style: { left: x0 * 100 + '%', top: y0 * 100 + '%', width: (x1 - x0) * 100 + '%', height: (y1 - y0) * 100 + '%', background: h2.color } })); }
     if ((h2.note || '').trim()) { const q = rotRect(pdfRects(h2)[0], r); layer.append(h('b', { style: { left: Math.min(q[2], 0.97) * 100 + '%', top: q[1] * 100 + '%' } }, '✎')); }
   }
-  R.holder.insertBefore(layer, R.holder.querySelector('.textLayer'));
-  R.holder.append(boxes);
+  H.insertBefore(layer, H.querySelector('.textLayer'));
+  H.append(boxes);
 }
 function pdfHitTest(e) {
-  if (!R.holder) return null;
-  const b = R.holder.getBoundingClientRect();
+  const H = pdfHolderUnder(e);
+  if (!H) return null;
+  const pg = pdfPageOf(H), b = H.getBoundingClientRect();
   const x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
   if (x < 0 || y < 0 || x > 1 || y > 1) return null;
   const r = R.rot || 0;
-  return R.highlights.find((h2) => !isTextBox(h2) && pdfOnPage(h2) && pdfRects(h2).some((q) => { const [x0, y0, x1, y1] = rotRect(q, r); return x >= x0 && x <= x1 && y >= y0 && y <= y1; })) || null;
+  return R.highlights.find((h2) => !isTextBox(h2) && pdfOnPage(h2, pg) && pdfRects(h2).some((q) => { const [x0, y0, x1, y1] = rotRect(q, r); return x >= x0 && x <= x1 && y >= y0 && y <= y1; })) || null;
 }
 function pdfSelected() {
   if (!R || !R.pdf || !R.holder) return;
   const sel = getSelection();
   if (!sel || sel.isCollapsed || !sel.rangeCount) return;
   const text = sel.toString().replace(/\s+/g, ' ').trim();
-  if (!text || !R.holder.contains(sel.anchorNode)) return;
-  const b = R.holder.getBoundingClientRect();
-  const raw = [...sel.getRangeAt(0).getClientRects()].filter((r) => r.width > 1 && r.height > 3);
+  const H = pdfHolderAt(sel.anchorNode);
+  if (!text || !H) return;
+  const pg = pdfPageOf(H), b = H.getBoundingClientRect();
+  // a selection that runs over several pages is kept to the page it started on
+  const raw = [...sel.getRangeAt(0).getClientRects()].filter((r) => r.width > 1 && r.height > 3 && (r.left + r.right) / 2 >= b.left && (r.left + r.right) / 2 <= b.right && (r.top + r.bottom) / 2 >= b.top && (r.top + r.bottom) / 2 <= b.bottom);
   // one rectangle per line
   const lines = [];
   for (const r of raw) {
@@ -1094,7 +1159,7 @@ function pdfSelected() {
   if (!lines.length) return;
   // stored relative to the page as it is, so a turned view still agrees with the phone
   const rects = lines.map((l) => unrot([(l.left - b.left) / b.width, (l.top - b.top) / b.height, (l.right - b.left) / b.width, (l.bottom - b.top) / b.height], R.rot || 0));
-  R.selection = { text, location: `${R.page}:-1:-1@${rects.map(rectStr).join(';')}`, start: 0, end: 0 };
+  R.selection = { text, location: `${pg}:-1:-1@${rects.map(rectStr).join(';')}`, start: 0, end: 0 };
   // highlight mode: the selection becomes a highlight at once, in the chosen colour
   if (R.hlMode) { addHighlight(R.hlColor); return; }
   placeSelbar(Math.min(...lines.map((l) => l.top)), Math.max(...lines.map((l) => l.bottom)), (Math.min(...lines.map((l) => l.left)) + Math.max(...lines.map((l) => l.right))) / 2);
@@ -1103,7 +1168,7 @@ function pdfSelected() {
 function tbDrag(e, h2, el) {
   if (e.button !== 0) return;
   e.stopPropagation();
-  const b = R.holder.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, l0 = el.offsetLeft, t0 = el.offsetTop;
+  const H = el.closest('.pdfpage'), b = H.getBoundingClientRect(), x0 = e.clientX, y0 = e.clientY, l0 = el.offsetLeft, t0 = el.offsetTop;
   let moved = false;
   const move = (ev) => { const dx = ev.clientX - x0, dy = ev.clientY - y0; if (!moved && Math.hypot(dx, dy) < 4) return; moved = true; el.style.left = l0 + dx + 'px'; el.style.top = t0 + dy + 'px'; };
   const up = async () => {
@@ -1111,22 +1176,22 @@ function tbDrag(e, h2, el) {
     if (!moved) { textBoxDialog(h2); return; }
     const r = R.rot || 0, q = rotRect(pdfRects(h2)[0], r), w = q[2] - q[0], hh = q[3] - q[1];
     const nx = Math.min(1 - w, Math.max(0, el.offsetLeft / b.width)), ny = Math.min(1 - hh, Math.max(0, el.offsetTop / b.height));
-    await call('updateHighlight', h2.id, { location: `${R.page}:-1:-1@${rectStr(unrot([nx, ny, nx + w, ny + hh], r))};t,${tbSizeOf(h2)}` });
+    await call('updateHighlight', h2.id, { location: `${pdfPageOfMark(h2)}:-1:-1@${rectStr(unrot([nx, ny, nx + w, ny + hh], r))};t,${tbSizeOf(h2)}` });
     await reloadAnnots();
   };
   document.addEventListener('mousemove', move, true); document.addEventListener('mouseup', up, true);
 }
 /** Height of a text box (as a fraction of the page height) for its text, measured in the page. */
-function tbHeight(text, wFrac, size) {
-  const H = R.holder, r = R.rot || 0;
+function tbHeight(text, wFrac, size, H) {
+  const r = R.rot || 0;
   const uw = r % 2 ? H.clientHeight : H.clientWidth, uh = r % 2 ? H.clientWidth : H.clientHeight;
   const probe = h('div', { class: 'tb', style: { position: 'absolute', visibility: 'hidden', width: wFrac * uw + 'px', fontSize: uh * size + 'px', left: 0, top: 0 } }, text || ' ');
   H.append(probe); const px = probe.offsetHeight; probe.remove();
   return Math.min(0.9, px / uh);
 }
 /** Rectangle (in the page as it is) of a box whose top-left corner sits at (fx, fy) in the turned view. */
-function tbPlace(fx, fy, wFrac, hgt) {
-  const H = R.holder, r = R.rot || 0;
+function tbPlace(fx, fy, wFrac, hgt, H) {
+  const r = R.rot || 0;
   const uw = r % 2 ? H.clientHeight : H.clientWidth, uh = r % 2 ? H.clientWidth : H.clientHeight;
   const dw = (r % 2 ? hgt * uh : wFrac * uw) / H.clientWidth, dh = (r % 2 ? wFrac * uw : hgt * uh) / H.clientHeight;
   const x = Math.min(Math.max(0, fx), 1 - dw), y = Math.min(Math.max(0, fy), 1 - dh);
@@ -1153,9 +1218,10 @@ function textBoxDialog(existing, at) {
         const text = area.value.trim();
         c();
         if (!text) { if (existing) { await call('removeHighlight', existing.id); await reloadAnnots(); } return; }
-        const hgt = tbHeight(text, wFrac, size);
+        const pg = existing ? pdfPageOfMark(existing) : at.pg, H = pdfHolderOfPage(pg) || at.H;
+        const hgt = tbHeight(text, wFrac, size, H);
         const corner = existing ? rotRect(pdfRects(existing)[0], r) : [at.fx, at.fy];
-        const loc = `${R.page}:-1:-1@${rectStr(tbPlace(corner[0], corner[1], wFrac, hgt))};t,${size}`;
+        const loc = `${pg}:-1:-1@${rectStr(tbPlace(corner[0], corner[1], wFrac, hgt, H))};t,${size}`;
         if (existing) await call('updateHighlight', existing.id, { location: loc, note: text, selectedText: text.slice(0, 200), color });
         else await call('addHighlight', { bookId: R.id, selectedText: text.slice(0, 200), location: loc, color, note: text });
         await reloadAnnots();
@@ -1174,6 +1240,7 @@ function pdfToolbar() {
   R.pt.markup = btn('Ⓐ', 'Markup araçları', () => { R.markup = !R.markup; if (!R.markup) R.tool = 'select'; pdfToolbarState(); });
   R.pt.select = btn('A⌶', 'Metin seç', () => { R.tool = 'select'; pdfToolbarState(); });
   R.pt.text = btn('▣A', 'Metin kutusu: sayfada bir yere tıkla', () => { R.tool = R.tool === 'text' ? 'select' : 'text'; R.hlMode = false; pdfToolbarState(); });
+  R.pt.modes = [['cont', '☰', 'Sürekli kaydırma (⌘1)'], ['single', '▯', 'Tek sayfa (⌘2)'], ['two', '▯▯', 'İki sayfa (⌘3)']].map(([m, l, t]) => { const b = btn(l, t, () => pdfSetMode(m)); b.dataset.mode = m; return b; });
   R.pt.dots = COLORS.map((c) => h('button', { class: 'pd', title: 'Vurgu rengi', style: { background: c }, onClick: () => { R.hlColor = c; pdfToolbarState(); } }));
   const group = (...c) => h('div', { class: 'pg' }, ...c);
   R.pt.row2 = h('div', { class: 'prow2' }, group(R.pt.select, R.pt.text), group(...R.pt.dots));
@@ -1181,6 +1248,7 @@ function pdfToolbar() {
     h('div', { class: 'prow1' },
       group(btn('🔍−', 'Uzaklaştır (⌘−)', () => pdfZoomStep(1 / 1.25)), R.zoomLabel, btn('🔍+', 'Yakınlaştır (⌘+)', () => pdfZoomStep(1.25))),
       group(R.pt.hl, R.pt.hlc),
+      group(...R.pt.modes),
       group(btn('⟳', 'Sayfayı döndür', () => pdfRotate())),
       group(R.pt.markup),
       group(btn('ⓘ', 'Kitap bilgisi', () => panel('info'))),
@@ -1194,6 +1262,7 @@ function pdfToolbar() {
 }
 function pdfToolbarState() {
   if (!R || !R.ptools) return;
+  R.pt.modes.forEach((b) => b.classList.toggle('on', b.dataset.mode === pdfMode()));
   R.pt.hl.classList.toggle('on', R.hlMode);
   R.pt.markup.classList.toggle('on', R.markup);
   R.pt.select.classList.toggle('on', R.tool === 'select');
@@ -1213,7 +1282,7 @@ async function pdfSaveAs() {
   if (!r) return;
   toast(r.error ? 'Kaydedilemedi: ' + r.error : `PDF kaydedildi (${r.marks} vurgu, ${r.boxes} metin kutusu)`, 4500);
 }
-function pdfTurn(forward) { const p = R.page + (forward ? 1 : -1); if (p >= 0 && p < R.pdfDoc.numPages) { R.pdfFromEnd = !forward; pdfGo(p); } }
+function pdfTurn(forward) { const step = pdfMode() === 'two' ? 2 : 1, p = R.page + (forward ? step : -step); if (p >= 0 && p < R.pdfDoc.numPages) { R.pdfFromEnd = !forward; pdfGo(p); } }
 // ----- PDF zoom: pinch / ctrl+wheel / buttons / ⌘+ ⌘- ⌘0. 1 = page fitted; the picture follows the fingers at once and is redrawn sharp when they rest
 const ZOOM_MAX = 5;
 function pdfZoomLabel() {
@@ -1242,7 +1311,15 @@ function pdfZoomApply(target, cx, cy) {
 }
 function pdfZoomStep(f) { if (R && R.pdf && R.holder) pdfZoomAt(f, undefined, undefined); }
 function pdfZoomTo(z, cx, cy) { if (R && R.pdf && R.holder) { R.zoomWant = 0; pdfZoomApply(Math.min(ZOOM_MAX, Math.max(1, z)), cx, cy); } }
-function pdfGo(p) { R.page = clamp(p, 0, R.pdfDoc.numPages - 1); return pdfRender(); }
+function pdfGo(p) {
+  R.page = clamp(p, 0, R.pdfDoc.numPages - 1);
+  if (pdfMode() === 'cont' && R.pageEls && R.pageEls[R.page] && R.holder && R.holder.isConnected) {
+    R.wrap.scrollTop = Math.max(0, R.pageEls[R.page].offsetTop - PDF_GAP);
+    pdfPosition();
+    return Promise.resolve();
+  }
+  return pdfRender();
+}
 async function pdfSearch(q) {
   const key = q.toLocaleLowerCase('tr');
   if (!R.pdfText) {
@@ -1265,5 +1342,8 @@ export function readerCommand(c, arg) {
   else if (c === 'zoomIn') { if (R.pdf) pdfZoomStep(1.25); else changeFont(1); }
   else if (c === 'zoomOut') { if (R.pdf) pdfZoomStep(1 / 1.25); else changeFont(-1); }
   else if (c === 'zoomFit') { if (R.pdf) pdfZoomTo(1); }
+  else if (c === 'viewCont') { if (R.pdf) pdfSetMode('cont'); }
+  else if (c === 'viewSingle') { if (R.pdf) pdfSetMode('single'); }
+  else if (c === 'viewTwo') { if (R.pdf) pdfSetMode('two'); }
   else if (c === 'synced') { /* positions of other devices apply the next time the book is opened */ }
 }

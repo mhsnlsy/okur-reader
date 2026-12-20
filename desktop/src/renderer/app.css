@@ -246,3 +246,8 @@ body.hastabs #app{top:34px}
 .mac.hastabs .rbar.top{padding-left:16px}
 .mac.hastabs .topbar{padding-left:22px}
 .mac.hastabs .pdftools{top:12px}
+
+.pdfspread{display:flex;gap:12px;margin:auto;flex:none;align-items:center}
+.pdfspread .pdfpage{margin:0}
+.pdfcol{display:flex;flex-direction:column;gap:12px;margin:0 auto;padding:12px 0;flex:none;align-self:flex-start}
+.pdfcol .pdfpage{margin:0}
