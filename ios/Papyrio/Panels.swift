@@ -28,7 +28,7 @@ struct ContentsPanel: View {
         if toc.isEmpty { none("Bu kitapta içindekiler tablosu yok.") } else {
             ScrollViewReader { p in
                 List(toc.indices, id: \.self) { i in
-                    Button { go(toc[i].location) } label: { Text(toc[i].title).fontWeight(i == now ? .bold : .regular).foregroundColor(i == now ? Ink.accent : Ink.text).padding(.leading, CGFloat(toc[i].depth) * 16).frame(maxWidth: .infinity, alignment: .leading) }.id(i)
+                    Button { go(toc[i].location) } label: { Text(toc[i].title).fontWeight(i == now ? .bold : .regular).foregroundColor(i == now ? Ink.accent : Ink.text).padding(.leading, CGFloat(toc[i].depth) * 16).frame(maxWidth: .infinity, alignment: .leading) }.listRowBackground(Color.clear).id(i)
                 }.listStyle(.plain).modifier(PaperList()).onAppear { if let n = now { p.scrollTo(max(n - 2, 0), anchor: .top) } }
             }
         }
@@ -36,7 +36,7 @@ struct ContentsPanel: View {
     @ViewBuilder private var marks: some View {
         if reader.bookmarks.isEmpty { none("Henüz yer imi yok. Okurken sağ üstteki işarete dokun.") } else {
             List {
-                ForEach(reader.bookmarks) { b in Button { go(b.location) } label: { VStack(alignment: .leading, spacing: 3) { Text(b.title).lineLimit(2).foregroundColor(Ink.text); Text(dayText(b.createdAt)).font(.caption).foregroundColor(Ink.soft) } } }
+                ForEach(reader.bookmarks) { b in Button { go(b.location) } label: { VStack(alignment: .leading, spacing: 3) { Text(b.title).lineLimit(2).foregroundColor(Ink.text); Text(dayText(b.createdAt)).font(.caption).foregroundColor(Ink.soft) } }.listRowBackground(Color.clear) }
                     .onDelete { s in let ids = s.map { reader.bookmarks[$0].id }; Task { for i in ids { try? await Core.shared.run("removeBookmark", i) }; await reader.reloadMarks() } }
             }.listStyle(.plain).modifier(PaperList())
         }
@@ -49,7 +49,7 @@ struct ContentsPanel: View {
                         Circle().fill(Color(hex: h.color)).frame(width: 14, height: 14).padding(.top, 4)
                         Button { go(h.location.split(separator: "@").first.map(String.init) ?? h.location) } label: { VStack(alignment: .leading, spacing: 4) { Text(h.selectedText).lineLimit(3).foregroundColor(Ink.text); if h.hasNote { Text(h.note ?? "").font(.subheadline).foregroundColor(Ink.soft) } }.frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(.plain)
                         Button { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reader.editing = h } } label: { Image(systemName: "pencil").frame(width: 40, height: 40) }.buttonStyle(.plain).foregroundColor(Ink.accent).accessibilityLabel("Notu düzenle")
-                    }
+                    }.listRowBackground(Color.clear)
                 }.onDelete { s in let ids = s.map { reader.highlights[$0].id }; Task { for i in ids { try? await Core.shared.run("removeHighlight", i) }; await reader.reloadMarks() } }
             }.listStyle(.plain).modifier(PaperList())
         }
@@ -73,7 +73,7 @@ struct SearchPanel: View {
                     ForEach(h) { x in
                         Button { reader.origin = reader.position?.location; reader.engine.show(x); reader.bars = false; dismiss() } label: {
                             VStack(alignment: .leading, spacing: 4) { (Text("…" + x.before) + Text(x.match).bold().foregroundColor(Ink.accent) + Text(x.after + "…")).foregroundColor(Ink.text); Text(x.label).font(.caption).foregroundColor(Ink.soft) }
-                        }.accessibilityIdentifier("hit")
+                        }.listRowBackground(Color.clear).accessibilityIdentifier("hit")
                     }
                 }
             }.listStyle(.plain).modifier(PaperList()).navigationTitle("Ara").navigationBarTitleDisplayMode(.inline)
@@ -216,7 +216,7 @@ struct LookPanel: View {
     var body: some View {
         NavigationView {
             Form {
-                Section { ThemeSwatches(r: $reader.config.reader).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+                Section { ThemeSwatches(r: $reader.config.reader).padding(8).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
                 if let pdf = reader.engine as? PdfEngine { PdfLook(reader: reader, pdf: pdf) } else {
                     Section {
                         NavigationLink { FontPicker(family: $reader.config.reader.fontFamily) } label: { HStack { Text("Yazı tipi"); Spacer(); Text(reader.config.reader.fontFamily).foregroundColor(Ink.soft) } }
@@ -299,7 +299,7 @@ struct AdvancedLook: View {
 
     var body: some View {
         Form {
-            Section { ThemeSwatches(r: r).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
+            Section { ThemeSwatches(r: r).padding(8).listRowInsets(EdgeInsets()).listRowBackground(Color.clear) }
             Section("Yazı") {
                 NavigationLink { FontPicker(family: r.fontFamily) } label: { HStack { Text("Yazı tipi"); Spacer(); Text(config.reader.fontFamily).foregroundColor(Ink.soft) } }
                 Picker("Biçem", selection: r.fontVariant) { Text("Normal").tag("REGULAR"); Text("Kalın").tag("BOLD"); Text("İtalik").tag("ITALIC"); Text("Kalın italik").tag("BOLD_ITALIC") }

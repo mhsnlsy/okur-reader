@@ -52,7 +52,7 @@ struct RootView: View {
         }
         .background(WindowFinder { Core.shared.attach(to: $0) }.frame(width: 0, height: 0))
         .animation(.easeOut(duration: 0.25), value: store.openBook)
-        .preferredColorScheme(store.settings?.uiTheme == "LIGHT" ? .light : store.settings?.uiTheme == "DARK" ? .dark : nil)
+        .preferredColorScheme(store.openBook != nil && store.settings?.reader.reader.theme == "NIGHT" ? .dark : store.settings?.uiTheme == "LIGHT" ? .light : store.settings?.uiTheme == "DARK" ? .dark : nil)
         .alert("Tamamlanamadı", isPresented: Binding(get: { !store.errors.isEmpty }, set: { if !$0 { store.errors = [] } })) { Button("Tamam") { store.errors = [] } } message: { Text(store.errors.prefix(8).joined(separator: "\n")) }
         .task {
             guard !started else { return }

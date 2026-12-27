@@ -231,7 +231,7 @@ struct BookDetail: View {
                             Text(b.title).font(Fonts.serif(20)); Text(b.writer).foregroundColor(Ink.soft)
                             Button { dismiss(); store.openBook = b.id } label: { Text(b.lastOpenedAt > 0 ? "Devam et" : "Oku").font(.headline).foregroundColor(Ink.paper).padding(.horizontal, 22).frame(height: 44).background(Capsule().fill(Ink.accent)) }.buttonStyle(.plain).padding(.top, 6)
                         }
-                    }.listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                    }.padding(8).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                     Section("Bilgiler") {
                         TextField("Ad", text: $title).onSubmit { save(b) }
                         TextField("Yazar", text: $author).onSubmit { save(b) }

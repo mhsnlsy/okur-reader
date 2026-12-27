@@ -99,7 +99,7 @@ function user(s, styles, backgroundUrl) {
   o += `#mr-view #mr-flow a[data-mr~="link-internal"],#mr-view #mr-flow a[data-mr~="link-external"]{color:${safeColor(p.link)} !important;}\n`;
   o += `#mr-view #mr-flow a[data-mr-visited]{color:${safeColor(p.visited)} !important;}\n`;
   o += `::selection{background-color:${safeColor(p.selection)};}\n`;
-  o += `mr-h.mr-search{background-color:${safeColor(p.search)} !important;}\n`;
+  o += `#mr-view #mr-flow mr-h.mr-search{background-color:${safeColor(p.search)} !important;}\n`;
   o += textStyles(styles);
   return o;
 }

@@ -55,7 +55,7 @@ object Css {
             append("#mr-view #mr-flow a[data-mr~=\"link-internal\"],#mr-view #mr-flow a[data-mr~=\"link-external\"]{color:${safeColor(p.link)} !important;}\n")
             append("#mr-view #mr-flow a[data-mr-visited]{color:${safeColor(p.visited)} !important;}\n")
             append("::selection{background-color:${safeColor(p.selection)};}\n")
-            append("mr-h.mr-search{background-color:${safeColor(p.search)} !important;}\n")
+            append("#mr-view #mr-flow mr-h.mr-search{background-color:${safeColor(p.search)} !important;}\n")
             append(textStyles(styles))
         }
     }

@@ -1,6 +1,6 @@
 # Papyrio
 
-E-kitap okuyucu: Android uygulaması (`app/`, `engine/`) ve Mac uygulaması (`desktop/`). EPUB, MOBI/AZW3, PDF, TXT/RTF/DOC/DOCX/HTML. Android ve Mac, Google Drive üzerinden okuma ilerlemesi, vurgu ve notları eşitler; Goodreads kütüphanesi, çevrimdışı İngilizce–Türkçe sözlük, sözcük defteri ve Önizleme tarzı PDF araç çubuğu vardır.
+E-kitap okuyucu: Android (`app/`, `engine/`), Mac (`desktop/`) ve iPhone (`ios/`, bkz. `ios/README.md`) uygulaması. EPUB, MOBI/AZW3, PDF, TXT/RTF/DOC/DOCX/HTML. Android ve Mac, Google Drive üzerinden okuma ilerlemesi, vurgu ve notları eşitler; Goodreads kütüphanesi, çevrimdışı İngilizce–Türkçe sözlük, sözcük defteri ve Önizleme tarzı PDF araç çubuğu vardır.
 
 ## Derleme
 **Android** (JDK 17, Android SDK): `./gradlew :engine:test :app:assembleRelease`. `local.properties` içine `sdk.dir=...` yazın.

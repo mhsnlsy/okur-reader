@@ -86,11 +86,27 @@ final class PapyrioUITests: XCTestCase {
         }
     }
 
+    func test4NightPdfAndSpeech() {
+        start()
+        XCTAssertTrue(book("PDF Deneme").waitForExistence(timeout: 60)); wait(3)
+        book("PDF Deneme").tap(); waitIndicator(); wait(2)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).press(forDuration: 1.1); wait(2); shot("40-pdf-secim")
+        if app.buttons["Yeşil vurgula"].waitForExistence(timeout: 4) { app.buttons["Yeşil vurgula"].tap(); wait(1.5); shot("41-pdf-vurgu") } else { XCTFail("PDF'te seçim çubuğu yok") }
+        touch(0.5, 0.85); wait(1); press("Görünüm"); wait(1); press("Gece teması"); wait(1); press("Bitti"); wait(1.5); shot("42-pdf-gece")
+        press("Kitaplığa dön"); wait(1.5)
+        book("Test Kitabı").tap(); waitIndicator(); wait(2); touch(0.9); wait(1.5); touch(0.5); wait(1)
+        press("Sesli oku"); wait(4); shot("43-sesli")
+        XCTAssertTrue(app.buttons["Duraklat"].exists, "sesli okuma başlamadı")
+        press("Duraklat"); XCTAssertTrue(app.buttons["Sürdür"].waitForExistence(timeout: 4)); press("Sesli okumayı bitir")
+    }
+
     func test3Screens() {
         start()
         XCTAssertTrue(book("Test Kitabı").waitForExistence(timeout: 60)); wait(3)
         press("Ayarlar"); wait(1.5); shot("30-ayarlar")
         app.staticTexts["Google Drive eşitlemesi"].tap(); wait(1.5); shot("31-esitleme")
+        // asks Google for a sign-in code: the network and the key of this build work
+        press("Google ile giriş yap"); XCTAssertTrue(app.buttons["Kodu kopyala ve Google’ı aç"].waitForExistence(timeout: 20), "Google kod vermedi")
         app.navigationBars.buttons.firstMatch.tap(); wait(1)
         app.staticTexts["Okuma görünümü"].firstMatch.tap(); wait(1.5); shot("32-gelismis")
         app.navigationBars.buttons.firstMatch.tap(); wait(1)

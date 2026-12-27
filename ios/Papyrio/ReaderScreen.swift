@@ -63,6 +63,7 @@ private struct ReaderBody: View {
     @State private var share: SharedItem?
     @State private var word: Word?
     @State private var brightness: CGFloat?
+    @State private var fresh = false
     enum Panel: String, Identifiable { case contents, search, look, speech; var id: String { rawValue } }
     struct Word: Identifiable { let text: String; let bookId: Int; var id: String { text } }
 
@@ -81,7 +82,7 @@ private struct ReaderBody: View {
                 VStack(spacing: 0) {
                     if reader.bars { top(g.safeAreaInsets.top).transition(.move(edge: .top).combined(with: .opacity)) }
                     Spacer()
-                    if let o = reader.origin, reader.bars || o != reader.position?.location { back(o) }
+                    if let o = reader.origin, reader.bars || fresh { back(o) }
                     if speech.state != .idle { speechBar }
                     if let f = reader.footnote { note(f) }
                     if reader.bars { bottom.transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -106,7 +107,8 @@ private struct ReaderBody: View {
         .onChange(of: r.keepScreenOn) { UIApplication.shared.isIdleTimerDisabled = $0 }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         .onChange(of: phase) { p in if p == .active { reader.resume() } else if p == .background { reader.pause() } }
-        .preferredColorScheme(r.theme == "NIGHT" ? .dark : nil)
+        // the way back is offered for a moment and afterwards only together with the bars
+        .task(id: reader.origin) { fresh = reader.origin != nil; try? await Task.sleep(nanoseconds: 6_000_000_000); if !Task.isCancelled { withAnimation { fresh = false } } }
     }
 
     // MARK: footer

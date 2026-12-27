@@ -90,7 +90,7 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
 
     func apply(_ config: ReadingConfig) {
         let on = reader.store.settings?.pdfTheme ?? true, t = config.reader.theme
-        pdf.backgroundColor = UIColor(white: 0.93, alpha: 1)
+        pdf.backgroundColor = .white
         tint.isHidden = !on || t == "DAY"
         if t == "NIGHT" { tint.backgroundColor = .white; tint.layer.compositingFilter = "differenceBlendMode" }
         else { tint.backgroundColor = UIColor(Color(hex: config.reader.palette.background)); tint.layer.compositingFilter = "multiplyBlendMode" }

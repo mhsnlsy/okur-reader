@@ -12,4 +12,4 @@ body.mr-on #mr-flow { visibility: visible; }
 :where(#mr-flow) h1, :where(#mr-flow) h2, :where(#mr-flow) h3 { break-after: avoid; hyphens: manual; }
 mr-h { color: inherit; }
 mr-h.mr-note { border-bottom: 2px dashed currentColor; }
-mr-h.mr-tts { background: rgba(103, 80, 164, .30) !important; }
+#mr-view #mr-flow mr-h.mr-tts { background: rgba(103, 80, 164, .30) !important; }
