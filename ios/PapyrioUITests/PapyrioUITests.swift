@@ -1,0 +1,103 @@
+import XCTest
+
+/// Drives the app through a real reading session with the repository's test books. Screenshots go to the folder in SHOTS.
+final class PapyrioUITests: XCTestCase {
+    private var app: XCUIApplication!
+    private let env = ProcessInfo.processInfo.environment
+
+    override func setUp() { continueAfterFailure = true; app = XCUIApplication() }
+
+    private func start(fresh: Bool = true) {
+        app.launchArguments = fresh ? ["-sample", env["SAMPLES"] ?? ""] : []
+        app.launch()
+    }
+    private func shot(_ name: String) {
+        guard let dir = env["SHOTS"] else { return }
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
+    }
+    private func book(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "identifier == 'book' AND label BEGINSWITH %@", title)).firstMatch }
+    private func touch(_ x: Double, _ y: Double = 0.45) { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap() }
+    private var indicator: String { app.staticTexts["indicator"].exists ? app.staticTexts["indicator"].label : "" }
+    private func wait(_ s: TimeInterval) { Thread.sleep(forTimeInterval: s) }
+    private func waitIndicator(_ not: String = "") { for _ in 0..<40 { if !indicator.isEmpty && indicator != not { return }; wait(0.25) } }
+    private func press(_ label: String) { let b = app.buttons[label].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 8), "düğme yok: \(label)"); if b.exists { b.tap() } }
+
+    func test1Reading() {
+        start()
+        let b = book("Test Kitabı")
+        XCTAssertTrue(b.waitForExistence(timeout: 60), "kitaplar eklenmedi")
+        wait(4); shot("01-kitaplik")
+        b.tap(); waitIndicator()
+        XCTAssertFalse(indicator.isEmpty, "sayfa göstergesi boş: kitap açılmadı")
+        wait(3); shot("02-ilk-sayfa")
+        let first = indicator
+        touch(0.9); waitIndicator(first); XCTAssertNotEqual(first, indicator, "dokununca sayfa çevrilmedi")
+        wait(1)
+        let second = indicator
+        app.swipeLeft(); waitIndicator(second); XCTAssertNotEqual(second, indicator, "kaydırınca sayfa çevrilmedi")
+        wait(1)
+        for _ in 0..<4 { touch(0.9); wait(1) }
+        shot("03-ileride")
+        touch(0.5); wait(1); shot("04-menu")
+        press("İçindekiler ve notlar"); wait(1.5); shot("05-icindekiler")
+        app.cells.element(boundBy: 1).tap(); wait(2.5); shot("06-bolum")
+        // a long press selects a word and brings up the reader's own bar
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)).press(forDuration: 1.1); wait(2); shot("07-secim")
+        let yellow = app.buttons["Sarı vurgula"]
+        XCTAssertTrue(yellow.waitForExistence(timeout: 5), "seçim çubuğu çıkmadı")
+        if yellow.exists { yellow.tap(); wait(1.5); shot("08-vurgu") }
+        touch(0.5, 0.9); wait(1)
+        if !app.buttons["Görünüm"].exists { touch(0.5, 0.9); wait(1) }
+        press("Yer imi ekle"); wait(1)
+        XCTAssertTrue(app.buttons["Yer imini kaldır"].waitForExistence(timeout: 5), "yer imi eklenmedi")
+        press("Görünüm"); wait(1.5)
+        press("Gece teması"); wait(1.5); shot("09-gorunum")
+        press("Bitti"); wait(1.5)
+        press("Kitapta ara"); wait(1.5)
+        let f = app.textFields["searchField"]; f.tap(); f.typeText("istanbul\n"); wait(2); shot("10-arama")
+        let hit = app.buttons["hit"].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 5), "aramada sonuç yok")
+        if hit.exists { hit.tap() }
+        wait(2.5); shot("11-gece-arama")
+        touch(0.5); wait(1); press("Kitaplığa dön"); wait(2); shot("12-devam-et")
+        // everything is still there after the app was ended
+        app.terminate(); start(fresh: false)
+        XCTAssertTrue(book("Test Kitabı").waitForExistence(timeout: 30), "yeniden açılınca kitaplık boş")
+        book("Test Kitabı").tap(); waitIndicator(); wait(2); touch(0.5); wait(1); press("İçindekiler ve notlar"); wait(1)
+        app.buttons["Notlar"].tap(); wait(1); shot("13-notlar")
+        XCTAssertFalse(app.staticTexts["Metne uzun basıp seçerek vurgu ve not ekleyebilirsin."].exists, "vurgu saklanmadı")
+    }
+
+    func test2Formats() {
+        start()
+        XCTAssertTrue(book("Test Kitabı").waitForExistence(timeout: 60)); wait(4)
+        for (i, name) in (env["TITLES"] ?? "").split(separator: "|").enumerated() {
+            let b = book(String(name))
+            for _ in 0..<4 where !b.isHittable { app.swipeUp(); wait(0.5) }
+            guard b.exists else { XCTFail("kitap yok: \(name)"); continue }
+            b.tap(); waitIndicator()
+            XCTAssertFalse(indicator.isEmpty, "açılmadı: \(name)")
+            wait(2.5)
+            let before = indicator
+            touch(0.9); waitIndicator(before); wait(1); shot("2\(i)-\(name)")
+            if before.contains("/ 1 ") == false { XCTAssertNotEqual(before, indicator, "çevrilmedi: \(name)") }
+            touch(0.5); wait(1); press("Kitaplığa dön"); wait(1.5)
+            for _ in 0..<3 { app.swipeDown() }
+        }
+    }
+
+    func test3Screens() {
+        start()
+        XCTAssertTrue(book("Test Kitabı").waitForExistence(timeout: 60)); wait(3)
+        press("Ayarlar"); wait(1.5); shot("30-ayarlar")
+        app.staticTexts["Google Drive eşitlemesi"].tap(); wait(1.5); shot("31-esitleme")
+        app.navigationBars.buttons.firstMatch.tap(); wait(1)
+        app.staticTexts["Okuma görünümü"].firstMatch.tap(); wait(1.5); shot("32-gelismis")
+        app.navigationBars.buttons.firstMatch.tap(); wait(1)
+        press("Bitti"); wait(1)
+        press("Okuma istatistikleri"); wait(1.5); shot("33-istatistik"); press("Bitti"); wait(1)
+        press("Goodreads"); wait(1.5); shot("34-goodreads"); press("Bitti"); wait(1)
+        press("Liste görünümü"); wait(1); shot("35-liste")
+        book("Test Kitabı").press(forDuration: 1.2); wait(1); app.buttons["Kitap detayları"].tap(); wait(1.5); shot("36-detay")
+    }
+}

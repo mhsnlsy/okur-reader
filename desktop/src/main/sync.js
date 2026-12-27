@@ -103,7 +103,12 @@ class Sync {
         const name = `${fp}.${String(e.type).toLowerCase()}`;
         if (await store.hasBook(name)) {
           const src = await store.getBook(name);
-          try { const r = await lib.importFile(src, { addedAt: e.added || now }); if (r.added) sum.books++; } finally { store.release(src); }
+          try { const r = await lib.importFile(src, { addedAt: e.added || now }); if (r.added) {
+              sum.books++;
+              // the shared file is named after its hash; a book without a title of its own keeps the name it has on the other device
+              const nb = lib.book(r.added);
+              if (e.title) Object.assign(nb, { title: e.title, author: e.author || nb.author, fileName: e.fileName || nb.fileName });
+            } } finally { store.release(src); }
         }
       }
     }

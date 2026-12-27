@@ -1,0 +1,10 @@
+'use strict';
+const norm = (p) => { const abs = p.startsWith('/'); const out = []; for (const s of p.split('/')) { if (!s || s === '.') continue; if (s === '..') { if (out.length && out[out.length - 1] !== '..') out.pop(); else if (!abs) out.push(s); } else out.push(s); } return (abs ? '/' : '') + out.join('/') || (abs ? '/' : '.'); };
+const join = (...a) => norm(a.filter(Boolean).join('/'));
+const basename = (p, ext) => { let b = String(p).replace(/\/+$/, ''); b = b.slice(b.lastIndexOf('/') + 1); return ext && b.endsWith(ext) ? b.slice(0, -ext.length) : b; };
+const dirname = (p) => { const i = String(p).lastIndexOf('/'); return i < 0 ? '.' : i === 0 ? '/' : p.slice(0, i); };
+const extname = (p) => { const b = basename(p); const i = b.lastIndexOf('.'); return i <= 0 ? '' : b.slice(i); };
+const resolve = (...a) => { let r = ''; for (const p of a) r = p.startsWith('/') ? p : r + '/' + p; return norm(r); };
+const api = { sep: '/', delimiter: ':', normalize: norm, join, basename, dirname, extname, resolve, isAbsolute: (p) => p.startsWith('/'), relative: (a, b) => (b.startsWith(a + '/') ? b.slice(a.length + 1) : b) };
+api.posix = api;
+module.exports = api;

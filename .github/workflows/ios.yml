@@ -1,0 +1,57 @@
+name: iOS
+on:
+  push: { branches: [main, ios], tags: ['v*'], paths: ['ios/**', 'desktop/src/**', 'desktop/assets/reader/**', '.github/workflows/ios.yml'] }
+  pull_request: { paths: ['ios/**', 'desktop/src/**'] }
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build the shared core
+        env:
+          OKUR_GOOGLE_CLIENT_SECRET: ${{ secrets.OKUR_GOOGLE_CLIENT_SECRET }}
+        run: |
+          [ -n "$OKUR_GOOGLE_CLIENT_SECRET" ] && echo "Google key: present" || echo "Google key: MISSING"
+          cd ios/core && npm ci --no-audit --no-fund && node build.mjs
+      - name: Generate the Xcode project
+        run: brew install xcodegen && cd ios && xcodegen generate && xcodebuild -version
+      - name: Build for iPhone (unsigned)
+        run: |
+          cd ios && set -o pipefail
+          xcodebuild -project Papyrio.xcodeproj -scheme Papyrio -configuration Release -sdk iphoneos -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO build 2>&1 | grep -E "error:|warning: (unused|var)|BUILD|fatal" | sort -u | head -80
+          V=$(grep -m1 MARKETING_VERSION project.yml | sed 's/.*MARKETING_VERSION: "\([^"]*\)".*/\1/')
+          mkdir -p Payload && cp -R build/device/Build/Products/Release-iphoneos/Papyrio.app Payload/ && zip -qry "../Papyrio-$V-iPhone-imzasiz.ipa" Payload && ls -la ..
+      - uses: actions/upload-artifact@v4
+        with: { name: papyrio-iphone, path: Papyrio-*.ipa }
+      - name: Interface tests in the simulator
+        run: |
+          cd ios && mkdir -p /tmp/samples && S=../app/src/androidTest/assets
+          cp $S/test-epub3.epub $S/test-epub2.epub $S/test.pdf /tmp/samples/ && cp $S/test-kf8.mobi "/tmp/samples/kf8.mobi"
+          printf 'Güneşli bir gün\n\nŞehirde sabah erken başlar. Vapurlar düdük çalar, martılar uçar.\n\n%.0s' $(seq 60) > "/tmp/samples/Düz metin.txt"
+          STATUS=0
+          for KIND in "iPhone SE" "iPhone 1[5-9]( |$)|iPhone 1[5-9] Pro"; do
+            ID=$(xcrun simctl list devices available | grep -E "$KIND" | head -1 | grep -oE '[0-9A-F-]{36}' || true)
+            [ -z "$ID" ] && { echo "no simulator for $KIND"; xcrun simctl list devices available | head -40; continue; }
+            NAME=$(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//; s/^ *//; s/ /-/g'); echo "== $NAME"
+            mkdir -p "/tmp/shots/$NAME"
+            TEST_RUNNER_SAMPLES=/tmp/samples TEST_RUNNER_SHOTS="/tmp/shots/$NAME" TEST_RUNNER_TITLES="Eski Biçim|test|Düz metin" \
+              xcodebuild test -project Papyrio.xcodeproj -scheme Papyrio -destination "id=$ID" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO > /tmp/test.log 2>&1 || STATUS=1
+            grep -E "error:|Test Case.*(passed|failed)|core .* failed|TEST (SUCC|FAIL)|crash" /tmp/test.log | sort -u | head -60
+          done
+          echo "STATUS=$STATUS" >> "$GITHUB_ENV"
+      - name: Screenshots
+        if: always()
+        run: |
+          cd /tmp/shots 2>/dev/null || exit 0
+          for f in */*.png; do sips -Z 1100 -s format jpeg -s formatOptions 55 "$f" --out "${f%.png}.jpg" >/dev/null; done
+          tar czf /tmp/shots.tgz */*.jpg && echo "SHOTS-BEGIN" && base64 -b 400 -i /tmp/shots.tgz && echo "SHOTS-END"
+      - name: Result of the tests
+        run: exit ${STATUS:-1}
+      - name: Attach to the release (tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with: { files: Papyrio-*.ipa }

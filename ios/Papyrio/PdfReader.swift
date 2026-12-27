@@ -1,0 +1,218 @@
+import PDFKit
+import SwiftUI
+
+private final class PageView: PDFView {
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool { false }
+    override func buildMenu(with builder: UIMenuBuilder) {
+        super.buildMenu(with: builder)
+        for m: UIMenu.Identifier in [.standardEdit, .lookup, .share, .learn, .find] { builder.remove(menu: m) }
+    }
+}
+
+/// PDF pages with PDFKit. Highlights are stored as "page:-1:-1@x0,y0,x1,y1;…" with fractions of the page as it is shown, like on
+/// the Mac and Android; they are drawn on top and never written into the file.
+@MainActor
+final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognizerDelegate {
+    private unowned let reader: Reader
+    private let doc: PDFDocument
+    private let host = UIView()
+    private let pdf = PageView()
+    private let tint = UIView()
+    private var drawn: [PDFAnnotation] = []
+    private var restored = false
+    private(set) var toc: [TocItem] = []
+    var view: UIView { host }
+    var units: Int { doc.pageCount }
+    var unit: Int { pdf.currentPage.map { doc.index(for: $0) } ?? 0 }
+    var offset: Int { 0 }
+    private(set) var mode: String
+
+    init(_ reader: Reader) throws {
+        self.reader = reader
+        guard let d = PDFDocument(url: URL(fileURLWithPath: reader.info.file)), d.pageCount > 0 else { throw CoreError(message: "PDF açılamadı") }
+        doc = d
+        mode = reader.store.settings?.iosPdfMode ?? "single"
+        super.init()
+        for v in [pdf, tint] { v.frame = host.bounds; v.autoresizingMask = [.flexibleWidth, .flexibleHeight]; host.addSubview(v) }
+        tint.isUserInteractionEnabled = false
+        host.clipsToBounds = true
+        pdf.document = doc
+        pdf.delegate = self
+        pdf.pageShadowsEnabled = false
+        setMode(mode)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+        tap.delegate = self
+        pdf.addGestureRecognizer(tap)
+        let c = NotificationCenter.default
+        c.addObserver(self, selector: #selector(pageChanged), name: .PDFViewPageChanged, object: pdf)
+        c.addObserver(self, selector: #selector(selectionChanged), name: .PDFViewSelectionChanged, object: pdf)
+        if let root = doc.outlineRoot { outline(root, 0) }
+        go(reader.info.location)
+        // the view knows its size only after it is on screen; the page is set once more then
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in guard let self = self else { return }; self.go(reader.info.location); self.restored = true; self.pageChanged() }
+    }
+
+    func setMode(_ m: String) {
+        let here = pdf.currentPage
+        mode = m
+        pdf.usePageViewController(m == "single", withViewOptions: nil)
+        pdf.displayMode = m == "single" ? .singlePage : .singlePageContinuous
+        pdf.displayDirection = m == "single" ? .horizontal : .vertical
+        pdf.autoScales = true
+        if let p = here { DispatchQueue.main.async { self.pdf.go(to: p) } }
+    }
+
+    private func outline(_ o: PDFOutline, _ depth: Int) {
+        for i in 0..<o.numberOfChildren {
+            guard let c = o.child(at: i), toc.count < 3000 else { continue }
+            let page = c.destination?.page ?? (c.action as? PDFActionGoTo)?.destination.page
+            if let p = page, let l = c.label { toc.append(TocItem(title: l, depth: depth, location: "\(doc.index(for: p)):0")) }
+            outline(c, depth + 1)
+        }
+    }
+
+    // MARK: position
+
+    @objc private func pageChanged() {
+        guard restored else { return }
+        let p = unit
+        let title = toc.last { Int($0.location.split(separator: ":")[0]) ?? 0 <= p }?.title ?? ""
+        reader.moved(Position(location: "\(p):0", progress: Double(p + 1) / Double(doc.pageCount), page: p + 1, total: doc.pageCount, approx: false, title: title, unit: p, units: doc.pageCount))
+    }
+    func go(_ location: String) {
+        let p = Int(location.split(separator: ":").first ?? "0") ?? 0
+        if let page = doc.page(at: min(max(p, 0), doc.pageCount - 1)) { pdf.go(to: page) }
+    }
+    func seek(_ f: Double) { go("\(min(Int(f * Double(doc.pageCount)), doc.pageCount - 1))") }
+    func turn(_ forward: Bool) { if forward { if pdf.canGoToNextPage { pdf.goToNextPage(nil) } } else if pdf.canGoToPreviousPage { pdf.goToPreviousPage(nil) } }
+
+    // MARK: look
+
+    func apply(_ config: ReadingConfig) {
+        let on = reader.store.settings?.pdfTheme ?? true, t = config.reader.theme
+        pdf.backgroundColor = UIColor(white: 0.93, alpha: 1)
+        tint.isHidden = !on || t == "DAY"
+        if t == "NIGHT" { tint.backgroundColor = .white; tint.layer.compositingFilter = "differenceBlendMode" }
+        else { tint.backgroundColor = UIColor(Color(hex: config.reader.palette.background)); tint.layer.compositingFilter = "multiplyBlendMode" }
+        Core.shared.fire("setReader", "", config.plain)
+    }
+
+    // MARK: highlights
+
+    /// Page space -> fractions of the shown page (origin top left), through the page's own rotation.
+    private func shown(_ page: PDFPage) -> (CGAffineTransform, CGSize) {
+        let b = page.bounds(for: .cropBox), turned = page.rotation % 180 != 0
+        return (page.transform(for: .cropBox), turned ? CGSize(width: b.height, height: b.width) : b.size)
+    }
+    private func fractions(_ r: CGRect, _ page: PDFPage) -> [Double] {
+        let (t, s) = shown(page), q = r.applying(t)
+        return [q.minX / s.width, 1 - q.maxY / s.height, q.maxX / s.width, 1 - q.minY / s.height].map { min(max(Double($0), 0), 1) }
+    }
+    private func rect(_ f: [Double], _ page: PDFPage) -> CGRect {
+        let (t, s) = shown(page)
+        return CGRect(x: f[0] * s.width, y: (1 - f[3]) * s.height, width: (f[2] - f[0]) * s.width, height: (f[3] - f[1]) * s.height).applying(t.inverted())
+    }
+
+    func highlightsChanged() {
+        for a in drawn { a.page?.removeAnnotation(a) }
+        drawn = []
+        for h in reader.highlights {
+            let parts = h.location.split(separator: "@")
+            guard parts.count == 2, let n = Int(parts[0].split(separator: ":")[0]), let page = doc.page(at: n) else { continue }
+            let items = parts[1].split(separator: ";")
+            let box = items.first { $0.hasPrefix("t,") }.flatMap { Double($0.dropFirst(2)) }
+            for i in items where !i.hasPrefix("t,") {
+                let f = i.split(separator: ",").compactMap { Double($0) }
+                guard f.count == 4 else { continue }
+                let a = PDFAnnotation(bounds: rect(f, page), forType: box == nil ? .highlight : .freeText, withProperties: nil)
+                if let size = box {   // a text box made on the Mac
+                    a.contents = (h.note ?? "").isEmpty ? h.selectedText : h.note
+                    a.font = .systemFont(ofSize: max(4, size * shown(page).1.height)); a.fontColor = .black
+                    a.color = UIColor(Color(hex: h.color)).withAlphaComponent(0.85)
+                } else { a.color = UIColor(Color(hex: h.color)).withAlphaComponent(0.55) }
+                a.userName = "papyrio:\(h.id)"
+                a.isReadOnly = true
+                page.addAnnotation(a); drawn.append(a)
+            }
+        }
+    }
+
+    @objc private func selectionChanged() {
+        guard let s = pdf.currentSelection, let page = s.pages.first, let raw = s.string else { reader.selection = nil; return }
+        let text = raw.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        guard !text.isEmpty else { reader.selection = nil; return }
+        let lines = s.selectionsByLine().filter { $0.pages.first === page }.map { $0.bounds(for: page) }.filter { $0.width > 1 && $0.height > 1 }
+        guard !lines.isEmpty else { return }
+        let num = { (d: Double) in String(format: "%.5f", locale: Locale(identifier: "en_US_POSIX"), d) }
+        let rects = lines.map { fractions($0, page).map(num).joined(separator: ",") }.joined(separator: ";")
+        let on = pdf.convert(s.bounds(for: page), from: page), h = max(pdf.bounds.height, 1)
+        reader.bars = false
+        reader.selection = Selected(text: text, location: "\(doc.index(for: page)):-1:-1@\(rects)", start: 0, top: on.minY / h, bottom: on.maxY / h)
+    }
+    func clearSelection() { pdf.clearSelection() }
+
+    // MARK: touch
+
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { true }
+    @objc private func tapped(_ g: UITapGestureRecognizer) {
+        let at = g.location(in: pdf)
+        if let page = pdf.page(for: at, nearest: false) {
+            let p = pdf.convert(at, to: page)
+            if let name = drawn.first(where: { $0.page === page && $0.bounds.contains(p) })?.userName, let id = Int(name.dropFirst(8)) { reader.editing = reader.highlights.first { $0.id == id }; return }
+            if page.annotation(at: p)?.type == "Link" { return }
+        }
+        let zoomed = pdf.scaleFactor > pdf.scaleFactorForSizeToFit * 1.05
+        reader.tap(mode == "cont" || zoomed ? 0.5 : Double(at.x / max(pdf.bounds.width, 1)))
+    }
+    nonisolated func pdfViewWillClick(onLink sender: PDFView, with url: URL) { Task { @MainActor in self.reader.link = url } }
+
+    // MARK: search, speech
+
+    func search(_ q: String) async -> [SearchHit] {
+        var out: [SearchHit] = []
+        for i in 0..<doc.pageCount {
+            guard let t = doc.page(at: i)?.string as NSString? else { continue }
+            var from = 0
+            while from < t.length, out.count < 500 {
+                let r = t.range(of: q, options: [.caseInsensitive, .diacriticInsensitive], range: NSRange(location: from, length: t.length - from), locale: Locale(identifier: "tr_TR"))
+                if r.location == NSNotFound { break }
+                let a = max(0, r.location - 40), e = r.location + r.length
+                let clean = { (s: String) in s.replacingOccurrences(of: "\n", with: " ") }
+                out.append(SearchHit(location: "\(i):\(r.location):\(e)", before: clean(t.substring(with: NSRange(location: a, length: r.location - a))), match: clean(t.substring(with: r)),
+                                     after: clean(t.substring(with: NSRange(location: e, length: min(60, t.length - e)))), label: "Sayfa \(i + 1)"))
+                from = e
+            }
+            await Task.yield()
+        }
+        return out
+    }
+    func show(_ hit: SearchHit?) {
+        guard let h = hit else { pdf.highlightedSelections = nil; return }
+        let p = h.location.split(separator: ":").compactMap { Int($0) }
+        guard let page = doc.page(at: p[0]), let s = page.selection(for: NSRange(location: p[1], length: p[2] - p[1])) else { return }
+        s.color = UIColor(Color(hex: "#FFC400"))
+        pdf.highlightedSelections = [s]
+        pdf.go(to: page)
+        if mode == "cont" { pdf.go(to: s) }
+    }
+    func excerpt() async -> String { String((pdf.currentPage?.string ?? "").replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces).prefix(90)) }
+
+    func sentences(_ u: Int) async -> [Sentence] {
+        guard let text = doc.page(at: u)?.string else { return [] }
+        let t = text as NSString
+        var out: [Sentence] = []
+        t.enumerateSubstrings(in: NSRange(location: 0, length: t.length), options: .bySentences) { s, r, _, _ in
+            let c = (s ?? "").replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+            if !c.isEmpty { out.append(Sentence(s: r.location, e: r.location + r.length, t: c)) }
+        }
+        return out
+    }
+    func speak(_ s: Sentence?, unit u: Int) {
+        guard let s = s, let page = doc.page(at: u), let sel = page.selection(for: NSRange(location: s.s, length: s.e - s.s)) else { pdf.highlightedSelections = nil; return }
+        sel.color = UIColor(Color(hex: "#DDBB80"))
+        if u != unit { pdf.go(to: page) }
+        pdf.highlightedSelections = [sel]
+    }
+
+    func close() { NotificationCenter.default.removeObserver(self); pdf.document = nil }
+}

@@ -13,3 +13,8 @@ build/
 *.aab
 node_modules/
 dist/
+# generated for the iPhone app
+ios/Papyrio.xcodeproj/
+ios/Papyrio/Info.plist
+ios/Papyrio/Web/core.js
+ios/Payload/
