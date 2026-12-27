@@ -15,7 +15,7 @@ final class PapyrioUITests: XCTestCase {
         guard let dir = env["SHOTS"] else { return }
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "\(dir)/\(name).png"))
     }
-    private func book(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "identifier == 'book' AND label BEGINSWITH %@", title)).firstMatch }
+    private func book(_ title: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "identifier == 'book' AND label CONTAINS %@", title)).firstMatch }
     private func touch(_ x: Double, _ y: Double = 0.45) { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap() }
     private var indicator: String { app.staticTexts["indicator"].exists ? app.staticTexts["indicator"].label : "" }
     private func wait(_ s: TimeInterval) { Thread.sleep(forTimeInterval: s) }

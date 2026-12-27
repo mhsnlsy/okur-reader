@@ -32,13 +32,14 @@ jobs:
           cd ios && mkdir -p /tmp/samples && S=../app/src/androidTest/assets
           cp $S/test-epub3.epub $S/test-epub2.epub $S/test.pdf /tmp/samples/ && cp $S/test-kf8.mobi "/tmp/samples/kf8.mobi"
           printf 'Güneşli bir gün\n\nŞehirde sabah erken başlar. Vapurlar düdük çalar, martılar uçar.\n\n%.0s' $(seq 60) > "/tmp/samples/Düz metin.txt"
+          xcrun simctl create "iPhone SE" "iPhone SE (3rd generation)" || true   # the screen of an iPhone 6s
           STATUS=0
           for KIND in "iPhone SE" "iPhone 1[5-9]( |$)|iPhone 1[5-9] Pro"; do
             ID=$(xcrun simctl list devices available | grep -E "$KIND" | head -1 | grep -oE '[0-9A-F-]{36}' || true)
             [ -z "$ID" ] && { echo "no simulator for $KIND"; xcrun simctl list devices available | head -40; continue; }
             NAME=$(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//; s/^ *//; s/ /-/g'); echo "== $NAME"
             mkdir -p "/tmp/shots/$NAME"
-            TEST_RUNNER_SAMPLES=/tmp/samples TEST_RUNNER_SHOTS="/tmp/shots/$NAME" TEST_RUNNER_TITLES="Eski Biçim|test|Düz metin" \
+            TEST_RUNNER_SAMPLES=/tmp/samples TEST_RUNNER_SHOTS="/tmp/shots/$NAME" TEST_RUNNER_TITLES="Eski Biçim|MOBI|PDF Deneme|Düz metin" \
               xcodebuild test -project Papyrio.xcodeproj -scheme Papyrio -destination "id=$ID" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO > /tmp/test.log 2>&1 || STATUS=1
             grep -E "error:|Test Case.*(passed|failed)|core .* failed|TEST (SUCC|FAIL)|crash" /tmp/test.log | sort -u | head -60
           done

@@ -24,6 +24,7 @@ enum Fonts {
         let dir = URL(fileURLWithPath: Bundle.main.bundlePath + "/fonts")
         let files = ((try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "ttf" }
         CTFontManagerRegisterFontURLs(files as CFArray, .process, true, nil)
+        if #unavailable(iOS 16.0) { UITableView.appearance().backgroundColor = .clear }   // see PaperList
     }
     static func serif(_ size: CGFloat, _ style: Font.TextStyle = .title2) -> Font { .custom("Literata-Bold", size: size, relativeTo: style) }
     /// A preview of a family of the reading settings.
@@ -82,6 +83,13 @@ struct HalfSheet: ViewModifier {
     var tall = false
     func body(content: Content) -> some View {
         if #available(iOS 16.0, *) { content.presentationDetents(tall ? [.large] : [.medium, .large]).presentationDragIndicator(.visible) } else { content }
+    }
+}
+
+/// Forms and lists on the app's own paper instead of the system grey.
+struct PaperList: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 16.0, *) { content.scrollContentBackground(.hidden).background(Ink.paper.ignoresSafeArea()) } else { content.background(Ink.paper.ignoresSafeArea()) }
     }
 }
 

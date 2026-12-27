@@ -62,7 +62,7 @@ struct GoodreadsView: View {
                         Text("Goodreads rafların").font(Fonts.serif(20))
                         Text("Goodreads’in kendi sayfasında giriş yaparsın; Papyrio parolanı görmez. Rafların burada görünür, kitaplığına karışmaz.").foregroundColor(Ink.soft)
                         Button { sync() } label: { Text(s.userId.isEmpty ? "Goodreads’e giriş yap" : "Rafları getir").font(.headline).foregroundColor(Ink.paper).padding(.horizontal, 22).frame(height: 48).background(Capsule().fill(Ink.accent)) }.buttonStyle(.plain).disabled(busy)
-                    }.padding(.vertical, 12).listRowSeparator(.hidden)
+                    }.padding(.vertical, 12).listRowSeparator(.hidden).listRowBackground(Color.clear)
                 } else if state != nil {
                     Picker("", selection: $shelf) { ForEach(shelves, id: \.0) { k, n in Text("\(n) (\(state?.books.filter { $0.shelf == k }.count ?? 0))").tag(k) } }.pickerStyle(.segmented).listRowSeparator(.hidden)
                     ForEach(books) { b in
@@ -78,7 +78,7 @@ struct GoodreadsView: View {
                     }
                     Section { Button("Goodreads’ten çık", role: .destructive) { out = true } } footer: { Text(state?.message ?? "") }
                 } else { ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden) }
-            }.listStyle(.plain).navigationTitle("Goodreads").navigationBarTitleDisplayMode(.inline)
+            }.listStyle(.plain).modifier(PaperList()).navigationTitle("Goodreads").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { if busy { ProgressView() } else if state?.userId.isEmpty == false { Button { sync() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Rafları yenile") } }
                     ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } }

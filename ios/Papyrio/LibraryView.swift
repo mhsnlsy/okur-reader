@@ -145,8 +145,8 @@ struct LibraryView: View {
     }
 
     private func cell<V: View>(_ b: Book, @ViewBuilder _ content: () -> V) -> some View {
-        Button { store.openBook = b.id } label: { content() }.buttonStyle(.plain).accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(b.title), \(b.writer), yüzde \(Int(b.progress * 100))").accessibilityIdentifier("book")
+        Button { store.openBook = b.id } label: { content() }.buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
+            .accessibilityLabel("\(b.title), \(b.writer), \(b.fileType), yüzde \(Int(b.progress * 100))").accessibilityIdentifier("book")
             .contextMenu {
                 Button { detail = b } label: { Label("Kitap detayları", systemImage: "info.circle") }
                 Menu("Okuma durumu") { ForEach(ReadingStatus.allCases, id: \.self) { s in Button { Core.shared.fire("updateBook", b.id, ["readingStatus": s.rawValue]) } label: { if s.rawValue == b.readingStatus { Label(s.label, systemImage: "checkmark") } else { Text(s.label) } } } }
@@ -256,7 +256,7 @@ struct BookDetail: View {
                         Button("Kitaplıktan kaldır", role: .destructive, action: remove)
                     }
                 }
-                .navigationTitle("Kitap detayları").navigationBarTitleDisplayMode(.inline)
+                .modifier(PaperList()).navigationTitle("Kitap detayları").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { save(b); dismiss() } } }
                 .onAppear { title = b.title; author = b.author }
                 .sheet(item: $share) { ShareSheet(items: $0.items) }

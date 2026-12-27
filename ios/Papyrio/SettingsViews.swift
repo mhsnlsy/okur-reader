@@ -27,7 +27,7 @@ struct SettingsView: View {
                 }
                 WarmSection()
                 Section { NavigationLink("Lisanslar") { LicensesView() } } footer: { Text("Papyrio \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") · İnternet yalnızca Google, Goodreads ve çeviri için kullanılır.") }
-            }.navigationTitle("Ayarlar").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
+            }.modifier(PaperList()).navigationTitle("Ayarlar").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
                 .fileImporter(isPresented: $kindle, allowedContentTypes: [.plainText]) { r in if case .success(let u) = r { Task { await clippings(u) } } }
                 .alert("Kindle vurguları", isPresented: Binding(get: { report != nil }, set: { if !$0 { report = nil } })) { Button("Tamam") {} } message: { Text(report ?? "") }
         }.navigationViewStyle(.stack)
@@ -52,7 +52,7 @@ private struct DefaultLook: View {
     @EnvironmentObject var store: Store
     @State private var config: ReadingConfig?
     var body: some View {
-        Group { if config != nil { AdvancedLook(config: Binding(get: { config! }, set: { config = $0; store.snap?.settings.reader = $0; Core.shared.fire("setReader", "", $0.plain) })) } }.onAppear { if config == nil { config = store.settings?.reader } }
+        ZStack { Ink.paper.ignoresSafeArea(); if config != nil { AdvancedLook(config: Binding(get: { config! }, set: { config = $0; store.snap?.settings.reader = $0; Core.shared.fire("setReader", "", $0.plain) })) } }.onAppear { if config == nil { config = store.settings?.reader } }
     }
 }
 
@@ -89,7 +89,7 @@ struct SyncView: View {
             } else {
                 Section { Button { Task { await begin() } } label: { HStack { Text("Google ile giriş yap"); Spacer(); if busy { ProgressView() } } }.disabled(busy) } footer: { Text("Papyrio yalnızca Drive’ındaki kendi “Okur Sync” klasörünü görür. Android ve Mac’te kullandığın hesapla giriş yap.") }
             }
-        }.navigationTitle("Eşitleme").navigationBarTitleDisplayMode(.inline).onDisappear { if store.snap?.sync.signedIn == true { poll?.cancel() } }
+        }.modifier(PaperList()).navigationTitle("Eşitleme").navigationBarTitleDisplayMode(.inline).onDisappear { if store.snap?.sync.signedIn == true { poll?.cancel() } }
     }
     private func begin() async {
         busy = true; defer { busy = false }
@@ -116,7 +116,7 @@ struct ShelvesView: View {
         List {
             Section { HStack { TextField("Yeni koleksiyon", text: $name).onSubmit(add); Button("Ekle", action: add).disabled(name.trimmingCharacters(in: .whitespaces).isEmpty) } } footer: { Text("Kitaba uzun basarak koleksiyona ekleyebilirsin.") }
             Section { ForEach(store.snap?.shelves ?? []) { s in HStack { Text(s.name); Spacer(); Text("\(store.snap?.bookShelves.filter { $0.collectionId == s.id }.count ?? 0)").foregroundColor(Ink.soft) } }.onDelete { i in i.compactMap { store.snap?.shelves[$0].id }.forEach { Core.shared.fire("removeShelf", $0) } } }
-        }.navigationTitle("Koleksiyonlar").navigationBarTitleDisplayMode(.inline)
+        }.modifier(PaperList()).navigationTitle("Koleksiyonlar").navigationBarTitleDisplayMode(.inline)
     }
     private func add() { let n = name.trimmingCharacters(in: .whitespaces); if !n.isEmpty { Core.shared.fire("addShelf", n); name = "" } }
 }
@@ -135,11 +135,11 @@ struct VocabView: View {
             ForEach(list) { v in
                 Button { meaning = v.meaning; editing = v } label: { VStack(alignment: .leading, spacing: 3) { HStack { Text(v.word).font(.headline).foregroundColor(Ink.text); Spacer(); if v.count > 1 { Text("\(v.count) kez").font(.caption).foregroundColor(Ink.soft) } }; if !v.meaning.isEmpty { Text(v.meaning).foregroundColor(Ink.text) }; if !v.bookTitle.isEmpty { Text(v.bookTitle).font(.caption).foregroundColor(Ink.soft) } } }
             }.onDelete { s in let ids = s.map { list[$0].id }; Task { for i in ids { try? await Core.shared.run("vocabRemove", i) }; await load() } }
-        }.searchable(text: $query, prompt: "Sözcük ara").navigationTitle("Sözcük defteri").navigationBarTitleDisplayMode(.inline)
+        }.searchable(text: $query, prompt: "Sözcük ara").modifier(PaperList()).navigationTitle("Sözcük defteri").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .primaryAction) { Button { Task { await export() } } label: { Image(systemName: "square.and.arrow.up") }.disabled(items.isEmpty).accessibilityLabel("CSV olarak paylaş") } }
             .sheet(item: $share) { ShareSheet(items: $0.items) }
             .sheet(item: $editing) { v in
-                NavigationView { Form { Section(v.word) { TextField("Anlam", text: $meaning) } }.navigationTitle("Anlamı düzenle").navigationBarTitleDisplayMode(.inline)
+                NavigationView { Form { Section(v.word) { TextField("Anlam", text: $meaning) } }.modifier(PaperList()).navigationTitle("Anlamı düzenle").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { editing = nil } }; ToolbarItem(placement: .confirmationAction) { Button("Kaydet") { Task { try? await Core.shared.run("vocabEdit", v.id, meaning); await load(); editing = nil } } } }
                 }.navigationViewStyle(.stack).modifier(HalfSheet())
             }
@@ -209,6 +209,6 @@ private struct LicensesView: View {
         List(files, id: \.self) { f in
             let name = (f as NSString).lastPathComponent.replacingOccurrences(of: ".txt", with: "")
             NavigationLink(name) { ScrollView { Text((try? String(contentsOfFile: Bundle.main.bundlePath + "/" + f, encoding: .utf8)) ?? "").font(.footnote).padding() }.navigationTitle(name) }
-        }.navigationTitle("Lisanslar").navigationBarTitleDisplayMode(.inline)
+        }.modifier(PaperList()).navigationTitle("Lisanslar").navigationBarTitleDisplayMode(.inline)
     }
 }

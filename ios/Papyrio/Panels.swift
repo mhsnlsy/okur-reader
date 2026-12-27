@@ -17,7 +17,7 @@ struct ContentsPanel: View {
                 default: notes
                 }
             }
-            .navigationTitle(reader.info.title).navigationBarTitleDisplayMode(.inline)
+            .background(Ink.paper.ignoresSafeArea()).navigationTitle(reader.info.title).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Kapat") { dismiss() } } }
         }.navigationViewStyle(.stack)
     }
@@ -29,7 +29,7 @@ struct ContentsPanel: View {
             ScrollViewReader { p in
                 List(toc.indices, id: \.self) { i in
                     Button { go(toc[i].location) } label: { Text(toc[i].title).fontWeight(i == now ? .bold : .regular).foregroundColor(i == now ? Ink.accent : Ink.text).padding(.leading, CGFloat(toc[i].depth) * 16).frame(maxWidth: .infinity, alignment: .leading) }.id(i)
-                }.listStyle(.plain).onAppear { if let n = now { p.scrollTo(max(n - 2, 0), anchor: .top) } }
+                }.listStyle(.plain).modifier(PaperList()).onAppear { if let n = now { p.scrollTo(max(n - 2, 0), anchor: .top) } }
             }
         }
     }
@@ -38,7 +38,7 @@ struct ContentsPanel: View {
             List {
                 ForEach(reader.bookmarks) { b in Button { go(b.location) } label: { VStack(alignment: .leading, spacing: 3) { Text(b.title).lineLimit(2).foregroundColor(Ink.text); Text(dayText(b.createdAt)).font(.caption).foregroundColor(Ink.soft) } } }
                     .onDelete { s in let ids = s.map { reader.bookmarks[$0].id }; Task { for i in ids { try? await Core.shared.run("removeBookmark", i) }; await reader.reloadMarks() } }
-            }.listStyle(.plain)
+            }.listStyle(.plain).modifier(PaperList())
         }
     }
     @ViewBuilder private var notes: some View {
@@ -51,7 +51,7 @@ struct ContentsPanel: View {
                         Button { dismiss(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reader.editing = h } } label: { Image(systemName: "pencil").frame(width: 40, height: 40) }.buttonStyle(.plain).foregroundColor(Ink.accent).accessibilityLabel("Notu düzenle")
                     }
                 }.onDelete { s in let ids = s.map { reader.highlights[$0].id }; Task { for i in ids { try? await Core.shared.run("removeHighlight", i) }; await reader.reloadMarks() } }
-            }.listStyle(.plain)
+            }.listStyle(.plain).modifier(PaperList())
         }
     }
 }
@@ -76,7 +76,7 @@ struct SearchPanel: View {
                         }.accessibilityIdentifier("hit")
                     }
                 }
-            }.listStyle(.plain).navigationTitle("Ara").navigationBarTitleDisplayMode(.inline)
+            }.listStyle(.plain).modifier(PaperList()).navigationTitle("Ara").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("İşareti kaldır") { reader.engine.show(nil); dismiss() } }
                     ToolbarItem(placement: .confirmationAction) { Button("Kapat") { dismiss() } }
@@ -109,7 +109,7 @@ struct NotePanel: View {
                     Button("Vurguyu sil", role: .destructive) { act("removeHighlight", highlight.id) }.frame(height: 44)
                 }.padding(20)
             }
-            .navigationTitle("Vurgu ve not").navigationBarTitleDisplayMode(.inline)
+            .background(Ink.paper.ignoresSafeArea()).navigationTitle("Vurgu ve not").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Vazgeç") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Kaydet") { act("updateHighlight", highlight.id, ["note": text.trimmingCharacters(in: .whitespacesAndNewlines), "color": color]) } }
@@ -147,7 +147,7 @@ struct DictionaryPanel: View {
                     }
                 } footer: { if saved { Text("Sözcük defterine eklendi.") } }
             }
-            .navigationTitle(text.count > 40 ? String(text.prefix(40)) + "…" : text).navigationBarTitleDisplayMode(.inline)
+            .modifier(PaperList()).navigationTitle(text.count > 40 ? String(text.prefix(40)) + "…" : text).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Tamam") { dismiss() } } }
             .sheet(item: $web) { SafariView(url: $0).ignoresSafeArea() }
         }.navigationViewStyle(.stack)
@@ -178,7 +178,7 @@ struct SpeechPanel: View {
                         Button { store.snap?.settings.iosVoice = v.identifier; store.set("iosVoice", v.identifier); speech.restart() } label: { HStack { Text(v.name).foregroundColor(Ink.text); if v.quality != .default { Text("Gelişmiş").font(.caption).foregroundColor(Ink.soft) }; Spacer(); if store.settings?.iosVoice == v.identifier { Image(systemName: "checkmark") } } }
                     }
                 } header: { Text("Ses") } footer: { Text("Daha doğal sesleri iPhone’da Ayarlar ▸ Erişilebilirlik ▸ Sesli İçerik ▸ Sesler bölümünden indirebilirsin.") }
-            }.navigationTitle("Sesli okuma").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
+            }.modifier(PaperList()).navigationTitle("Sesli okuma").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
         }.navigationViewStyle(.stack).onAppear { rate = store.settings?.speechRate ?? 1 }
     }
 }
@@ -230,7 +230,7 @@ struct LookPanel: View {
                 }
                 WarmSection()
                 Section { Toggle("Ekran açık kalsın", isOn: $reader.config.reader.keepScreenOn) }
-            }.navigationTitle("Görünüm").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
+            }.modifier(PaperList()).navigationTitle("Görünüm").navigationBarTitleDisplayMode(.inline).toolbar { ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } } }
         }.navigationViewStyle(.stack)
             .onChange(of: reader.config) { store.snap?.settings.reader = $0 }
     }
@@ -271,7 +271,7 @@ struct FontPicker: View {
                     .swipeActions { if store.snap?.userFamilies.contains(f) == true { Button("Sil", role: .destructive) { if family == f { family = "Literata" }; Core.shared.fire("removeFamily", f) } } }
             } }
             Section { Button("Yazı tipi ekle…") { picking = true } } footer: { Text("TTF veya OTF dosyası. Eklediklerini sola kaydırarak silebilirsin.") }
-        }.navigationTitle("Yazı tipi").navigationBarTitleDisplayMode(.inline)
+        }.modifier(PaperList()).navigationTitle("Yazı tipi").navigationBarTitleDisplayMode(.inline)
             .fileImporter(isPresented: $picking, allowedContentTypes: [.font], allowsMultipleSelection: true) { r in
                 guard case .success(let urls) = r else { return }
                 var paths: [String] = []
@@ -334,7 +334,7 @@ struct AdvancedLook: View {
                 color("Çubuk rengi", { $0.progressColor }, { $0.progressColor = $1 })
             }
             Section { NavigationLink("Metin stilleri") { StyleList(config: $config) } } footer: { Text("Başlık, alıntı, dipnot, şiir gibi metin türlerinin her biri için ayrı görünüm.") }
-        }.navigationTitle("Gelişmiş ayarlar").navigationBarTitleDisplayMode(.inline)
+        }.modifier(PaperList()).navigationTitle("Gelişmiş ayarlar").navigationBarTitleDisplayMode(.inline)
     }
 }
 
@@ -347,7 +347,7 @@ private struct StyleList: View {
     var body: some View {
         List(store.snap?.styleTypes ?? []) { t in
             NavigationLink { StyleEditor(name: styleNames[t.name] ?? t.label, style: Binding(get: { config.styles.map[t.name] ?? StyleValue() }, set: { config.styles.map[t.name] = $0.isEmpty ? nil : $0 })) } label: { HStack { Text(styleNames[t.name] ?? t.label); Spacer(); if config.styles.map[t.name] != nil { Text("Özel").font(.caption).foregroundColor(Ink.accent) } } }
-        }.navigationTitle("Metin stilleri").navigationBarTitleDisplayMode(.inline)
+        }.modifier(PaperList()).navigationTitle("Metin stilleri").navigationBarTitleDisplayMode(.inline)
     }
 }
 private struct StyleEditor: View {
@@ -381,6 +381,6 @@ private struct StyleEditor: View {
             Section { tint("Yazı rengi", \.color, "#85652F"); tint("Zemin rengi", \.background, "#F1ECE2") }
             Section { number("Satır aralığı", \.lineSpacing, 1.4, 1...3, 0.1) { String(format: "%.1f", $0) }; number("Dış boşluk", \.margin, 0.5, 0...4, 0.1) { String(format: "%.1f", $0) }; number("İç boşluk", \.padding, 0.2, 0...4, 0.1) { String(format: "%.1f", $0) } }
             if !style.isEmpty { Section { Button("Bu stili sıfırla", role: .destructive) { style = StyleValue() } } }
-        }.navigationTitle(name).navigationBarTitleDisplayMode(.inline)
+        }.modifier(PaperList()).navigationTitle(name).navigationBarTitleDisplayMode(.inline)
     }
 }
