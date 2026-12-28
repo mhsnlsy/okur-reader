@@ -195,7 +195,7 @@ class ReflowController(
                 waiting?.let { w -> waiting = null; whenDrawn { w(true) } }
             }
             "page" -> if (ready) update(e)
-            "tap" -> tap(e.getDouble("x").toFloat())
+            "tap" -> tap(e.getDouble("x").toFloat(), e.optDouble("y", 0.5).toFloat())
             "swipe" -> swipe(e.getInt("dir"))
             "link" -> open(e.getString("href"), e.getBoolean("external"), e.optJSONObject("hint"))
             "selection" -> selection = Selection(e.getString("text"), "$chapter:${e.getInt("start")}:${e.getInt("end")}",

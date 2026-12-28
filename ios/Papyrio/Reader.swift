@@ -74,11 +74,12 @@ final class Reader: ObservableObject {
         Core.shared.fire("savePosition", id, p.location, p.progress, p.page, p.total)
     }
 
-    func tap(_ x: Double) {
+    /// Fractions of the page. The top fifth never turns the page: it belongs to the menu, over its whole width.
+    func tap(_ x: Double, _ y: Double) {
         if selection != nil { engine.clearSelection(); selection = nil; return }
         if footnote != nil { footnote = nil; return }
         if bars { withAnimation(.easeOut(duration: 0.2)) { bars = false }; return }
-        let taps = config.reader.scrollType != "SWIPE"
+        let taps = config.reader.scrollType != "SWIPE" && y >= 0.2
         if taps && x < 0.25 { engine.turn(false) } else if taps && x > 0.75 { engine.turn(true) } else { withAnimation(.easeOut(duration: 0.2)) { bars = true } }
     }
 
@@ -177,7 +178,7 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
     }
     private struct Event: Decodable {
         let type: String
-        var page: Int?, pages: Int?, offset: Int?, visibleEnd: Int?, x: Double?, dir: Int?, href: String?, external: Bool?, text: String?, start: Int?, end: Int?, top: Double?, bottom: Double?, id: Int?, hint: Hint?
+        var page: Int?, pages: Int?, offset: Int?, visibleEnd: Int?, x: Double?, y: Double?, dir: Int?, href: String?, external: Bool?, text: String?, start: Int?, end: Int?, top: Double?, bottom: Double?, id: Int?, hint: Hint?
     }
     /// How a link looks on the page; the core decides with it whether it is a note.
     private struct Hint: Codable { let ref: Bool, sup: Bool, label: String, leading: Bool, inNote: Bool }
@@ -291,7 +292,7 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
             if countKey.isEmpty { recountSoon(300) }
             if let w = waiting { waiting = nil; w() }
         case "page": if ready { update(e) }
-        case "tap": reader.tap(e.x ?? 0.5)
+        case "tap": reader.tap(e.x ?? 0.5, e.y ?? 0.5)
         case "swipe": if reader.config.reader.scrollType != "TAP" { turn((e.dir ?? 1) > 0) }
         case "link": follow(e.href ?? "", external: e.external ?? false, hint: e.hint)
         case "selection":

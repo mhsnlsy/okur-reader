@@ -64,12 +64,14 @@ abstract class ReaderController(context: Context) {
     }
 
     /** x is the horizontal position of the tap as a fraction of the reading area. */
-    fun tap(x: Float) {
+    /** [x] and [y] are fractions of the page. The top fifth never turns the page: it belongs to the menu, over its whole width. */
+    fun tap(x: Float, y: Float) {
         // a touch beside the note only closes it
         if (footnote != null) { footnote = null; return }
         if (selection != null) { clearSelection(); return }
         val tapTurns = config.reader.scrollType != ScrollType.SWIPE
         when {
+            y < 0.2f -> onCenterTap()
             tapTurns && x < 0.3f -> turn(false)
             tapTurns && x > 0.7f -> turn(true)
             else -> onCenterTap()

@@ -78,6 +78,8 @@ private struct ReaderBody: View {
                     PageArea(view: reader.engine.view).accessibilityIdentifier("page")
                     footer
                 }
+                // the strip beside the camera, above the page
+                VStack(spacing: 0) { Color.clear.contentShape(Rectangle()).frame(height: g.safeAreaInsets.top).onTapGesture { reader.tap(0.5, 0) }; Spacer(minLength: 0) }.ignoresSafeArea(edges: .top).accessibilityHidden(true)
                 if let s = reader.selection { selectionBar(s, g.size) }
                 VStack(spacing: 0) {
                     if reader.bars { top(g.safeAreaInsets.top).transition(.move(edge: .top).combined(with: .opacity)) }

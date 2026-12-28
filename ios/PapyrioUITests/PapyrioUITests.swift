@@ -121,6 +121,23 @@ final class PapyrioUITests: XCTestCase {
         press("Önceki yere dön"); wait(2.5); XCTAssertEqual(before, indicator, "önceki yere dönülmedi")
     }
 
+    /// The whole upper part of the page opens the menu, also at its edges.
+    func test6TopOpensTheMenu() {
+        start()
+        XCTAssertTrue(book("Test Kitabı").waitForExistence(timeout: 60)); wait(3)
+        for name in ["Test Kitabı", "PDF Deneme"] {
+            book(name).tap(); waitIndicator(); wait(3); touch(0.9); wait(2)
+            let before = indicator.components(separatedBy: " /")[0]
+            for y in [0.015, 0.075, 0.12, 0.17] { for x in [0.06, 0.5, 0.94] {
+                touch(x, y)
+                XCTAssertTrue(app.buttons["Görünüm"].waitForExistence(timeout: 3), "\(name): menü açılmadı \(x),\(y)")
+                XCTAssertEqual(before, indicator.components(separatedBy: " /")[0], "\(name): sayfa değişti \(x),\(y)")
+                if app.buttons["Görünüm"].exists { touch(0.5, 0.45); wait(0.8) }
+            } }
+            touch(0.5); wait(1); press("Kitaplığa dön"); wait(1.5)
+        }
+    }
+
     func test3Screens() {
         start()
         XCTAssertTrue(book("Test Kitabı").waitForExistence(timeout: 60)); wait(3)

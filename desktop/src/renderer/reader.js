@@ -949,7 +949,7 @@ async function openPdf() {
     if (R.selbar) { clearSel(); return; }
     if (R.tool === 'text' && R.markup) { const H = pdfHolderUnder(e); if (!H) return; const b = H.getBoundingClientRect(); const at = { fx: (e.clientX - b.left) / b.width, fy: (e.clientY - b.top) / b.height, pg: pdfPageOf(H), H }; if (at.fx >= 0 && at.fx <= 1 && at.fy >= 0 && at.fy <= 1) { R.tool = 'select'; pdfToolbarState(); textBoxDialog(null, at); } return; }
     const hit = pdfHitTest(e); if (hit) { editHighlight(hit.id); return; }
-    const x = e.clientX / innerWidth; if (pdfMode() === 'cont' || (R.zoom > 1.01 && R.wrap.scrollWidth > R.wrap.clientWidth + 2)) setBars(!R.bars); else if (x < 0.2) turn(false); else if (x > 0.8) turn(true); else setBars(!R.bars);
+    const x = e.clientX / innerWidth; if (pdfMode() === 'cont' || (R.zoom > 1.01 && R.wrap.scrollWidth > R.wrap.clientWidth + 2)) setBars(!R.bars); else if (e.clientY / innerHeight < 0.2) setBars(!R.bars); else if (x < 0.2) turn(false); else if (x > 0.8) turn(true); else setBars(!R.bars);
   });
   R.wrap.addEventListener('mouseup', () => setTimeout(pdfSelected, 10));
   svgFilter();

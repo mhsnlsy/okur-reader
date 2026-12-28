@@ -134,11 +134,13 @@ class DeviceTest {
     }
 
     /** A real touch on the reading area, at a fraction of its width. */
-    private fun onView(x: Float) {
+    private fun pageUrl(): String { val w = web()!!; return onMain { w.url }.orEmpty() }
+
+    private fun onView(x: Float, y: Float = 0.5f) {
         val view = web() ?: views().filterIsInstance<PdfPageView>().first()
         val at = IntArray(2)
         onMain { view.getLocationOnScreen(at) }
-        device.click(at[0] + (view.width * x).toInt(), at[1] + view.height / 2)
+        device.click(at[0] + (view.width * x).toInt(), at[1] + (view.height * y).toInt())
     }
 
     private fun tag(t: String) = compose.onNodeWithTag(t)
@@ -456,7 +458,7 @@ class DeviceTest {
     @Test fun t25_notesOpenOverThePage() {
         openReflow("notes.epub", "Dipnot Denemesi")
         SystemClock.sleep(2500)
-        val url = onMain { web()!!.url }
+        val url = pageUrl()
         fun touch(id: String) {
             val p = JSONArray(text("(function(){var r=document.getElementById('$id').getBoundingClientRect();return JSON.stringify([r.left+r.width/2,r.top+r.height/2])})()"))
             val view = web()!!
@@ -471,7 +473,7 @@ class DeviceTest {
             touch(id)
             waitFor("not $id") { open() }
             tag("footnoteText").assertTextEquals(note)
-            assertEquals("not sayfayı değiştirdi", url, onMain { web()!!.url })
+            assertEquals("not sayfayı değiştirdi", url, pageUrl())
             assertEquals(0, state("page"))
             if (id == "a2") screenshot("25-dipnot")
             tag("footnoteClose").performClick()
@@ -483,13 +485,42 @@ class DeviceTest {
         assertEquals(0, state("page"))
         touch("a3"); waitFor("not a3") { open() }
         device.pressBack(); waitFor("geri tuşuyla kapanma") { !open() }
-        assertEquals(url, onMain { web()!!.url })
+        assertEquals(url, pageUrl())
         // the note's own place, and ordinary links, still move the book
         touch("a2"); waitFor("not a2") { open() }
         tag("footnoteGo").performClick()
-        waitFor("notun yeri") { onMain { web()!!.url }!!.contains("notlar.xhtml") && js("window.MR && document.body.classList.contains('mr-on')") == "true" }
+        waitFor("notun yeri") { pageUrl().contains("notlar.xhtml") && js("window.MR && document.body.classList.contains('mr-on')") == "true" }
         assertFalse(open())
         screenshot("25-notun-yeri")
+    }
+
+    /** The whole upper part of the page opens the menu, also at its edges, in books and PDFs; below it the edges still turn the page. */
+    @Test fun t26_topOpensTheMenu() {
+        val pdf = importSample("test.pdf")
+        openReflow()
+        SystemClock.sleep(2500)
+        val first = pageUrl() + state("page")
+        onView(0.95f); waitFor("sayfa çevirme") { pageUrl() + state("page") != first }
+        waitReady(); SystemClock.sleep(1500)
+        fun check(name: String, page: () -> Any?) {
+            val before = page()
+            for (y in listOf(0.004f, 0.08f, 0.17f)) for (x in listOf(0.05f, 0.5f, 0.95f)) {
+                onView(x, y); waitFor("$name menü $x,$y") { exists("toc") }
+                assertEquals("$name sayfa değişti $x,$y", before, page())
+                onView(0.5f); waitFor("$name kapanma") { !exists("toc") }
+                SystemClock.sleep(400)
+            }
+            device.click(60, 8); waitFor("$name en üst") { exists("toc") }
+            assertEquals(before, page())
+        }
+        check("epub") { pageUrl() + state("page") }
+        screenshot("26-ust-menu")
+        device.pressBack(); waitFor("kitaplık") { web() == null }
+        val title = runBlocking { app.db.dao().book(pdf)!!.title }
+        openBook(title)
+        waitFor("pdf") { views().any { it is PdfPageView } }
+        SystemClock.sleep(3000)
+        check("pdf") { runBlocking { app.db.dao().book(pdf)!!.currentPage } }
     }
 
     private companion object { const val TITLE = "Test Kitabı: Şehir ve Işık" }

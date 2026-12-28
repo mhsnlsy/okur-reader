@@ -18,6 +18,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
@@ -277,6 +279,10 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                 ReaderFooter(r, position, controller.chapterMarks) { controller.jumpSeek(it) }
                 Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.navigationBarsIgnoringVisibility))
             }
+
+            // the strip beside the camera, above the page
+            Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout))
+                .pointerInput(controller) { detectTapGestures { if (controller.footnote != null) controller.footnote = null else chrome = !chrome } })
 
             AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), fadeIn() + slideInVertically { -it / 3 }, fadeOut() + slideOutVertically { -it / 3 }) {
                 val here = bookmarks.firstOrNull { it.location == position?.location }

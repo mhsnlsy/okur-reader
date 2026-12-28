@@ -1,6 +1,6 @@
 name: iOS
 on:
-  push: { branches: [main, ios], tags: ['v*'], paths: ['ios/**', 'desktop/src/**', 'desktop/assets/reader/**', '.github/workflows/ios.yml'] }
+  push: { branches: [main, ios, dipnot], tags: ['v*'], paths: ['ios/**', 'desktop/src/**', 'desktop/assets/reader/**', '.github/workflows/ios.yml'] }
   pull_request: { paths: ['ios/**', 'desktop/src/**'] }
   workflow_dispatch:
 jobs:

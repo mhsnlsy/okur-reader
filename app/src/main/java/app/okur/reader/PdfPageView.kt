@@ -47,7 +47,7 @@ class PdfPageView(context: Context) : View(context) {
     interface Host {
         /** Render the page into [bitmap] using [transform] (page points to bitmap pixels). */
         fun render(bitmap: Bitmap, transform: Matrix, done: () -> Unit)
-        fun tap(x: Float)
+        fun tap(x: Float, y: Float)
         fun swipe(direction: Int)
         fun select(anchorX: Float, anchorY: Float, x: Float, y: Float, finished: Boolean)
     }
@@ -170,7 +170,7 @@ class PdfPageView(context: Context) : View(context) {
 
     private val gestures = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
-        override fun onSingleTapConfirmed(e: MotionEvent): Boolean { host?.tap(e.x / width); return true }
+        override fun onSingleTapConfirmed(e: MotionEvent): Boolean { host?.tap(e.x / width, e.y / height); return true }
         override fun onDoubleTap(e: MotionEvent): Boolean {
             zoomBy(if (zoom > 1.05f) 1f / zoom else 2.5f, e.x, e.y); render(); return true
         }

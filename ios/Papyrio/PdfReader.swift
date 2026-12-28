@@ -162,7 +162,7 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
             if page.annotation(at: p)?.type == "Link" { return }
         }
         let zoomed = pdf.scaleFactor > pdf.scaleFactorForSizeToFit * 1.05
-        reader.tap(mode == "cont" || zoomed ? 0.5 : Double(at.x / max(pdf.bounds.width, 1)))
+        reader.tap(mode == "cont" || zoomed ? 0.5 : Double(at.x / max(pdf.bounds.width, 1)), Double(at.y / max(pdf.bounds.height, 1)))
     }
     nonisolated func pdfViewWillClick(onLink sender: PDFView, with url: URL) { Task { @MainActor in self.reader.link = url } }
 
