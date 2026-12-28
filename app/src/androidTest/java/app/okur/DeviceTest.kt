@@ -491,7 +491,11 @@ class DeviceTest {
         tag("footnoteGo").performClick()
         waitFor("notun yeri") { pageUrl().contains("notlar.xhtml") && js("window.MR && document.body.classList.contains('mr-on')") == "true" }
         assertFalse(open())
+        waitFor("geri dön düğmesi") { exists("return") }
+        waitFor("sayfa göstergesi") { runBlocking { app.db.dao().lastOpened()!!.location.startsWith("2:") } }
         screenshot("25-notun-yeri")
+        device.pressBack()
+        waitFor("okuduğu yere dönüş") { pageUrl().contains("bir.xhtml") }
     }
 
     /** The whole upper part of the page opens the menu, also at its edges, in books and PDFs; below it the edges still turn the page. */
