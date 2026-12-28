@@ -36,7 +36,9 @@ abstract class ReaderController(context: Context) {
         protected set
     var chapterMarks by mutableStateOf<List<Float>>(emptyList())
         protected set
-    var footnote by mutableStateOf<String?>(null)
+    /** A note shown over the page; [go] leads to its place in the book. */
+    class Footnote(val text: String, val go: (() -> Unit)?)
+    var footnote by mutableStateOf<Footnote?>(null)
     var externalLink by mutableStateOf<String?>(null)
     var tappedHighlight by mutableStateOf<Long?>(null)
     /** A place the reader jumped away from. */

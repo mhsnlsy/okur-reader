@@ -30,7 +30,7 @@ jobs:
       - name: Interface tests in the simulator
         run: |
           cd ios && mkdir -p /tmp/samples && S=../app/src/androidTest/assets
-          cp $S/test-epub3.epub $S/test-epub2.epub $S/test.pdf /tmp/samples/ && cp $S/test-kf8.mobi "/tmp/samples/kf8.mobi"
+          cp $S/test-epub3.epub $S/test-epub2.epub $S/test.pdf $S/notes.epub /tmp/samples/ && cp $S/test-kf8.mobi "/tmp/samples/kf8.mobi"
           printf 'Güneşli bir gün\n\nŞehirde sabah erken başlar. Vapurlar düdük çalar, martılar uçar.\n\n%.0s' $(seq 60) > "/tmp/samples/Düz metin.txt"
           xcrun simctl create "iPhone SE" "iPhone SE (3rd generation)" || true   # the screen of an iPhone 6s
           STATUS=0

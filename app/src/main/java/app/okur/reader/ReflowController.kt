@@ -197,8 +197,7 @@ class ReflowController(
             "page" -> if (ready) update(e)
             "tap" -> tap(e.getDouble("x").toFloat())
             "swipe" -> swipe(e.getInt("dir"))
-            "link" -> follow(e.getString("href"), e.getBoolean("external"))
-            "footnote" -> { footnote = e.getString("text"); remember(Paths.resolve(book.chapters[chapter], e.getString("href"))) }
+            "link" -> open(e.getString("href"), e.getBoolean("external"), e.optJSONObject("hint"))
             "selection" -> selection = Selection(e.getString("text"), "$chapter:${e.getInt("start")}:${e.getInt("end")}",
                 e.getDouble("top").toFloat(), e.getDouble("bottom").toFloat())
             "selectionClear" -> selection = null
@@ -312,6 +311,23 @@ class ReflowController(
 
     private fun remember(link: String) {
         if (visited.add(link)) onVisited(visited.joinToString("\n"))
+    }
+
+    /** A note opens over the page; the book moves only for real links. */
+    private fun open(href: String, external: Boolean, hint: JSONObject?) {
+        if (external || hint == null) return follow(href, external)
+        val from = chapter
+        Thread {
+            val h = Footnotes.Hint(hint.optBoolean("ref"), hint.optBoolean("sup"), hint.optString("label"), hint.optBoolean("leading"), hint.optBoolean("inNote"))
+            val text = runCatching { synchronized(book) { if (closed) null else Footnotes.find(book, book.chapters[from], href, h) } }.getOrNull()
+            main.post {
+                if (closed || chapter != from) return@post
+                if (text == null) return@post follow(href, false)
+                val path = Paths.resolve(book.chapters[from], href)
+                remember(path)
+                footnote = Footnote(text, if (index.resolve(path) == null) null else ({ footnote = null; follow(href, false) }))
+            }
+        }.start()
     }
 
     private fun follow(href: String, external: Boolean) {

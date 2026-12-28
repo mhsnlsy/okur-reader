@@ -2,6 +2,8 @@ import SwiftUI
 import WebKit
 
 struct Position: Equatable { var location: String; var progress: Double; var page: Int; var total: Int; var approx: Bool; var title: String; var unit: Int; var units: Int }
+/// A note shown over the page; `go` leads to its place in the book.
+struct Footnote { let text: String; let go: (() -> Void)? }
 /// Selected text; `top` and `bottom` are fractions of the page area.
 struct Selected: Equatable { var text: String; var location: String; var start: Int; var top: Double; var bottom: Double }
 
@@ -38,7 +40,7 @@ final class Reader: ObservableObject {
     @Published var bookmarks: [Bookmark]
     @Published var highlights: [Highlight] { didSet { engine?.highlightsChanged() } }
     @Published var selection: Selected?
-    @Published var footnote: String?
+    @Published var footnote: Footnote?
     @Published var editing: Highlight?
     @Published var link: URL?
     @Published var bars = false
@@ -175,10 +177,12 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
     }
     private struct Event: Decodable {
         let type: String
-        var page: Int?, pages: Int?, offset: Int?, visibleEnd: Int?, x: Double?, dir: Int?, href: String?, external: Bool?, text: String?, start: Int?, end: Int?, top: Double?, bottom: Double?, id: Int?
+        var page: Int?, pages: Int?, offset: Int?, visibleEnd: Int?, x: Double?, dir: Int?, href: String?, external: Bool?, text: String?, start: Int?, end: Int?, top: Double?, bottom: Double?, id: Int?, hint: Hint?
     }
+    /// How a link looks on the page; the core decides with it whether it is a note.
+    private struct Hint: Codable { let ref: Bool, sup: Bool, label: String, leading: Bool, inNote: Bool }
     private struct Style: Decodable { let css: String; let fonts: String }
-    private struct Target: Decodable { let path: String; let chapter: Int; let offset: Int; let anchor: String? }
+    private struct Target: Decodable { let path: String; let chapter: Int; let offset: Int; let anchor: String?; let note: String? }
 
     private unowned let reader: Reader
     private let token: String
@@ -289,8 +293,7 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
         case "page": if ready { update(e) }
         case "tap": reader.tap(e.x ?? 0.5)
         case "swipe": if reader.config.reader.scrollType != "TAP" { turn((e.dir ?? 1) > 0) }
-        case "link": follow(e.href ?? "", external: e.external ?? false)
-        case "footnote": reader.footnote = e.text; visit(e.href ?? "")
+        case "link": follow(e.href ?? "", external: e.external ?? false, hint: e.hint)
         case "selection":
             reader.bars = false
             reader.selection = Selected(text: e.text ?? "", location: "\(unit):\(e.start ?? 0):\(e.end ?? 0)", start: e.start ?? 0, top: e.top ?? 0, bottom: e.bottom ?? 0)
@@ -378,6 +381,7 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
         guard ready, !turning, !closed else { return }
         turning = true
         reader.selection = nil
+        reader.footnote = nil
         let effect = reader.config.reader.effect
         let shot = effect == "NONE" || UIAccessibility.isReduceMotionEnabled ? nil : host.snapshotView(afterScreenUpdates: false)
         if let s = shot { s.frame = host.bounds; host.addSubview(s) }
@@ -425,16 +429,19 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
         jump(c, Start(offset: at - starts[c]))
     }
 
-    private func visit(_ href: String) {
-        Task { if let t = try? await Core.shared.find(Target.self, "resolveLink", token, unit, href) { Core.shared.fire("visit", reader.id, token, t.path) } }
-    }
-    private func follow(_ href: String, external: Bool) {
+    private func follow(_ href: String, external: Bool, hint: Hint?) {
         if external { Core.shared.fire("visit", reader.id, token, href); reader.link = URL(string: href); return }
         Task {
-            guard let t = try? await Core.shared.find(Target.self, "resolveLink", token, unit, href) else { return }
+            guard let t = try? await Core.shared.find(Target.self, "resolveLink", token, unit, href, hint?.plain ?? NSNull()), !closed else { return }
             Core.shared.fire("visit", reader.id, token, t.path)
-            reader.origin = "\(unit):\(offset)"
-            jump(t.chapter, Start(offset: t.offset, anchor: t.anchor))
+            let go = { [weak self] in
+                guard let self = self else { return }
+                self.reader.footnote = nil
+                self.reader.origin = "\(self.unit):\(self.offset)"
+                self.jump(t.chapter, Start(offset: t.offset, anchor: t.anchor))
+            }
+            // a note opens over the page; the book moves only for real links
+            if let n = t.note { withAnimation(.easeOut(duration: 0.2)) { reader.footnote = Footnote(text: n, go: t.chapter < 0 ? nil : go) } } else { go() }
         }
     }
 

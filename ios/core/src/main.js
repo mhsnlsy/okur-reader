@@ -179,11 +179,12 @@ const api = {
     if (s) s.config = E.Settings.normalize(JSON.parse(JSON.stringify(c)));
     return { css: E.Css.user(c.reader, c.styles, bgUrl(c.reader)), fonts: E.Css.fontFaces(lib.fontDefinitions()) };
   },
-  resolveLink(token, chapter, href) {
+  resolveLink(token, chapter, href, hint) {
     const s = sessions.get(token); if (!s) return null;
     const p = E.Paths.resolve(s.book.chapters[chapter], href), r = s.index.resolve(p);
     const h = p.indexOf('#');
-    return r ? { path: p, chapter: r[0], offset: r[1], anchor: h < 0 ? null : p.slice(h + 1) } : null;
+    const note = hint ? E.Notes.find(s.book, s.book.chapters[chapter], href, hint) : null;
+    return r || note ? { path: p, chapter: r ? r[0] : -1, offset: r ? r[1] : 0, anchor: h < 0 ? null : p.slice(h + 1), note } : null;
   },
   visit(id, token, link) {
     const b = lib.book(id); if (!b) return;

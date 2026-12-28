@@ -169,6 +169,11 @@ const api = {
     if (!s) return [];
     return s.index.search(query).map((h) => ({ location: `${h.chapter}:${h.start}:${h.end}`, before: h.before, match: h.match, after: h.after, percent: Math.round(s.index.progress(h.chapter, h.start) * 100) }));
   },
+  /** Text of the note behind a link, or null if it is an ordinary link. */
+  footnote(token, chapter, href, hint) {
+    const s = sessions.get(token);
+    return s ? E.Notes.find(s.book, s.book.chapters[chapter], href, hint || {}) : null;
+  },
   excerpt(token, chapter, offset) {
     const s = sessions.get(token);
     if (!s) return '';

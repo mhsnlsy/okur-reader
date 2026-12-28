@@ -257,11 +257,41 @@
     text: function () { return nodes.map(function (e) { return e.n.data.replace(SKIP, ''); }).join(''); }
   };
 
+  // ---------- note references ----------
+  /** How the link looks on the page; the engine (notes.js, Footnotes.kt) decides with it whether it is a note. */
+  function noteHint(a) {
+    var type = (a.getAttribute('epub:type') || '') + ' ' + (a.getAttribute('role') || '') + ' ' + (a.getAttribute('class') || '');
+    var block = a.parentElement.closest('p,div,li,h1,h2,h3,h4,h5,h6,blockquote,td,dt,dd,pre,section,aside') || flow;
+    var r = document.createRange();
+    r.setStart(block, 0); r.setEndBefore(a);
+    return {
+      ref: /noteref|footnote-?ref|fnref|footnote-?anchor/i.test(type), sup: raised(a), label: a.textContent.replace(SKIP, '').trim().slice(0, 40),
+      leading: !r.toString().replace(SKIP, '').trim(), inNote: !!a.closest('[data-mr~="footnote"]')
+    };
+  }
+  function raised(a) {
+    if (a.closest('sup') || a.querySelector('sup') || /^[\u00B9\u00B2\u00B3\u2070-\u2079]+$/.test(a.textContent.trim())) return true;
+    var list = [a].concat(Array.prototype.slice.call(a.querySelectorAll('*'), 0, 6));
+    if (a.parentElement !== flow && a.parentElement.textContent.trim() === a.textContent.trim()) list.push(a.parentElement);
+    return list.some(function (e) { var v = getComputedStyle(e).verticalAlign; return v === 'super' || v === 'top' || v === 'text-top' || parseFloat(v) > 0; });
+  }
+  /** A raised number is smaller than a fingertip: a touch right beside it counts as well. */
+  function noteNear(x, y) {
+    var spots = [[0, -10], [0, 10], [-10, 0], [10, 0], [-8, -8], [8, -8], [-8, 8], [8, 8], [0, 16], [0, -16], [-16, 0], [16, 0]];
+    for (var i = 0; i < spots.length; i++) {
+      var e = document.elementFromPoint(x + spots[i][0], y + spots[i][1]);
+      var a = e && e.closest && e.closest('a[href]');
+      if (a && a.textContent.replace(SKIP, '').trim().length <= 6 && (raised(a) || noteHint(a).ref)) return a;
+    }
+    return null;
+  }
+
   // ---------- input ----------
   function hasSelection() { var s = window.getSelection(); return s && !s.isCollapsed && String(s).trim().length > 0; }
-  var down = null, hadSelection = false;
+  var down = null, hadSelection = false, touched = false;
   document.addEventListener('touchstart', function (ev) {
     hadSelection = hasSelection();
+    touched = true;
     down = ev.touches.length === 1 ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY, t: Date.now() } : null;
   }, { passive: true });
   document.addEventListener('touchend', function (ev) {
@@ -277,21 +307,13 @@
     if (hasSelection()) return;
     var el = ev.target.nodeType === 1 ? ev.target : ev.target.parentElement;
     var a = el && el.closest('a');
+    if (touched && !(a && a.getAttribute('href')) && !(el && el.closest('mr-h.mr-hl'))) a = noteNear(ev.clientX, ev.clientY) || a;
     var href = a && (a.getAttribute('href') || a.getAttribute('xlink:href'));
     if (href) {
       ev.preventDefault();
       var external = /^[a-zA-Z][a-zA-Z0-9+.\-]*:/.test(href);
-      var type = (a.getAttribute('epub:type') || '') + ' ' + (a.getAttribute('role') || '');
-      if (!external && href.charAt(0) === '#') {
-        var target = elementById(href.slice(1));
-        if (target && (/noteref/.test(type) || target.closest('[data-mr~="footnote"]'))) {
-          a.setAttribute('data-mr-visited', '1');
-          emit('footnote', { text: target.textContent.replace(SKIP, '').trim(), href: href });
-          return;
-        }
-      }
       a.setAttribute('data-mr-visited', '1');
-      emit('link', { href: href, external: external, noteref: /noteref/.test(type) });
+      emit('link', { href: href, external: external, hint: external ? null : noteHint(a) });
       return;
     }
     var mark = el && el.closest('mr-h.mr-hl');

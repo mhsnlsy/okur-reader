@@ -18,6 +18,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
@@ -424,9 +426,11 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
     }
 
     if (jumping) position?.let { p -> PageDialog(p.page, p.pages, p.progress, { jumping = false }) { f -> jumping = false; controller.jumpSeek(f) } }
-    controller.footnote?.let { text ->
-        AlertDialog({ controller.footnote = null }, title = { Text("Dipnot") }, text = { Text(text) },
-            confirmButton = { TextButton({ controller.footnote = null }) { Text("Kapat") } })
+    controller.footnote?.let { note ->
+        AlertDialog({ controller.footnote = null }, title = { Text("Dipnot") },
+            text = { Text(note.text, Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) },
+            confirmButton = { TextButton({ controller.footnote = null }) { Text("Kapat") } },
+            dismissButton = note.go?.let { go -> { TextButton(go) { Text("Notun yerine git") } } })
     }
     controller.externalLink?.let { link ->
         AlertDialog({ controller.externalLink = null }, title = { Text("Dış bağlantı") }, text = { Text(link) },

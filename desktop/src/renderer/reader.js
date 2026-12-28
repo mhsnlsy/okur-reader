@@ -167,8 +167,7 @@ function onEvent(e) {
     case 'tap': tap(e.x); break;
     case 'dbltap': if (R.tapTimer) { clearTimeout(R.tapTimer); R.tapTimer = null; } break;
     case 'swipe': turn(e.dir > 0); break;
-    case 'link': follow(e.href, e.external); break;
-    case 'footnote': footnote(e.text, resolvePath(R.info.chapters[R.chapter], e.href)); break;
+    case 'link': follow(e.href, e.external, e.hint); break;
     case 'selection': if (R.tapTimer) { clearTimeout(R.tapTimer); R.tapTimer = null; } showSelection(e); break;
     case 'selectionClear': R.selection = null; hideSelection(); break;
     case 'highlight': editHighlight(e.id); break;
@@ -446,9 +445,19 @@ function seekLabel(f) {
   const p = R.position;
   return p ? `Sayfa ${Math.max(1, Math.round(f * p.total))}${p.approx ? '~' : ''} · ${percent(f)}` : percent(f);
 }
-function follow(href, external) {
+async function follow(href, external, hint) {
   if (external) { call('openExternal', href); return; }
   const path = resolvePath(R.info.chapters[R.chapter], href);
+  // a note opens over the page; the book moves only for real links
+  if (hint) {
+    const book = R;
+    const text = await call('footnote', R.info.token, R.chapter, href, hint).catch(() => null);
+    if (R !== book) return;
+    if (text) { footnote(text, path); return; }
+  }
+  goLink(path);
+}
+function goLink(path) {
   const t = resolveLink(path);
   if (!t) return;
   remember(path);
@@ -743,7 +752,8 @@ function editHighlight(id) { const x = R.highlights.find((y) => y.id === id); if
 function footnote(text, link) {
   if (link) remember(link);
   closePop();
-  const pop = h('div', { class: 'pop', style: { left: '50%', bottom: '90px', transform: 'translateX(-50%)', width: 'min(560px,92vw)', maxHeight: '40vh', overflow: 'auto' } }, h('div', { style: { display: 'flex' } }, h('b', { style: { flex: 1 } }, 'Dipnot'), h('button', { class: 'icon', style: { width: '26px', height: '26px' }, onClick: closePop }, '✕')), h('p', { style: { margin: '6px 0 2px' } }, text));
+  const pop = h('div', { class: 'pop', style: { left: '50%', bottom: '90px', transform: 'translateX(-50%)', width: 'min(560px,92vw)', maxHeight: '40vh', overflow: 'auto' } }, h('div', { style: { display: 'flex' } }, h('b', { style: { flex: 1 } }, 'Dipnot'), h('button', { class: 'icon', style: { width: '26px', height: '26px' }, onClick: closePop }, '✕')), h('p', { class: 'fn-text', style: { margin: '6px 0 2px', whiteSpace: 'pre-line', userSelect: 'text' } }, text),
+    resolveLink(link) ? h('button', { class: 'btn', style: { marginTop: '8px' }, onClick: () => { closePop(); goLink(link); } }, 'Notun yerine git') : null);
   root.append(pop); R.pop = pop;
 }
 function closePop() { if (R && R.pop) { R.pop.remove(); R.pop = null; } }

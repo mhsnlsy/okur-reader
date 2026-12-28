@@ -1,0 +1,262 @@
+[
+ {
+  "id": "a1",
+  "from": "O/bir.xhtml",
+  "href": "notlar.xhtml#en1",
+  "hint": {
+   "ref": true,
+   "sup": false,
+   "label": "1",
+   "leading": false,
+   "inNote": false
+  },
+  "note": "Evliya Çelebi, Seyahatnâme, c. 1."
+ },
+ {
+  "id": "a2",
+  "from": "O/bir.xhtml",
+  "href": "notlar.xhtml#n2",
+  "hint": {
+   "ref": false,
+   "sup": true,
+   "label": "2",
+   "leading": false,
+   "inNote": false
+  },
+  "note": "Bu notun iki paragrafı var.\nİkinci paragrafı da görünmeli."
+ },
+ {
+  "id": "a3",
+  "from": "O/bir.xhtml",
+  "href": "notlar.xhtml#n3",
+  "hint": {
+   "ref": false,
+   "sup": true,
+   "label": "3",
+   "leading": false,
+   "inNote": false
+  },
+  "note": "Reşad Ekrem Koçu, İstanbul Ansiklopedisi."
+ },
+ {
+  "id": "a4",
+  "from": "O/bir.xhtml",
+  "href": "notlar.xhtml#n4",
+  "hint": {
+   "ref": false,
+   "sup": true,
+   "label": "4",
+   "leading": false,
+   "inNote": false
+  },
+  "note": "Sınıfla yükseltilmiş numara."
+ },
+ {
+  "id": "a5",
+  "from": "O/bir.xhtml",
+  "href": "notlar.xhtml#n5",
+  "hint": {
+   "ref": false,
+   "sup": false,
+   "label": "[5]",
+   "leading": false,
+   "inNote": false
+  },
+  "note": "Köşeli ayraçlı not."
+ },
+ {
+  "id": "a6",
+  "from": "O/bir.xhtml",
+  "href": "notlar.xhtml#n6",
+  "hint": {
+   "ref": false,
+   "sup": false,
+   "label": "*",
+   "leading": false,
+   "inNote": false
+  },
+  "note": "Yıldızlı not."
+ },
+ {
+  "id": "a7",
+  "from": "O/bir.xhtml",
+  "href": "notlar.xhtml#n7",
+  "hint": {
+   "ref": false,
+   "sup": true,
+   "label": "7",
+   "leading": false,
+   "inNote": false
+  },
+  "note": "Liste içindeki not."
+ },
+ {
+  "id": "a8",
+  "from": "O/bir.xhtml",
+  "href": "notlar.xhtml#n8",
+  "hint": {
+   "ref": false,
+   "sup": true,
+   "label": "8",
+   "leading": false,
+   "inNote": false
+  },
+  "note": "Paragraflar arasındaki çapa."
+ },
+ {
+  "id": "a9",
+  "from": "O/bir.xhtml",
+  "href": "notlar.xhtml#n9",
+  "hint": {
+   "ref": false,
+   "sup": true,
+   "label": "9",
+   "leading": false,
+   "inNote": false
+  },
+  "note": "Numarası ayrı satırda duran not."
+ },
+ {
+  "id": "a10",
+  "from": "O/bir.xhtml",
+  "href": "notlar.xhtml#n10",
+  "hint": {
+   "ref": false,
+   "sup": true,
+   "label": "10",
+   "leading": false,
+   "inNote": false
+  },
+  "note": "Tablodaki not."
+ },
+ {
+  "id": "a11",
+  "from": "O/bir.xhtml",
+  "href": "#s1",
+  "hint": {
+   "ref": false,
+   "sup": false,
+   "label": "11",
+   "leading": false,
+   "inNote": false
+  },
+  "note": "Bölüm sonundaki not."
+ },
+ {
+  "id": "a12",
+  "from": "O/bir.xhtml",
+  "href": "ek.xhtml#e12",
+  "hint": {
+   "ref": false,
+   "sup": true,
+   "label": "¹²",
+   "leading": false,
+   "inNote": false
+  },
+  "note": "Okuma sırasında olmayan dosyadaki not."
+ },
+ {
+  "id": "b1",
+  "from": "O/bir.xhtml",
+  "href": "notlar.xhtml",
+  "hint": {
+   "ref": false,
+   "sup": false,
+   "label": "Notlar",
+   "leading": false,
+   "inNote": false
+  },
+  "note": null
+ },
+ {
+  "id": "b2",
+  "from": "O/bir.xhtml",
+  "href": "iki.xhtml#b",
+  "hint": {
+   "ref": false,
+   "sup": false,
+   "label": "İkinci bölüme bakınız",
+   "leading": false,
+   "inNote": false
+  },
+  "note": null
+ },
+ {
+  "id": "b3",
+  "from": "O/bir.xhtml",
+  "href": "iki.xhtml#s45",
+  "hint": {
+   "ref": false,
+   "sup": false,
+   "label": "45",
+   "leading": false,
+   "inNote": false
+  },
+  "note": null
+ },
+ {
+  "id": "h1",
+  "from": "O/notlar.xhtml",
+  "href": "bir.xhtml#a1",
+  "hint": {
+   "ref": false,
+   "sup": false,
+   "label": "1.",
+   "leading": true,
+   "inNote": true
+  },
+  "note": null
+ },
+ {
+  "id": "g2",
+  "from": "O/notlar.xhtml",
+  "href": "bir.xhtml#a2",
+  "hint": {
+   "ref": false,
+   "sup": false,
+   "label": "2",
+   "leading": true,
+   "inNote": false
+  },
+  "note": null
+ },
+ {
+  "id": "n3",
+  "from": "O/notlar.xhtml",
+  "href": "bir.xhtml#a3",
+  "hint": {
+   "ref": false,
+   "sup": false,
+   "label": "3",
+   "leading": true,
+   "inNote": false
+  },
+  "note": null
+ },
+ {
+  "id": "g7",
+  "from": "O/notlar.xhtml",
+  "href": "bir.xhtml#a7",
+  "hint": {
+   "ref": false,
+   "sup": false,
+   "label": "↑",
+   "leading": false,
+   "inNote": false
+  },
+  "note": null
+ },
+ {
+  "id": "g1",
+  "from": "O/bir.xhtml",
+  "href": "#a11",
+  "hint": {
+   "ref": false,
+   "sup": false,
+   "label": "11.",
+   "leading": true,
+   "inNote": true
+  },
+  "note": null
+ }
+]

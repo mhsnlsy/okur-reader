@@ -100,6 +100,27 @@ final class PapyrioUITests: XCTestCase {
         press("Duraklat"); XCTAssertTrue(app.buttons["Sürdür"].waitForExistence(timeout: 4)); press("Sesli okumayı bitir")
     }
 
+    /// A note opens over the page and the book stays where it is.
+    func test5Notes() {
+        start()
+        XCTAssertTrue(book("Dipnot Denemesi").waitForExistence(timeout: 60)); wait(3)
+        book("Dipnot Denemesi").tap(); waitIndicator(); wait(3)
+        let before = indicator
+        let web = app.webViews.firstMatch
+        for (label, text) in [("2", "Bu notun iki paragrafı var"), ("3", "Reşad Ekrem Koçu")] {
+            let link = web.links[label].firstMatch
+            XCTAssertTrue(link.waitForExistence(timeout: 8), "not bağlantısı yok: \(label)")
+            link.tap(); wait(1.5)
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch.exists, "not açılmadı: \(label)")
+            shot("50-dipnot-\(label)")
+            XCTAssertEqual(before, indicator, "dipnot sayfayı değiştirdi")
+            press("Kapat"); wait(0.8)
+        }
+        web.links["2"].firstMatch.tap(); wait(1.5); press("Notun yerine git"); waitIndicator(before); wait(1.5); shot("51-notun-yeri")
+        XCTAssertNotEqual(before, indicator, "notun yerine gidilmedi")
+        press("Önceki yere dön"); wait(2.5); XCTAssertEqual(before, indicator, "önceki yere dönülmedi")
+    }
+
     func test3Screens() {
         start()
         XCTAssertTrue(book("Test Kitabı").waitForExistence(timeout: 60)); wait(3)

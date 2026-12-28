@@ -200,11 +200,13 @@ private struct ReaderBody: View {
             icon("xmark", "Sesli okumayı bitir") { speech.stop() }
         }.padding(.horizontal, 8).background(Capsule().fill(Ink.card)).shadow(color: .black.opacity(0.18), radius: 6).padding(.bottom, 34)
     }
-    private func note(_ text: String) -> some View {
+    private func note(_ f: Footnote) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack { Text("Dipnot").font(.headline); Spacer(); icon("xmark", "Kapat") { reader.footnote = nil } }
-            ScrollView { Text(text).frame(maxWidth: .infinity, alignment: .leading) }.frame(maxHeight: 180).fixedSize(horizontal: false, vertical: true)
+            NoteText(text: f.text, size: min(max(r.fontSize - 2, 14), 24))
+            if let go = f.go { Button("Notun yerine git", action: go).font(.subheadline.weight(.medium)).foregroundColor(Ink.accent).frame(height: 44) }
         }.foregroundColor(Ink.text).padding(16).background(RoundedRectangle(cornerRadius: 20).fill(Ink.card)).shadow(color: .black.opacity(0.18), radius: 8).padding(12).padding(.bottom, 20)
+            .transition(.move(edge: .bottom).combined(with: .opacity)).accessibilityElement(children: .contain).accessibilityIdentifier("footnote")
     }
 
     // MARK: selection
@@ -219,6 +221,18 @@ private struct ReaderBody: View {
             share: { share = SharedItem(items: ["“\(s.text.trimmingCharacters(in: .whitespacesAndNewlines))”\n\n— " + [reader.info.title, reader.info.author].filter { !$0.isEmpty }.joined(separator: ", ")]) },
             speak: reader.info.type == "PDF" ? nil : { reader.engine.clearSelection(); reader.selection = nil; speech.start(from: s.start) })
             .position(x: size.width / 2, y: y)
+    }
+}
+
+/// The words of a note; long ones scroll.
+private struct NoteText: View {
+    let text: String, size: Double
+    @State private var height: CGFloat = 60
+    var body: some View {
+        ScrollView {
+            Text(text).font(Fonts.sample("Literata", size)).lineSpacing(4).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                .background(GeometryReader { g in Color.clear.onAppear { height = g.size.height }.onChange(of: g.size.height) { height = $0 } }).accessibilityIdentifier("footnoteText")
+        }.frame(height: min(height, 260))
     }
 }
 
