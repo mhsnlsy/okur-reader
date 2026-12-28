@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import app.okur.data.ReadingStatus
 import app.okur.engine.*
 import app.okur.reader.PdfColors
 import app.okur.reader.PdfPageView
@@ -586,7 +587,7 @@ class DeviceTest {
             val dao = app.db.dao()
             dao.books().first().forEach { b ->
                 val p = when { b.title == title -> 0.42f; b.title.contains("en") && b.title.contains("Tr") -> 0.76f; else -> 0f }
-                if (p > 0) dao.update(b.copy(progress = p, lastOpenedAt = System.currentTimeMillis() - (p * 100000).toLong(), readingStatus = app.okur.data.ReadingStatus.READING))
+                if (p > 0) dao.update(b.copy(progress = p, lastOpenedAt = System.currentTimeMillis() - (p * 100000).toLong(), readingStatus = ReadingStatus.READING))
             }
         }
         waitFor("kitaplık") { said().any { it.contains(title) } }
