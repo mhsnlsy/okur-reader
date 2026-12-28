@@ -43,7 +43,7 @@ struct RootView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             Ink.paper.ignoresSafeArea()
-            if store.snap != nil { LibraryView() }
+            if store.snap != nil { LibraryView().accessibilityHidden(store.openBook != nil) }   // VoiceOver would read the shelf behind an open book
             else if let f = store.fatal { Text(f).font(.footnote).padding(30).frame(maxHeight: .infinity) }
             else { ProgressView().frame(maxHeight: .infinity) }
             if let id = store.openBook { ReaderScreen(bookId: id).id(id).transition(.move(edge: .trailing)).zIndex(1) }

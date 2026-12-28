@@ -7,6 +7,8 @@ html, body { margin: 0 !important; padding: 0 !important; width: 100% !important
 body.mr-on #mr-flow { visibility: visible; }
 :where(#mr-flow) img, :where(#mr-flow) svg { height: auto; }
 #mr-flow img, #mr-flow svg { max-width: 100% !important; max-height: calc(100vh - var(--mr-mt, 20px) - var(--mr-mb, 16px) - 4px) !important; object-fit: contain; break-inside: avoid; }
+/* a picture alone in its paragraph (covers, plates): the first line indent would push it over the edge */
+#mr-view #mr-flow p[data-mr]:has(> img:only-child, > svg:only-child, > a:only-child > img:only-child) { text-indent: 0 !important; }
 #mr-flow table { max-width: 100%; }
 #mr-flow pre { white-space: pre-wrap; }
 :where(#mr-flow) h1, :where(#mr-flow) h2, :where(#mr-flow) h3 { break-after: avoid; hyphens: manual; }
