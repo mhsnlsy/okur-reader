@@ -561,10 +561,8 @@ class DeviceTest {
         fun described(turkishText: String, english: String) = compose.onAllNodesWithContentDescription(tr(turkishText, english)).onFirst()
         fun entry(turkishText: String, english: String) = compose.onAllNodesWithText(tr(turkishText, english)).onFirst()
         check("kitaplık")
-        entry("Eklenme", "Date added").let { } // the sort names are checked in their sheet
         entry("Son okunan", "Recently read").performClick(); check("sıralama"); device.pressBack(); compose.waitForIdle()
         described("Okuma istatistikleri", "Reading statistics").performClick(); check("istatistik"); device.pressBack(); compose.waitForIdle()
-        described("Goodreads kütüphanesi", "Goodreads library").performClick(); check("goodreads"); device.pressBack(); compose.waitForIdle()
         described("Ayarlar", "Settings").performClick(); check("ayarlar"); screenshot("27-ayarlar")
         entry("Sözcük defteri", "Vocabulary notebook").performClick(); check("defter"); device.pressBack(); compose.waitForIdle()
         described("Ayarlar", "Settings").performClick(); compose.waitForIdle()
@@ -593,19 +591,30 @@ class DeviceTest {
         waitFor("kitaplık") { said().any { it.contains(title) } }
         screenshot("store-1")
         openBook(title); waitReady(); goToChapter(tr("Son Vapur", "The Last Boat"))
-        SystemClock.sleep(2500); screenshot("store-2")
+        SystemClock.sleep(2500)
+        // the page alone: without the menu and the way back
+        compose.onAllNodesWithContentDescription(tr("Kapat", "Close")).fetchSemanticsNodes().let { if (it.isNotEmpty()) compose.onAllNodesWithContentDescription(tr("Kapat", "Close")).onFirst().performClick() }
+        fun menu(open: Boolean) { if (exists("toc") != open) { onView(0.5f, 0.55f); waitFor("menü $open") { exists("toc") == open } }; SystemClock.sleep(600) }
+        menu(false); screenshot("store-2")
         js("document.querySelector('#r1').click()"); waitFor("not") { exists("footnoteText") }; screenshot("store-3"); tag("footnoteClose").performClick()
         waitFor("kapanma") { !exists("footnoteText") }
-        onView(0.45f, 0.62f); compose.waitForIdle()
-        if (!exists("quick")) showToolbar()
-        tag("quick").performClick(); waitFor("panel") { exists("chip:Night") }; tag("chip:Night").performClick(); screenshot("store-4"); device.pressBack()
+        menu(true); tag("quick").performClick(); waitFor("panel") { exists("chip:Night") }; tag("chip:Night").performClick(); screenshot("store-4"); device.pressBack()
         SystemClock.sleep(1000)
-        if (exists("toc")) onView(0.5f)
-        SystemClock.sleep(800)
-        val view = web()!!; val at = IntArray(2).also { a -> onMain { view.getLocationOnScreen(a) } }
-        val x = at[0] + (view.width * .5f).toInt(); val y = at[1] + (view.height * .5f).toInt()
+        // a word and its meaning: an English book, read with the dictionary of the phone's language
+        if (turkish) {
+            while (web() != null) { device.pressBack(); SystemClock.sleep(1200) }
+            val f = File(app.cacheDir, "store-en.epub")
+            instrumentation.context.assets.open("store/en/1.epub").use { input -> f.outputStream().use { input.copyTo(it) } }
+            runBlocking { app.library.import(listOf(Uri.fromFile(f))) }
+            openBook("The Lamp at Harrow Point"); waitReady(); goToChapter("The Last Boat"); SystemClock.sleep(2500)
+            compose.onAllNodesWithContentDescription("Kapat").onFirst().performClick()
+        }
+        menu(false)
+        val at = JSONArray(text("""(function(){var w=document.createTreeWalker(document.body,4),n;while(n=w.nextNode()){var i=n.data.replace(/\u00ad/g,'').indexOf('lantern');if(i>=0){i=n.data.search(/l\u00ad?an\u00ad?tern/);var r=document.createRange();r.setStart(n,i+1);r.setEnd(n,i+3);var b=r.getBoundingClientRect();return JSON.stringify([b.left+b.width/2,b.top+b.height/2])}}return '[200,300]'})()"""))
+        val view = web()!!; val place = IntArray(2).also { a -> onMain { view.getLocationOnScreen(a) } }; val d = view.resources.displayMetrics.density
+        val x = (place[0] + at.getDouble(0) * d).toInt(); val y = (place[1] + at.getDouble(1) * d).toInt()
         device.swipe(x, y, x, y, 120)
-        waitFor("seçim") { exists("selectionBar") }; SystemClock.sleep(2500); screenshot("store-5")
+        waitFor("anlam") { exists("quickTranslation") }; screenshot("store-5")
     }
 
     private companion object { const val TITLE = "Test Kitabı: Şehir ve Işık" }

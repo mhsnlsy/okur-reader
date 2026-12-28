@@ -195,7 +195,7 @@ const api = {
   },
   search(token, query) {
     const s = sessions.get(token); if (!s) return [];
-    return s.index.search(query).map((h) => ({ location: `${h.chapter}:${h.start}:${h.end}`, before: h.before, match: h.match, after: h.after, label: '%' + Math.round(s.index.progress(h.chapter, h.start) * 100) }));
+    return s.index.search(query).map((h) => ({ location: `${h.chapter}:${h.start}:${h.end}`, before: h.before, match: h.match, after: h.after, label: ((n) => T('%' + n, n + '%'))(Math.round(s.index.progress(h.chapter, h.start) * 100)) }));
   },
   /** Sentences of a chapter for reading aloud, by the rules of MR.sentences in reader.js; works while the page itself is asleep in the background. */
   sentences(token, chapter) {

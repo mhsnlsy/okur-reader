@@ -375,7 +375,7 @@ class ReflowController(
     }
 
     override suspend fun search(query: String): List<SearchItem> = index.search(query).map {
-        SearchItem("${it.chapter}:${it.start}:${it.end}", it.before, it.match, it.after, "%" + (index.progress(it.chapter, it.start) * 100).toInt())
+        SearchItem("${it.chapter}:${it.start}:${it.end}", it.before, it.match, it.after, percent((index.progress(it.chapter, it.start) * 100).toInt()))
     }
 
     override fun showSearchResult(item: SearchItem) {

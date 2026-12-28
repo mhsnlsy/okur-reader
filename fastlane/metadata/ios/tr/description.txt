@@ -1,0 +1,31 @@
+Papyrio elindeki kitapları açar ve aradan çekilir. Mağaza yok, reklam yok, hesap açmak gerekmiyor.
+
+BİÇİMLER
+• EPUB, MOBI, AZW3, PDF, DOCX, DOC, RTF, TXT ve HTML
+• Tek dosya ya da birçoğunu birden ekle
+• DRM korumalı kitaplar açılamaz
+
+OKUMA
+• Basılı kitap gibi duran sayfalar, heceleme; kıvrılan, kayan ya da solan sayfa geçişi
+• Dipnotlar sayfanın üstünde küçük bir kartta açılır, yerini kaybetmezsin
+• Gündüz, sepya, gece ve kendi renklerin; akşamlar için sıcak ışık filtresi
+• Yazı tipini, boyutu, aralıkları ve kenar boşluklarını seç ya da kendi TTF ve OTF yazı tipini ekle
+• Menü için sayfanın üstüne, çevirmek için kenarlarına dokun
+
+NOTLAR VE SÖZCÜKLER
+• Dört renkle vurgula, not ekle, hepsini metin dosyası olarak paylaş
+• Çevrimdışı sözlükler: İngilizce–Türkçe, İngilizce–İngilizce ve İspanyolca, Fransızca, Almanca, Çince
+• Baktığın sözcükler deftere eklenir; CSV olarak dışa aktarabilirsin
+
+SESLİ OKUMA
+• Telefonunun kendi sesleriyle, cümle cümle, ekran kapalıyken de dinle
+
+HER CİHAZDA
+• İstersen kitapların, okuma yerin, notların ve vurguların kendi Google Drive'ın üzerinden eşitlenir
+• Goodreads raflarını uygulamada gör
+• Okuma süresi ve aralıksız okuma istatistikleri
+
+GİZLİLİK
+Kitapların cihazında kalır. İnternet yalnızca Google Drive eşitlemesini açarsan, Goodreads'e girersen ya da çevrimdışı sözlükte olmayan bir sözcüğe bakarsan kullanılır; o sözcük Google Çeviri'ye gönderilir.
+
+Papyrio Türkçe ve İngilizce konuşur, telefonunun diline uyar.
