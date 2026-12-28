@@ -87,14 +87,14 @@ fun ReaderFooter(r: ReaderSettings, p: Position?, marks: List<Float>, onSeek: (F
             val indicator = p?.let {
                 val approx = if (it.approximate) "~" else ""
                 val pages = "${it.page} / $approx${it.pages}"
-                val percent = "%${(it.progress * 100).toInt()}"
+                val percent = tr("%${(it.progress * 100).toInt()}", "${(it.progress * 100).toInt()}%")
                 when (r.indicator) {
                     Indicator.PAGES -> if (r.showPageNumbers) "$pages · $percent" else percent
                     Indicator.PERCENT -> if (r.showPageNumbers) "$percent · $pages" else percent
-                    Indicator.CHAPTERS -> "Bölüm ${it.chapterIndex + 1} / ${it.chapterCount}" + " · $percent"
+                    Indicator.CHAPTERS -> tr("Bölüm ${it.chapterIndex + 1} / ${it.chapterCount}", "Chapter ${it.chapterIndex + 1} / ${it.chapterCount}") + " · $percent"
                 }
             }.orEmpty()
-            if (r.showBattery && battery >= 0) Text("%$battery pil", style = style, modifier = Modifier.align(Alignment.CenterStart).testTag("battery"))
+            if (r.showBattery && battery >= 0) Text(tr("%$battery pil", "$battery% battery"), style = style, modifier = Modifier.align(Alignment.CenterStart).testTag("battery"))
             Text(indicator, style = style, maxLines = 1, modifier = Modifier.align(Alignment.Center).testTag("indicator"))
             if (r.showTime) Text(time, style = style, modifier = Modifier.align(Alignment.CenterEnd).testTag("clock"))
         }
@@ -128,23 +128,23 @@ fun QuickPanel(app: OkurApp, pdf: Boolean, config: ReadingConfig, session: Confi
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).testTag("quickPanel"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ThemeSwatches(r) { set(r.copy(theme = it)) }
             if (pdf) {
-                ChoiceRow("Sayfa görünümü", PdfFit.entries, pdfSettings.fit, { it.label }) { setPdf(pdfSettings.copy(fit = it)) }
-                SwitchRow("Temayı PDF sayfasına uygula", pdfSettings.applyTheme, { setPdf(pdfSettings.copy(applyTheme = it)) }, "Yalnız renkler değişir, sayfa düzeni korunur")
-                StepRow("Karartma", pdfSettings.dim, 0f..0.7f, 0.05f, { "%${(it * 100).toInt()}" }) { setPdf(pdfSettings.copy(dim = it)) }
+                ChoiceRow(tr("Sayfa görünümü", "Page view"), PdfFit.entries, pdfSettings.fit, { it.label }) { setPdf(pdfSettings.copy(fit = it)) }
+                SwitchRow(tr("Temayı PDF sayfasına uygula", "Apply the theme to PDF pages"), pdfSettings.applyTheme, { setPdf(pdfSettings.copy(applyTheme = it)) }, tr("Yalnız renkler değişir, sayfa düzeni korunur", "Only the colors change; the layout stays the same"))
+                StepRow(tr("Karartma", "Dimming"), pdfSettings.dim, 0f..0.7f, 0.05f, { tr("%${(it * 100).toInt()}", "${(it * 100).toInt()}%") }) { setPdf(pdfSettings.copy(dim = it)) }
             } else {
-                SwitchRow("EPUB stil ayarlarını uygula", r.useBookCss, { set(r.copy(useBookCss = it)) }, "Kitabın kendi CSS'i")
+                SwitchRow(tr("EPUB stil ayarlarını uygula", "Use the book's EPUB styles"), r.useBookCss, { set(r.copy(useBookCss = it)) }, tr("Kitabın kendi CSS'i", "The book's own CSS"))
                 DropRow("Font", app.fonts.families(), r.fontFamily, { it }) { set(r.copy(fontFamily = it)) }
-                StepRow("Yazı boyutu", r.fontSize.toFloat(), 10f..48f, 1f, { "${it.toInt()}" }) { set(r.copy(fontSize = it.toInt())) }
+                StepRow(tr("Yazı boyutu", "Font size"), r.fontSize.toFloat(), 10f..48f, 1f, { "${it.toInt()}" }) { set(r.copy(fontSize = it.toInt())) }
                 val margin = (r.marginLeft + r.marginRight) / 2
-                StepRow("Kenar boşluğu", margin.toFloat(), 0f..72f, 4f, { "${it.toInt()} dp" }) {
+                StepRow(tr("Kenar boşluğu", "Margins"), margin.toFloat(), 0f..72f, 4f, { "${it.toInt()} dp" }) {
                     val v = it.toInt()
                     set(r.copy(marginLeft = v, marginRight = v, marginTop = (v * 5 / 6), marginBottom = (v * 2 / 3)))
                 }
             }
             WarmControls(app)
-            ChoiceRow("Ekran yönü", Orientation.entries, r.orientation, { mapOf(Orientation.AUTO to "Otomatik", Orientation.PORTRAIT to "Dikey", Orientation.LANDSCAPE to "Yatay").getValue(it) }) { set(r.copy(orientation = it)) }
-            SwitchRow("Bu kitaba özel ayarlar", session.perBook, session::changePerBook)
-            Button(onAdvanced, Modifier.fillMaxWidth().testTag("advanced")) { Text("Gelişmiş ayarlar") }
+            ChoiceRow(tr("Ekran yönü", "Screen orientation"), Orientation.entries, r.orientation, { mapOf(Orientation.AUTO to tr("Otomatik", "Automatic"), Orientation.PORTRAIT to tr("Dikey", "Portrait"), Orientation.LANDSCAPE to tr("Yatay", "Landscape")).getValue(it) }) { set(r.copy(orientation = it)) }
+            SwitchRow(tr("Bu kitaba özel ayarlar", "Settings for this book only"), session.perBook, session::changePerBook)
+            Button(onAdvanced, Modifier.fillMaxWidth().testTag("advanced")) { Text(tr("Gelişmiş ayarlar", "Advanced settings")) }
         }
     }
 }
@@ -175,7 +175,7 @@ fun ContentsSheet(app: OkurApp, controller: ReaderController, bookmarks: List<Bo
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         NightLight()
         TabRow(tab) {
-            listOf("İçindekiler", "Yer imleri", "Notlar").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, Modifier.testTag("tab:$t"), text = { Text(t) }) }
+            listOf(tr("İçindekiler", "Contents"), tr("Yer imleri", "Bookmarks"), tr("Notlar", "Notes")).forEachIndexed { i, t -> Tab(tab == i, { tab = i }, Modifier.testTag("tab:$t"), text = { Text(t) }) }
         }
         fun go(location: String) { controller.jumpTo(location); close() }
         when (tab) {
@@ -183,7 +183,7 @@ fun ContentsSheet(app: OkurApp, controller: ReaderController, bookmarks: List<Bo
                 val current = controller.position?.chapter
                 val state = rememberLazyListState((controller.toc.indexOfFirst { it.title == current } - 3).coerceAtLeast(0))
                 LazyColumn(Modifier.fillMaxSize(), state) {
-                    if (controller.toc.isEmpty()) item { Text("Bu kitapta içindekiler tablosu yok.", Modifier.padding(24.dp)) }
+                    if (controller.toc.isEmpty()) item { Text(tr("Bu kitapta içindekiler tablosu yok.", "This book has no table of contents."), Modifier.padding(24.dp)) }
                     items(controller.toc) { t ->
                         Text(t.title, Modifier.fillMaxWidth().clickable { go(t.location) }.padding(start = (20 + t.depth * 18).dp, end = 20.dp, top = 14.dp, bottom = 14.dp).testTag("tocItem"),
                             color = if (t.title == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
@@ -192,22 +192,22 @@ fun ContentsSheet(app: OkurApp, controller: ReaderController, bookmarks: List<Bo
                 }
             }
             1 -> LazyColumn(Modifier.fillMaxSize()) {
-                if (bookmarks.isEmpty()) item { Text("Henüz yer imi yok.", Modifier.padding(24.dp)) }
+                if (bookmarks.isEmpty()) item { Text(tr("Henüz yer imi yok.", "No bookmarks yet."), Modifier.padding(24.dp)) }
                 items(bookmarks, key = { it.id }) { b ->
                     ListItem({ Text(b.title, maxLines = 2) }, Modifier.clickable { go(b.location) }.testTag("bookmarkItem"),
                         supportingContent = { Text(formatDate(b.createdAt)) },
-                        trailingContent = { IconButton({ app.scope.launch { app.db.dao().delete(b) } }) { Icon(Icons.Default.Delete, "Yer imini sil") } })
+                        trailingContent = { IconButton({ app.scope.launch { app.db.dao().delete(b) } }) { Icon(Icons.Default.Delete, tr("Yer imini sil", "Delete bookmark")) } })
                 }
             }
             else -> LazyColumn(Modifier.fillMaxSize()) {
-                if (highlights.isEmpty()) item { Text("Metne uzun basıp seçerek vurgu ve not ekleyebilirsin.", Modifier.padding(24.dp)) }
+                if (highlights.isEmpty()) item { Text(tr("Metne uzun basıp seçerek vurgu ve not ekleyebilirsin.", "Press and hold text to select it, then highlight it or add a note."), Modifier.padding(24.dp)) }
                 items(highlights, key = { it.id }) { h ->
                     ListItem({ Text(h.selectedText, maxLines = 3) }, Modifier.clickable {
                         val p = h.location.split(':'); go("${p[0]}:${if (controller is PdfController) 0 else p[1]}")
                     },
                         supportingContent = { if (h.note.isNotEmpty()) Text(h.note) },
                         leadingContent = { Box(Modifier.size(16.dp).clip(CircleShape).background(hexColor(h.color))) },
-                        trailingContent = { IconButton({ close(); onEditHighlight(h.id) }) { Icon(Icons.Default.Edit, "Notu düzenle") } })
+                        trailingContent = { IconButton({ close(); onEditHighlight(h.id) }) { Icon(Icons.Default.Edit, tr("Notu düzenle", "Edit note")) } })
                 }
             }
         }
@@ -229,13 +229,13 @@ fun SearchPanel(controller: ReaderController, query: String, onQuery: (String) -
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.statusBarsPadding().navigationBarsPadding().imePadding()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") }
-                TextField(query, onQuery, Modifier.weight(1f).testTag("searchField"), placeholder = { Text("Kitap içinde ara") }, singleLine = true,
+                IconButton(close) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Geri", "Back")) }
+                TextField(query, onQuery, Modifier.weight(1f).testTag("searchField"), placeholder = { Text(tr("Kitap içinde ara", "Search in book")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { run() }))
-                IconButton({ run() }, Modifier.testTag("runSearch")) { Icon(Icons.Default.Search, "Ara") }
+                IconButton({ run() }, Modifier.testTag("runSearch")) { Icon(Icons.Default.Search, tr("Ara", "Search")) }
             }
             if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (searched && !running) Text(if (hits.isEmpty()) "Sonuç bulunamadı" else "${hits.size}${if (hits.size >= 500) "+" else ""} sonuç", Modifier.padding(16.dp, 8.dp))
+            if (searched && !running) Text(if (hits.isEmpty()) tr("Sonuç bulunamadı", "No results") else tr("${hits.size}${if (hits.size >= 500) "+" else ""} sonuç", "${hits.size}${if (hits.size >= 500) "+" else ""} ${if (hits.size == 1) "result" else "results"}"), Modifier.padding(16.dp, 8.dp))
             val mark = MaterialTheme.colorScheme.primary
             LazyColumn(Modifier.fillMaxSize()) {
                 itemsIndexed(hits) { i, h ->
@@ -290,15 +290,15 @@ fun SelectionPopup(
                     Box(Modifier.padding(horizontal = 8.dp, vertical = 5.dp).size(30.dp).clip(CircleShape).background(hexColor(c)).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
                         .clickable { onHighlight(c) }.testTag("highlight:$c"))
                 }
-                IconButton(onClose, Modifier.size(40.dp)) { Icon(Icons.Default.Close, "Seçimi kaldır", Modifier.size(20.dp)) }
+                IconButton(onClose, Modifier.size(40.dp)) { Icon(Icons.Default.Close, tr("Seçimi kaldır", "Clear selection"), Modifier.size(20.dp)) }
             }
             HorizontalDivider(Modifier.padding(vertical = 2.dp))
             Row {
-                PopupAction(Icons.Default.ContentCopy, "Kopyala", Modifier.testTag("copy"), onCopy)
-                PopupAction(Icons.Default.EditNote, "Not", Modifier.testTag("note"), onNote)
-                PopupAction(Icons.Default.Translate, "Çevir", Modifier, onTranslate)
+                PopupAction(Icons.Default.ContentCopy, tr("Kopyala", "Copy"), Modifier.testTag("copy"), onCopy)
+                PopupAction(Icons.Default.EditNote, tr("Not", "Note"), Modifier.testTag("note"), onNote)
+                PopupAction(Icons.Default.Translate, tr("Çevir", "Translate"), Modifier, onTranslate)
                 PopupAction(Icons.Default.Search, "Web", Modifier, onSearch)
-                PopupAction(Icons.Default.Share, "Paylaş", Modifier, onShare)
+                PopupAction(Icons.Default.Share, tr("Paylaş", "Share"), Modifier, onShare)
             }
         }
     }
@@ -316,7 +316,7 @@ private fun PopupAction(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 fun NoteDialog(text: String, note: String, color: String, onDismiss: () -> Unit, onDelete: (() -> Unit)?, onSave: (String, String) -> Unit) {
     var value by remember { mutableStateOf(note) }
     var chosen by remember { mutableStateOf(color) }
-    AlertDialog(onDismiss, title = { Text("Vurgu ve not") },
+    AlertDialog(onDismiss, title = { Text(tr("Vurgu ve not", "Highlight and note")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("“${text.take(200)}”", style = MaterialTheme.typography.bodySmall)
@@ -326,14 +326,14 @@ fun NoteDialog(text: String, note: String, color: String, onDismiss: () -> Unit,
                             .border(if (c == chosen) 3.dp else 1.dp, MaterialTheme.colorScheme.onSurface, CircleShape).clickable { chosen = c })
                     }
                 }
-                OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth().testTag("noteField"), label = { Text("Not") }, minLines = 2)
+                OutlinedTextField(value, { value = it }, Modifier.fillMaxWidth().testTag("noteField"), label = { Text(tr("Not", "Note")) }, minLines = 2)
             }
         },
-        confirmButton = { TextButton({ onSave(value.trim(), chosen) }, Modifier.testTag("saveNote")) { Text("Kaydet") } },
+        confirmButton = { TextButton({ onSave(value.trim(), chosen) }, Modifier.testTag("saveNote")) { Text(tr("Kaydet", "Save")) } },
         dismissButton = {
             Row {
-                if (onDelete != null) TextButton(onDelete) { Text("Sil") }
-                TextButton(onDismiss) { Text("Vazgeç") }
+                if (onDelete != null) TextButton(onDelete) { Text(tr("Sil", "Delete")) }
+                TextButton(onDismiss) { Text(tr("Vazgeç", "Cancel")) }
             }
         })
 }
@@ -342,13 +342,13 @@ fun NoteDialog(text: String, note: String, color: String, onDismiss: () -> Unit,
 fun SpeechBar(speech: Speech, rate: Float, onSettings: () -> Unit, onRate: (Float) -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth().testTag("speechBar")) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ speech.skip(-1) }) { Icon(Icons.Default.SkipPrevious, "Önceki cümle") }
-            IconButton({ if (speech.paused) speech.resume() else speech.pause() }) { Icon(if (speech.paused) Icons.Default.PlayArrow else Icons.Default.Pause, "Duraklat / devam") }
-            IconButton({ speech.skip(1) }) { Icon(Icons.Default.SkipNext, "Sonraki cümle") }
+            IconButton({ speech.skip(-1) }) { Icon(Icons.Default.SkipPrevious, tr("Önceki cümle", "Previous sentence")) }
+            IconButton({ if (speech.paused) speech.resume() else speech.pause() }) { Icon(if (speech.paused) Icons.Default.PlayArrow else Icons.Default.Pause, tr("Duraklat / devam", "Pause / resume")) }
+            IconButton({ speech.skip(1) }) { Icon(Icons.Default.SkipNext, tr("Sonraki cümle", "Next sentence")) }
             TextButton({ val next = listOf(0.75f, 1f, 1.25f, 1.5f, 2f); onRate(next[(next.indexOf(rate) + 1) % next.size]) }) { Text("${rate}x") }
             Spacer(Modifier.weight(1f))
-            IconButton(onSettings) { Icon(Icons.Default.Settings, "Ses ayarları") }
-            IconButton({ speech.stopAll() }) { Icon(Icons.Default.Stop, "Sesli okumayı kapat") }
+            IconButton(onSettings) { Icon(Icons.Default.Settings, tr("Ses ayarları", "Voice settings")) }
+            IconButton({ speech.stopAll() }) { Icon(Icons.Default.Stop, tr("Sesli okumayı kapat", "Stop reading aloud")) }
         }
     }
 }
@@ -372,7 +372,7 @@ fun DictionaryDialog(v: DictView, bookLanguage: String, onDismiss: () -> Unit) {
                 }
                 val e = entry
                 if (e != null) {
-                    if (!e.headword.equals(v.text.trim(), ignoreCase = true) && !v.text.trim().contains(' ')) Text("Sözlük maddesi: ${e.headword}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                    if (!e.headword.equals(v.text.trim(), ignoreCase = true) && !v.text.trim().contains(' ')) Text(tr("Sözlük maddesi: ${e.headword}", "Dictionary entry: ${e.headword}"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                     OfflineDictionary.lines(e.meaning).forEachIndexed { i, line ->
                         val n = OfflineDictionary.lines(e.meaning).size
                         // long entries run on into idioms and phrases: the senses first, the rest on a tap
@@ -382,11 +382,11 @@ fun DictionaryDialog(v: DictView, bookLanguage: String, onDismiss: () -> Unit) {
                         Text(if (n > 1 && !line.contains(": ")) "${i + 1}. $shown" else shown, style = MaterialTheme.typography.bodyLarge,
                             modifier = if (long && !open) Modifier.clickable { open = true } else Modifier)
                     }
-                } else Text(if (v.online) "Sözlükte bulunamadı." else "Sözlükte bulunamadı. İnternete bağlanınca “Çevir” Google Çeviri'yi açar.", style = MaterialTheme.typography.bodyMedium)
-                if (v.saved) Text("Sözcük defterine eklendi.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Çevrimdışı sözlük: ${dict.label} · ${dict.credit}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else Text(if (v.online) tr("Sözlükte bulunamadı.", "Not found in the dictionary.") else tr("Sözlükte bulunamadı. İnternete bağlanınca “Çevir” Google Çeviri'yi açar.", "Not found in the dictionary. When you're online, “Translate” opens Google Translate."), style = MaterialTheme.typography.bodyMedium)
+                if (v.saved) Text(tr("Sözcük defterine eklendi.", "Added to your vocabulary notebook."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Çevrimdışı sözlük: ${dict.label} · ${dict.credit}", "Offline dictionary: ${dict.label} · ${dict.credit}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton(onDismiss) { Text("Kapat") } },
-        dismissButton = if (v.online) ({ TextButton({ TextActions.translate(context, v.text, bookLanguage); onDismiss() }) { Text("Google Çeviri'de aç") } }) else null)
+        confirmButton = { TextButton(onDismiss) { Text(tr("Kapat", "Close")) } },
+        dismissButton = if (v.online) ({ TextButton({ TextActions.translate(context, v.text, bookLanguage); onDismiss() }) { Text(tr("Google Çeviri'de aç", "Open in Google Translate")) } }) else null)
 }

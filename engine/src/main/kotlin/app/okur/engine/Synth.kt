@@ -98,9 +98,9 @@ internal object Synth {
             } else c.html.append(b.html)
             c.size += if (b.size < 0) plain(b.html).length else b.size
         }
-        if (parts.isEmpty()) throw BadBookException("Belgede okunabilir metin bulunamadı")
-        if (parts.sumOf { it.size } == 0 && resources.isNullOrEmpty()) throw BadBookException("Belgede okunabilir metin bulunamadı")
-        parts.forEachIndexed { i, p -> if (p.title.isEmpty()) p.title = "Bölüm ${i + 1}" }
+        if (parts.isEmpty()) throw BadBookException(tr("Belgede okunabilir metin bulunamadı", "No readable text in the document"))
+        if (parts.sumOf { it.size } == 0 && resources.isNullOrEmpty()) throw BadBookException(tr("Belgede okunabilir metin bulunamadı", "No readable text in the document"))
+        parts.forEachIndexed { i, p -> if (p.title.isEmpty()) p.title = tr("Bölüm ${i + 1}", "Chapter ${i + 1}") }
         val toc = ArrayList<Hd>()
         parts.forEachIndexed { i, p ->
             val own = headings.filter { it.chapter == i }

@@ -1,6 +1,7 @@
 'use strict';
 // Rich Text Format (.rtf): own tokenizer that produces headings, paragraphs, character formatting, lists (as written),
 // tables, hyperlinks and embedded PNG/JPEG pictures. Port of RtfBook.kt.
+const { T } = require('./lang');
 const fs = require('fs');
 const { assemble, esc, emptyMeta, readLimited, runsHtml, fmtKey } = require('./synth');
 const { BadBookError, mimeOf } = require('./paths');
@@ -24,7 +25,7 @@ function decodeBytes(bytes, cp) {
 }
 
 function parse(str) {
-  if (!/^\s*\{\\rtf/.test(str)) throw new BadBookError('Geçerli bir RTF dosyası değil');
+  if (!/^\s*\{\\rtf/.test(str)) throw new BadBookError(T('Geçerli bir RTF dosyası değil', 'Not a valid RTF file'));
   let pos = 0;
   const n = str.length;
   const blocks = [];
@@ -325,8 +326,8 @@ function fromString(str) {
 
 function open(file) {
   let buf;
-  try { buf = readLimited(fs, file); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError('Dosya okunamadı', e); }
-  try { return fromString(buf.toString('latin1')); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(`RTF okunamadı: ${e.message}`, e); }
+  try { buf = readLimited(fs, file); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T('Dosya okunamadı', 'The file couldn\'t be read'), e); }
+  try { return fromString(buf.toString('latin1')); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T(`RTF okunamadı: ${e.message}`, `The RTF couldn't be read: ${e.message}`), e); }
 }
 
 module.exports = { open, fromString, parse };

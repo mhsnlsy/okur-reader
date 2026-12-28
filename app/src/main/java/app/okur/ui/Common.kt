@@ -1,5 +1,6 @@
 package app.okur.ui
 
+import app.okur.engine.tr
 import android.graphics.BitmapFactory
 import android.util.LruCache
 import androidx.compose.foundation.Image
@@ -68,10 +69,10 @@ fun formatDuration(ms: Long): String {
     val minutes = ms / 60000
     return when {
         ms <= 0 -> "—"
-        minutes < 1 -> "1 dk'dan az"
-        minutes < 60 -> "$minutes dk"
-        else -> "${minutes / 60} sa ${minutes % 60} dk"
+        minutes < 1 -> tr("1 dk'dan az", "less than 1 min")
+        minutes < 60 -> tr("$minutes dk", "$minutes min")
+        else -> tr("${minutes / 60} sa ${minutes % 60} dk", "${minutes / 60} h ${minutes % 60} min")
     }
 }
 
-fun formatDate(ms: Long): String = if (ms <= 0) "—" else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(ms))
+fun formatDate(ms: Long): String = if (ms <= 0) "—" else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, app.okur.engine.uiLocale).format(Date(ms))

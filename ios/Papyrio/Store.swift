@@ -60,8 +60,8 @@ final class Store: ObservableObject {
             let r = try await Core.shared.get(ImportResult.self, "importPaths", paths)
             errors = failed + r.errors
             var parts: [String] = []
-            if !r.added.isEmpty { parts.append("\(r.added.count) kitap eklendi") }
-            if !r.duplicates.isEmpty { parts.append("\(r.duplicates.count) kitap zaten vardı") }
+            if !r.added.isEmpty { parts.append(L("\(r.added.count) kitap eklendi", "\(plural(r.added.count, "book")) added")) }
+            if !r.duplicates.isEmpty { parts.append(L("\(r.duplicates.count) kitap zaten vardı", "\(plural(r.duplicates.count, "book")) already in the library")) }
             if !parts.isEmpty { say(parts.joined(separator: ", ")) }
             await refresh()
             if open, let id = r.added.first ?? r.duplicates.first { openBook = id }

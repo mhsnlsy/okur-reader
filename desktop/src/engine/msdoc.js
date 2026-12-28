@@ -1,6 +1,7 @@
 'use strict';
 // Binary Word documents (.doc, Word 97-2003 and Word 6/95): OLE2 container, piece table text, headings from the paragraph styles,
 // hyperlink fields and simple tables. No fonts, character formatting or pictures. Port of DocBook.kt.
+const { T } = require('./lang');
 const fs = require('fs');
 const { assemble, esc, emptyMeta, readLimited, runsHtml } = require('./synth');
 const { BadBookError } = require('./paths');
@@ -11,11 +12,11 @@ const FREE = 0xFFFFFFFF;
 // ---------------------------------------------------------------- OLE2 compound file
 class Cfb {
   constructor(buf) {
-    if (buf.length < 512 || buf.readUInt32BE(0) !== 0xD0CF11E0 || buf.readUInt32BE(4) !== 0xA1B11AE1) throw new BadBookError('Geçerli bir Word belgesi değil');
+    if (buf.length < 512 || buf.readUInt32BE(0) !== 0xD0CF11E0 || buf.readUInt32BE(4) !== 0xA1B11AE1) throw new BadBookError(T('Geçerli bir Word belgesi değil', 'Not a valid Word document'));
     this.buf = buf;
     this.ss = 1 << buf.readUInt16LE(0x1E);
     this.mss = 1 << buf.readUInt16LE(0x20);
-    if (this.ss !== 512 && this.ss !== 4096) throw new BadBookError('Word belgesi bozuk');
+    if (this.ss !== 512 && this.ss !== 4096) throw new BadBookError(T('Word belgesi bozuk', 'The Word document is damaged'));
     this.cutoff = buf.readUInt32LE(0x38);
     const nFat = buf.readUInt32LE(0x2C);
     const dirStart = buf.readUInt32LE(0x30);
@@ -124,7 +125,7 @@ function readClx(word, table, fcClx, lcbClx) {
   let p = fcClx;
   const end = Math.min(fcClx + lcbClx, table.length);
   while (p < end && table[p] === 1) p += 3 + table.readUInt16LE(p + 1);
-  if (p >= end || table[p] !== 2) throw new BadBookError('Word belgesinin metin tablosu okunamadı');
+  if (p >= end || table[p] !== 2) throw new BadBookError(T('Word belgesinin metin tablosu okunamadı', 'The Word document\'s text table couldn\'t be read'));
   const lcb = table.readUInt32LE(p + 1);
   const n = Math.floor((lcb - 4) / 12);
   const base = p + 5;
@@ -280,18 +281,18 @@ function convertText(text, levelAt) {
 function fromBuffer(buf) {
   const cfb = new Cfb(buf);
   const word = cfb.stream('WordDocument');
-  if (!word || word.length < 0x200) throw new BadBookError('Bu bir Word belgesi değil (WordDocument akışı yok)');
-  if (word.readUInt16LE(0) !== 0xA5EC) throw new BadBookError('Desteklenmeyen Word sürümü');
+  if (!word || word.length < 0x200) throw new BadBookError(T('Bu bir Word belgesi değil (WordDocument akışı yok)', 'This isn\'t a Word document (no WordDocument stream)'));
+  if (word.readUInt16LE(0) !== 0xA5EC) throw new BadBookError(T('Desteklenmeyen Word sürümü', 'Unsupported Word version'));
   const nFib = word.readUInt16LE(2);
   const flags = word.readUInt16LE(0x0A);
-  if (flags & 0x0100) throw new BadBookError('Parola korumalı belge açılamıyor');
+  if (flags & 0x0100) throw new BadBookError(T('Parola korumalı belge açılamıyor', 'Password-protected documents can\'t be opened'));
   const meta = emptyMeta('DOC');
   summary(cfb, meta);
   let text;
   let levelAt = () => 0;
   if (nFib >= 0xC1) {
     const table = cfb.stream((flags & 0x0200) ? '1Table' : '0Table');
-    if (!table) throw new BadBookError('Word belgesinin tablo akışı bulunamadı');
+    if (!table) throw new BadBookError(T('Word belgesinin tablo akışı bulunamadı', 'The Word document\'s table stream is missing'));
     const ccpText = word.readUInt32LE(0x4C);
     const fcClx = word.readUInt32LE(0x1A2);
     const lcbClx = word.readUInt32LE(0x1A6);
@@ -316,19 +317,19 @@ function fromBuffer(buf) {
     // Word 6 / 95: one run of 8-bit text
     const fcMin = word.readUInt32LE(0x18);
     const fcMac = word.readUInt32LE(0x1C);
-    if (fcMac <= fcMin || fcMac > word.length) throw new BadBookError('Word 6 belgesi okunamadı');
+    if (fcMac <= fcMin || fcMac > word.length) throw new BadBookError(T('Word 6 belgesi okunamadı', 'The Word 6 document couldn\'t be read'));
     const lid = word.readUInt16LE(6);
     text = new TextDecoder(lid === 0x041F ? 'windows-1254' : 'windows-1252').decode(word.subarray(fcMin, fcMac));
   }
   const blocks = convertText(text, levelAt);
-  if (!blocks.length) throw new BadBookError('Belgede okunabilir metin bulunamadı');
+  if (!blocks.length) throw new BadBookError(T('Belgede okunabilir metin bulunamadı', 'No readable text in the document'));
   return assemble('DOC', meta, blocks, null, { splitLevel: 1 });
 }
 
 function open(file) {
   let buf;
-  try { buf = readLimited(fs, file); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError('Dosya okunamadı', e); }
-  try { return fromBuffer(buf); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(`DOC okunamadı: ${e.message}`, e); }
+  try { buf = readLimited(fs, file); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T('Dosya okunamadı', 'The file couldn\'t be read'), e); }
+  try { return fromBuffer(buf); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T(`DOC okunamadı: ${e.message}`, `The DOC couldn't be read: ${e.message}`), e); }
 }
 
 module.exports = { open, fromBuffer, Cfb };

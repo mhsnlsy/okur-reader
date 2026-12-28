@@ -1,5 +1,7 @@
 package app.okur.ui
 
+import app.okur.engine.tr
+import app.okur.engine.plural
 import android.annotation.SuppressLint
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -31,12 +33,12 @@ private const val FIND_ID = "(function(){if(!/(^|\\.)goodreads\\.com$/.test(loca
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun GoodreadsWebScreen(app: OkurApp, onBack: () -> Unit) {
-    var status by remember { mutableStateOf("Goodreads açılıyor…") }
+    var status by remember { mutableStateOf(tr("Goodreads açılıyor…", "Opening Goodreads…")) }
     var finished by remember { mutableStateOf(false) }
     var web by remember { mutableStateOf<WebView?>(null) }
 
     Scaffold(topBar = {
-        TopAppBar(title = { Text("Goodreads") }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") } })
+        TopAppBar(title = { Text("Goodreads") }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Geri", "Back")) } })
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (!finished) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -59,7 +61,7 @@ fun GoodreadsWebScreen(app: OkurApp, onBack: () -> Unit) {
         var conn = app.prefs.goodreads.first()
 
         if (conn.userId.isEmpty()) {
-            status = "Goodreads hesabınla giriş yap. Giriş bitince kitapların otomatik okunacak."
+            status = tr("Goodreads hesabınla giriş yap. Giriş bitince kitapların otomatik okunacak.", "Sign in with your Goodreads account. Your books are read automatically once you're in.")
             wv.loadUrl(SIGN_IN)
             var id = ""
             val deadline = System.currentTimeMillis() + 15 * 60_000
@@ -69,10 +71,10 @@ fun GoodreadsWebScreen(app: OkurApp, onBack: () -> Unit) {
                     wv.evaluateJavascript(FIND_ID) { r -> k.resumeWith(Result.success(runCatching { org.json.JSONTokener(r).nextValue() as? String ?: "" }.getOrDefault(""))) }
                 }
             }
-            if (id.isEmpty()) { status = "Giriş tamamlanmadı. Tekrar denemek için Goodreads düğmesine dokun."; finished = true; return@LaunchedEffect }
+            if (id.isEmpty()) { status = tr("Giriş tamamlanmadı. Tekrar denemek için Goodreads düğmesine dokun.", "Sign-in wasn't completed. Tap the Goodreads button to try again."); finished = true; return@LaunchedEffect }
             app.goodreads.connect(id)
             conn = app.prefs.goodreads.first()
-            status = "Giriş yapıldı. Raflar okunuyor…"
+            status = tr("Giriş yapıldı. Raflar okunuyor…", "Signed in. Reading your shelves…")
         }
 
         app.goodreads.desktopSite(wv)
@@ -81,19 +83,19 @@ fun GoodreadsWebScreen(app: OkurApp, onBack: () -> Unit) {
             var ok = true
             val got = ArrayList<GoodreadsRss.Stored>()
             for (page in 1..30) {
-                status = "${GoodreadsRss.shelfLabel(shelf)} rafı okunuyor (sayfa $page)… Sayfa doğrulama isterse tamamla."
+                status = tr("${GoodreadsRss.shelfLabel(shelf)} rafı okunuyor (sayfa $page)… Sayfa doğrulama isterse tamamla.", "Reading the “${GoodreadsRss.shelfLabel(shelf)}” shelf (page $page)… If the page asks for verification, complete it.")
                 wv.loadUrl(GoodreadsRss.shelfPageUrl(conn.userId, shelf, page, 100))
                 val html = app.goodreads.readyHtml(wv, "shelf=$shelf&per_page=100&page=$page&", 180_000)
-                if (html == null) { failure = "${GoodreadsRss.shelfLabel(shelf)} rafı 3 dakikada yüklenmedi"; ok = false; break }
-                val items = try { GoodreadsRss.parseShelfHtml(html, shelf) } catch (e: GoodreadsFeedException) { failure = "${GoodreadsRss.shelfLabel(shelf)} rafı okunamadı: ${e.message}"; ok = false; break }
+                if (html == null) { failure = tr("${GoodreadsRss.shelfLabel(shelf)} rafı 3 dakikada yüklenmedi", "The “${GoodreadsRss.shelfLabel(shelf)}” shelf didn't load within 3 minutes"); ok = false; break }
+                val items = try { GoodreadsRss.parseShelfHtml(html, shelf) } catch (e: GoodreadsFeedException) { failure = tr("${GoodreadsRss.shelfLabel(shelf)} rafı okunamadı: ${e.message}", "The “${GoodreadsRss.shelfLabel(shelf)}” shelf couldn't be read: ${e.message}"); ok = false; break }
                 got += items
-                status = "${GoodreadsRss.shelfLabel(shelf)} rafı: ${got.size} kitap okundu… (ekranı açık tut)"
+                status = tr("${GoodreadsRss.shelfLabel(shelf)} rafı: ${got.size} kitap okundu… (ekranı açık tut)", "“${GoodreadsRss.shelfLabel(shelf)}” shelf: ${plural(got.size, "book")} read… (keep the screen on)")
                 if (items.size < 20) break
                 delay(1200)
             }
             if (ok) { fetched += got; read += shelf } else break
         }
-        status = "Kaydediliyor…"
+        status = tr("Kaydediliyor…", "Saving…")
         status = app.goodreads.applyWeb(fetched, read, failure)
         finished = true
         if (failure == null) { delay(1500); onBack() }

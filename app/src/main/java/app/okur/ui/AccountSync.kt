@@ -1,5 +1,7 @@
 package app.okur.ui
 
+import app.okur.engine.tr
+import app.okur.engine.plural
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -16,7 +18,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun AccountSync(app: OkurApp, onGoodreads: () -> Unit) {
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Hesap ve Senkronizasyon", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 8.dp))
+        Text(tr("Hesap ve Senkronizasyon", "Account and sync"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 8.dp))
         Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
             Column(Modifier.padding(vertical = 8.dp).testTag("googleCard")) { SyncControls(app) }
         }
@@ -33,15 +35,15 @@ private fun GoodreadsCard(app: OkurApp, onGoodreads: () -> Unit) {
         Column(Modifier.padding(16.dp).testTag("goodreadsCard"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Goodreads", style = MaterialTheme.typography.titleMedium)
             if (!signedIn) {
-                Text("Hesabınla giriş yap; kitapların Goodreads ekranına gelir. Giriş Goodreads'in kendi sayfasında yapılır, şifreni Papyrio görmez. Kitaplar Papyrio kitaplığına kopyalanmaz.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onGoodreads, Modifier.fillMaxWidth().testTag("grLogin")) { Text("Goodreads'e giriş yap") }
+                Text(tr("Hesabınla giriş yap; kitapların Goodreads ekranına gelir. Giriş Goodreads'in kendi sayfasında yapılır, şifreni Papyrio görmez. Kitaplar Papyrio kitaplığına kopyalanmaz.", "Sign in and your books appear on the Goodreads screen. You sign in on Goodreads' own page, so Papyrio never sees your password. The books aren't copied into your Papyrio library."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button(onGoodreads, Modifier.fillMaxWidth().testTag("grLogin")) { Text(tr("Goodreads'e giriş yap", "Sign in to Goodreads")) }
             } else {
-                Text("Bağlı hesap: ${conn.profileUrl.removePrefix("https://")}", style = MaterialTheme.typography.bodyMedium)
-                if (conn.lastAt > 0) Text("Son senkronizasyon: ${formatDate(conn.lastAt)}", style = MaterialTheme.typography.bodySmall)
-                if (conn.message.isNotBlank()) Text("Son sonuç: ${conn.message}" + if (conn.status == "ok" || conn.status == "partial") " (${conn.changed} kitap değişti)" else "", style = MaterialTheme.typography.bodySmall,
+                Text(tr("Bağlı hesap: ${conn.profileUrl.removePrefix("https://")}", "Connected account: ${conn.profileUrl.removePrefix("https://")}"), style = MaterialTheme.typography.bodyMedium)
+                if (conn.lastAt > 0) Text(tr("Son senkronizasyon: ${formatDate(conn.lastAt)}", "Last sync: ${formatDate(conn.lastAt)}"), style = MaterialTheme.typography.bodySmall)
+                if (conn.message.isNotBlank()) Text(tr("Son sonuç: ${conn.message}", "Last result: ${conn.message}") + if (conn.status == "ok" || conn.status == "partial") tr(" (${conn.changed} kitap değişti)", " (${plural(conn.changed, "book")} changed)") else "", style = MaterialTheme.typography.bodySmall,
                     color = if (conn.status == "error") MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onGoodreads, Modifier.fillMaxWidth().testTag("grSyncNow")) { Text("Şimdi senkronize et") }
-                TextButton({ scope.launch { app.goodreads.disconnect() } }) { Text("Goodreads'ten çıkış yap") }
+                Button(onGoodreads, Modifier.fillMaxWidth().testTag("grSyncNow")) { Text(tr("Şimdi senkronize et", "Sync now")) }
+                TextButton({ scope.launch { app.goodreads.disconnect() } }) { Text(tr("Goodreads'ten çıkış yap", "Sign out of Goodreads")) }
             }
         }
     }

@@ -26,10 +26,10 @@ object DocBook {
         private val miniFat = ArrayList<Long>()
 
         init {
-            if (buf.size < 512 || u32(buf, 0) != 0xE011CFD0L || u32(buf, 4) != 0xE11AB1A1L) throw BadBookException("Geçerli bir Word belgesi değil")
+            if (buf.size < 512 || u32(buf, 0) != 0xE011CFD0L || u32(buf, 4) != 0xE11AB1A1L) throw BadBookException(tr("Geçerli bir Word belgesi değil", "Not a valid Word document"))
             ss = 1 shl u16(buf, 0x1E)
             mss = 1 shl u16(buf, 0x20)
-            if (ss != 512 && ss != 4096) throw BadBookException("Word belgesi bozuk")
+            if (ss != 512 && ss != 4096) throw BadBookException(tr("Word belgesi bozuk", "The Word document is damaged"))
             cutoff = u32(buf, 0x38)
             val dirStart = u32(buf, 0x30)
             val miniStart = u32(buf, 0x3C)
@@ -144,7 +144,7 @@ object DocBook {
         var p = fcClx
         val end = minOf(fcClx + lcbClx, table.size)
         while (p < end && u8(table, p) == 1) p += 3 + u16(table, p + 1)
-        if (p >= end || u8(table, p) != 2) throw BadBookException("Word belgesinin metin tablosu okunamadı")
+        if (p >= end || u8(table, p) != 2) throw BadBookException(tr("Word belgesinin metin tablosu okunamadı", "The Word document's text table couldn't be read"))
         val lcb = u32(table, p + 1).toInt()
         val n = (lcb - 4) / 12
         val base = p + 5
@@ -321,16 +321,16 @@ object DocBook {
     fun fromBytes(buf: ByteArray): ReflowBook {
         val cfb = Cfb(buf)
         val word = cfb.stream("WordDocument")
-        if (word == null || word.size < 0x200) throw BadBookException("Bu bir Word belgesi değil (WordDocument akışı yok)")
-        if (u16(word, 0) != 0xA5EC) throw BadBookException("Desteklenmeyen Word sürümü")
+        if (word == null || word.size < 0x200) throw BadBookException(tr("Bu bir Word belgesi değil (WordDocument akışı yok)", "This isn't a Word document (no WordDocument stream)"))
+        if (u16(word, 0) != 0xA5EC) throw BadBookException(tr("Desteklenmeyen Word sürümü", "Unsupported Word version"))
         val nFib = u16(word, 2)
         val flags = u16(word, 0x0A)
-        if (flags and 0x0100 != 0) throw BadBookException("Parola korumalı belge açılamıyor")
+        if (flags and 0x0100 != 0) throw BadBookException(tr("Parola korumalı belge açılamıyor", "Password-protected documents can't be opened"))
         val sum = summary(cfb)
         val text: String
         var levelAt: (Int) -> Int = { 0 }
         if (nFib >= 0xC1) {
-            val table = cfb.stream(if (flags and 0x0200 != 0) "1Table" else "0Table") ?: throw BadBookException("Word belgesinin tablo akışı bulunamadı")
+            val table = cfb.stream(if (flags and 0x0200 != 0) "1Table" else "0Table") ?: throw BadBookException(tr("Word belgesinin tablo akışı bulunamadı", "The Word document's table stream is missing"))
             val ccpText = u32(word, 0x4C).toInt()
             val pieces = readClx(table, u32(word, 0x1A2).toInt(), u32(word, 0x1A6).toInt())
             text = pieceText(word, pieces, ccpText)
@@ -350,12 +350,12 @@ object DocBook {
         } else {
             val fcMin = u32(word, 0x18).toInt()
             val fcMac = u32(word, 0x1C).toInt()
-            if (fcMac <= fcMin || fcMac > word.size) throw BadBookException("Word 6 belgesi okunamadı")
+            if (fcMac <= fcMin || fcMac > word.size) throw BadBookException(tr("Word 6 belgesi okunamadı", "The Word 6 document couldn't be read"))
             val lid = u16(word, 6)
             text = String(word, fcMin, fcMac - fcMin, charsetOf(if (lid == 0x041F) 1254 else 1252))
         }
         val blocks = convertText(text, levelAt)
-        if (blocks.isEmpty()) throw BadBookException("Belgede okunabilir metin bulunamadı")
+        if (blocks.isEmpty()) throw BadBookException(tr("Belgede okunabilir metin bulunamadı", "No readable text in the document"))
         val meta = BookMeta(
             title = sum["title"] ?: "", author = sum["author"] ?: "", description = sum["description"] ?: "",
             subjects = (sum["keywords"] ?: "").split(';', ',').map { it.trim() }.filter { it.isNotEmpty() }, format = "DOC",
@@ -364,8 +364,8 @@ object DocBook {
     }
 
     fun open(file: File): ReflowBook {
-        if (file.length() > Synth.MAX_FILE) throw BadBookException("Dosya çok büyük")
-        val bytes = try { file.readBytes() } catch (e: Exception) { throw BadBookException("Dosya okunamadı", e) }
-        return try { fromBytes(bytes) } catch (e: BadBookException) { throw e } catch (e: Exception) { throw BadBookException("DOC okunamadı: ${e.message}", e) }
+        if (file.length() > Synth.MAX_FILE) throw BadBookException(tr("Dosya çok büyük", "The file is too large"))
+        val bytes = try { file.readBytes() } catch (e: Exception) { throw BadBookException(tr("Dosya okunamadı", "The file couldn't be read"), e) }
+        return try { fromBytes(bytes) } catch (e: BadBookException) { throw e } catch (e: Exception) { throw BadBookException(tr("DOC okunamadı: ${e.message}", "The DOC couldn't be read: ${e.message}"), e) }
     }
 }

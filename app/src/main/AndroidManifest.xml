@@ -16,6 +16,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="Papyrio"
         android:supportsRtl="true"
+        android:localeConfig="@xml/languages"
         android:networkSecurityConfig="@xml/network_security"
         android:theme="@style/Theme.Okur">
         <activity
@@ -28,7 +29,7 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <intent-filter android:label="Papyrio ile aç">
+            <intent-filter android:label="@string/open_with">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:scheme="content" />

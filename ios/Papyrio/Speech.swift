@@ -34,13 +34,13 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             var skipped = 0
             while list.isEmpty, skipped < 6, unit + 1 < reader.engine.units { unit += 1; skipped += 1; list = await reader.engine.sentences(unit) }
             guard state == .speaking else { return }
-            guard !list.isEmpty else { stop(); reader.store.say("Buradan sonra okunacak metin bulunamadı"); return }
+            guard !list.isEmpty else { stop(); reader.store.say(L("Buradan sonra okunacak metin bulunamadı", "There's no text to read after this point")); return }
             pickVoice()
-            guard voice != nil else { stop(); reader.store.say("Bu dil için ses yok. Ayarlar ▸ Erişilebilirlik ▸ Sesli İçerik’ten indirebilirsin."); return }
+            guard voice != nil else { stop(); reader.store.say(L("Bu dil için ses yok. Ayarlar ▸ Erişilebilirlik ▸ Sesli İçerik’ten indirebilirsin.", "No voice for this language. You can download one in Settings ▸ Accessibility ▸ Spoken Content.")); return }
             do {
                 try AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
                 try AVAudioSession.sharedInstance().setActive(true)
-            } catch { stop(); reader.store.say("Ses açılamadı"); return }
+            } catch { stop(); reader.store.say(L("Ses açılamadı", "The audio couldn't be started")); return }
             remote(true)
             speak(); fetchAhead()
         }
@@ -50,7 +50,7 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         var lang = String(reader.info.language.prefix(2)).lowercased()
         if lang.isEmpty {
             let r = NLLanguageRecognizer(); r.processString(list.prefix(20).map(\.t).joined(separator: " "))
-            lang = r.dominantLanguage?.rawValue ?? "tr"
+            lang = r.dominantLanguage?.rawValue ?? L("tr", "en")
         }
         let all = Speech.voices(lang)
         voice = all.first { $0.identifier == reader.store.settings?.iosVoice } ?? AVSpeechSynthesisVoice(language: lang == "tr" ? "tr-TR" : lang == "en" ? "en-US" : lang) ?? all.first
@@ -84,7 +84,7 @@ final class Speech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
                 if !l.isEmpty { guard state == .speaking else { return }; unit = n; list = l; index = 0; speak(); fetchAhead(); return }
                 n += 1; tries += 1
             }
-            stop(); reader.store.say("Sesli okuma bitti")
+            stop(); reader.store.say(L("Sesli okuma bitti", "Finished reading aloud"))
         }
     }
 

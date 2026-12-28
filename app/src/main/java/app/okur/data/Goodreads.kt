@@ -1,5 +1,7 @@
 package app.okur.data
 
+import app.okur.engine.tr
+import app.okur.engine.plural
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -33,7 +35,7 @@ class Goodreads(private val app: OkurApp) {
 
     /** Saves a profile link / RSS link / user id. Returns an error text, or null when it was recognised. Changing the profile empties the old shelves. */
     suspend fun connect(input: String): String? {
-        val p = GoodreadsRss.profile(input) ?: return "Profil bağlantısı tanınmadı. Örnek: goodreads.com/user/show/59856911"
+        val p = GoodreadsRss.profile(input) ?: return tr("Profil bağlantısı tanınmadı. Örnek: goodreads.com/user/show/59856911", "Profile link not recognized. Example: goodreads.com/user/show/12345678")
         val now = app.prefs.goodreads.first()
         if (now.userId != p.userId) app.db.dao().clearGoodreads()
         app.prefs.setGoodreads(if (now.userId == p.userId) now.copy(key = p.key.ifEmpty { now.key }) else GoodreadsConnection(p.userId, p.key))
@@ -52,9 +54,9 @@ class Goodreads(private val app: OkurApp) {
         try {
             val conn = app.prefs.goodreads.first()
             val text = try { withContext(Dispatchers.IO) { app.contentResolver.openInputStream(uri)!!.use { readLimited(it, 20_000_000).toString(Charsets.UTF_8) } } }
-                catch (e: Exception) { return@withLock "Dosya okunamadı" }
-            val list = try { GoodreadsRss.parseCsv(text) } catch (e: GoodreadsFeedException) { return@withLock e.message ?: "Dosya okunamadı" }
-            if (list.isEmpty()) return@withLock "Dosyada okunacak kitap yok"
+                catch (e: Exception) { return@withLock tr("Dosya okunamadı", "The file couldn't be read") }
+            val list = try { GoodreadsRss.parseCsv(text) } catch (e: GoodreadsFeedException) { return@withLock e.message ?: tr("Dosya okunamadı", "The file couldn't be read") }
+            if (list.isEmpty()) return@withLock tr("Dosyada okunacak kitap yok", "No books found in the file")
             val dao = app.db.dao()
             val existing = dao.goodreadsNow().map { it.stored() }
             val plan = GoodreadsRss.plan(existing, list, GoodreadsRss.SHELVES.toSet())
@@ -63,7 +65,7 @@ class Goodreads(private val app: OkurApp) {
             val covers = existing.associate { it.item.bookId to it.item.cover }
             if (plan.upserts.isNotEmpty()) dao.upsertGoodreads(plan.upserts.map { it.copy(item = it.item.copy(cover = covers[it.item.bookId].orEmpty())).entity(now) })
             if (plan.removed.isNotEmpty()) dao.deleteGoodreads(plan.removed)
-            val text2 = "CSV: ${plan.added} yeni kitap, ${plan.updated} güncellendi, ${plan.removed.size} kaldırıldı (${list.size} kitap okundu)"
+            val text2 = tr("CSV: ${plan.added} yeni kitap, ${plan.updated} güncellendi, ${plan.removed.size} kaldırıldı (${list.size} kitap okundu)", "CSV: ${plan.added} new, ${plan.updated} updated, ${plan.removed.size} removed (${plural(list.size, "book")} read)")
             app.prefs.setGoodreads(conn.copy(lastAt = now, status = "ok", message = text2, changed = plan.added + plan.updated + plan.removed.size))
             text2
         } finally { _running.value = false }
@@ -72,13 +74,13 @@ class Goodreads(private val app: OkurApp) {
     private fun explain(e: GoodreadsFeedException) = base(e) + (e.message?.let { " [$it]" } ?: "")
 
     private fun base(e: GoodreadsFeedException) = when (e.problem) {
-        FeedProblem.NETWORK -> "İnternet bağlantısı yok ya da Goodreads'e ulaşılamadı."
-        FeedProblem.DENIED -> "Goodreads erişimi reddetti. Profilin ve raflarının herkese açık olduğundan emin ol (Goodreads ayarları ▸ Gizlilik)."
-        FeedProblem.NOT_FOUND -> "Goodreads raflarını bulamadı (HTTP 404). Profil numarasını ve rafların herkese açık olduğunu kontrol et."
-        FeedProblem.RATE_LIMIT -> "Goodreads çok sık istek yapıldığını bildirdi. Biraz sonra tekrar dene."
-        FeedProblem.SERVER -> "Goodreads şu an yanıt vermiyor."
-        FeedProblem.PARSE -> "Goodreads'ten beklenmeyen bir yanıt geldi (sayfa biçimi değişmiş olabilir)."
-        FeedProblem.EMPTY -> "Goodreads boş yanıt verdi."
+        FeedProblem.NETWORK -> tr("İnternet bağlantısı yok ya da Goodreads'e ulaşılamadı.", "No internet connection, or Goodreads can't be reached.")
+        FeedProblem.DENIED -> tr("Goodreads erişimi reddetti. Profilin ve raflarının herkese açık olduğundan emin ol (Goodreads ayarları ▸ Gizlilik).", "Goodreads denied access. Make sure your profile and shelves are public (Goodreads settings ▸ Privacy).")
+        FeedProblem.NOT_FOUND -> tr("Goodreads raflarını bulamadı (HTTP 404). Profil numarasını ve rafların herkese açık olduğunu kontrol et.", "Your Goodreads shelves weren't found (HTTP 404). Check the profile number and that the shelves are public.")
+        FeedProblem.RATE_LIMIT -> tr("Goodreads çok sık istek yapıldığını bildirdi. Biraz sonra tekrar dene.", "Goodreads says there were too many requests. Try again in a little while.")
+        FeedProblem.SERVER -> tr("Goodreads şu an yanıt vermiyor.", "Goodreads isn't responding right now.")
+        FeedProblem.PARSE -> tr("Goodreads'ten beklenmeyen bir yanıt geldi (sayfa biçimi değişmiş olabilir).", "Unexpected response from Goodreads (its page layout may have changed).")
+        FeedProblem.EMPTY -> tr("Goodreads boş yanıt verdi.", "Goodreads sent an empty response.")
     }
 
     private suspend fun get(url: String): String = withContext(Dispatchers.IO) {
@@ -95,10 +97,10 @@ class Goodreads(private val app: OkurApp) {
                 code == 429 -> throw GoodreadsFeedException(FeedProblem.RATE_LIMIT, "HTTP 429")
                 else -> throw GoodreadsFeedException(FeedProblem.SERVER, "HTTP $code")
             }
-            if (c.url.path.contains("sign_in")) throw GoodreadsFeedException(FeedProblem.DENIED, "giriş sayfasına yönlendirildi")
+            if (c.url.path.contains("sign_in")) throw GoodreadsFeedException(FeedProblem.DENIED, tr("giriş sayfasına yönlendirildi", "redirected to the sign-in page"))
             c.inputStream.use { readLimited(it, 6_000_000).toString(Charsets.UTF_8) }
         } catch (e: IOException) {
-            throw GoodreadsFeedException(FeedProblem.NETWORK, e.message ?: "ağ hatası")
+            throw GoodreadsFeedException(FeedProblem.NETWORK, e.message ?: tr("ağ hatası", "network error"))
         } finally { c.disconnect() }
     }
 
@@ -107,7 +109,7 @@ class Goodreads(private val app: OkurApp) {
         if (e.problem == FeedProblem.NETWORK || e.problem == FeedProblem.RATE_LIMIT) throw e
         try { shelfPages(c, name) } catch (e2: GoodreadsFeedException) {
             // report both attempts, with the HTTP codes, so a failure can be understood from the screen alone
-            throw GoodreadsFeedException(e2.problem, "RSS: ${e.message}; raf sayfası: ${e2.message}")
+            throw GoodreadsFeedException(e2.problem, tr("RSS: ${e.message}; raf sayfası: ${e2.message}", "RSS: ${e.message}; shelf page: ${e2.message}"))
         }
     }
 
@@ -157,7 +159,7 @@ class Goodreads(private val app: OkurApp) {
             val dao = app.db.dao()
             val existing = dao.goodreadsNow().map { it.stored() }
             if (read.isEmpty() || (fetched.isEmpty() && existing.isNotEmpty())) {
-                val why = failure ?: "Raflar boş döndü; kayıtlı veriler korundu."
+                val why = failure ?: tr("Raflar boş döndü; kayıtlı veriler korundu.", "The shelves came back empty; your saved data was kept.")
                 app.prefs.setGoodreads(conn.copy(status = "error", message = why, changed = 0))
                 return@withLock why
             }
@@ -166,11 +168,11 @@ class Goodreads(private val app: OkurApp) {
             if (plan.upserts.isNotEmpty()) dao.upsertGoodreads(plan.upserts.map { it.entity(now) })
             if (plan.removed.isNotEmpty()) dao.deleteGoodreads(plan.removed)
             val parts = buildList {
-                if (plan.added > 0) add("${plan.added} yeni kitap")
-                if (plan.updated > 0) add("${plan.updated} kitap güncellendi")
-                if (plan.removed.isNotEmpty()) add("${plan.removed.size} kitap raflardan çıktı")
+                if (plan.added > 0) add(tr("${plan.added} yeni kitap", "${plural(plan.added, "new book")}"))
+                if (plan.updated > 0) add(tr("${plan.updated} kitap güncellendi", "${plural(plan.updated, "book")} updated"))
+                if (plan.removed.isNotEmpty()) add(tr("${plan.removed.size} kitap raflardan çıktı", "${plural(plan.removed.size, "book")} left the shelves"))
             }
-            var text = if (parts.isEmpty()) "Değişiklik yok" else parts.joinToString(", ")
+            var text = if (parts.isEmpty()) tr("Değişiklik yok", "No changes") else parts.joinToString(", ")
             if (failure != null) text += ". $failure"
             app.prefs.setGoodreads(conn.copy(lastAt = now, status = if (failure != null) "partial" else "ok", message = text, changed = plan.added + plan.updated + plan.removed.size))
             text
@@ -194,9 +196,9 @@ class Goodreads(private val app: OkurApp) {
                     wv.evaluateJavascript(ready) { r -> k.resumeWith(Result.success(runCatching { org.json.JSONTokener(r).nextValue() as? String ?: "" }.getOrDefault(""))) }
                 }
                 if (html.isNotEmpty()) return@withContext html
-                last = "sayfa yüklenmedi"
+                last = tr("sayfa yüklenmedi", "the page didn't load")
             }
-            throw GoodreadsFeedException(FeedProblem.DENIED, "Goodreads'in doğrulaması geçilemedi ($last, zaman aşımı)")
+            throw GoodreadsFeedException(FeedProblem.DENIED, tr("Goodreads'in doğrulaması geçilemedi ($last, zaman aşımı)", "Goodreads' verification wasn't passed ($last, timed out)"))
         } finally {
             wv.stopLoading(); wv.destroy()
         }
@@ -227,7 +229,7 @@ class Goodreads(private val app: OkurApp) {
         _running.value = true
         try {
             val conn = app.prefs.goodreads.first()
-            if (conn.userId.isEmpty()) return@withLock "Goodreads profili bağlı değil".also { app.prefs.setGoodreads(conn.copy(status = "error", message = it)) }
+            if (conn.userId.isEmpty()) return@withLock tr("Goodreads profili bağlı değil", "No Goodreads profile connected").also { app.prefs.setGoodreads(conn.copy(status = "error", message = it)) }
             val dao = app.db.dao()
             val fetched = ArrayList<GoodreadsRss.Stored>()
             val read = HashSet<String>()
@@ -243,7 +245,7 @@ class Goodreads(private val app: OkurApp) {
             val failure = failed.firstOrNull()?.second
             if (read.isEmpty() || (fetched.isEmpty() && existing.isNotEmpty())) {
                 // nothing usable arrived: keep every stored shelf and say why
-                val why = failure?.let { explain(it) } ?: "Raflar boş döndü; kayıtlı veriler korundu."
+                val why = failure?.let { explain(it) } ?: tr("Raflar boş döndü; kayıtlı veriler korundu.", "The shelves came back empty; your saved data was kept.")
                 app.prefs.setGoodreads(conn.copy(status = "error", message = why, changed = 0))
                 return@withLock why
             }
@@ -253,13 +255,13 @@ class Goodreads(private val app: OkurApp) {
             if (plan.removed.isNotEmpty()) dao.deleteGoodreads(plan.removed)
             val changed = plan.added + plan.updated + plan.removed.size
             val parts = buildList {
-                if (plan.added > 0) add("${plan.added} yeni kitap")
-                if (plan.updated > 0) add("${plan.updated} kitap güncellendi")
-                if (plan.removed.isNotEmpty()) add("${plan.removed.size} kitap raflardan çıktı")
+                if (plan.added > 0) add(tr("${plan.added} yeni kitap", "${plural(plan.added, "new book")}"))
+                if (plan.updated > 0) add(tr("${plan.updated} kitap güncellendi", "${plural(plan.updated, "book")} updated"))
+                if (plan.removed.isNotEmpty()) add(tr("${plan.removed.size} kitap raflardan çıktı", "${plural(plan.removed.size, "book")} left the shelves"))
             }
-            var text = if (parts.isEmpty()) "Değişiklik yok" else parts.joinToString(", ")
+            var text = if (parts.isEmpty()) tr("Değişiklik yok", "No changes") else parts.joinToString(", ")
             val partial = failed.isNotEmpty()
-            if (partial) text += ". Alınamayan raf: " + failed.joinToString { GoodreadsRss.shelfLabel(it.first) } + " (" + explain(failure!!) + ")"
+            if (partial) text += tr(". Alınamayan raf: ", ". Shelf not received: ") + failed.joinToString { GoodreadsRss.shelfLabel(it.first) } + " (" + explain(failure!!) + ")"
             app.prefs.setGoodreads(conn.copy(lastAt = now, status = if (partial) "partial" else "ok", message = text, changed = changed))
             text
         } finally { _running.value = false }

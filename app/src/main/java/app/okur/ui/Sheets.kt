@@ -1,5 +1,6 @@
 package app.okur.ui
 
+import app.okur.engine.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -34,6 +35,6 @@ fun SheetRow(icon: ImageVector?, title: String, subtitle: String? = null, checke
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (checked) Icon(Icons.Default.Check, "Seçili", tint = MaterialTheme.colorScheme.primary)
+        if (checked) Icon(Icons.Default.Check, tr("Seçili", "Selected"), tint = MaterialTheme.colorScheme.primary)
     }
 }

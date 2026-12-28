@@ -1,5 +1,6 @@
 package app.okur.data
 
+import app.okur.engine.tr
 import android.content.Context
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
@@ -10,11 +11,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-enum class UiTheme(val label: String) { SYSTEM("Sistem"), LIGHT("Açık"), DARK("Koyu") }
-enum class SortBy(val label: String) { RECENT("Son okunan"), ADDED("Eklenme"), TITLE("Ad"), AUTHOR("Yazar"), PROGRESS("İlerleme") }
-enum class PdfFit(val label: String) { PAGE("Sayfaya sığdır"), WIDTH("Genişliğe sığdır") }
+enum class UiTheme(private val text: () -> String) { SYSTEM({ tr("Sistem", "System") }), LIGHT({ tr("Açık", "Light") }), DARK({ tr("Koyu", "Dark") }); val label get() = text() }
+enum class SortBy(private val text: () -> String) { RECENT({ tr("Son okunan", "Recently read") }), ADDED({ tr("Eklenme", "Date added") }), TITLE({ tr("Ad", "Title") }), AUTHOR({ tr("Yazar", "Author") }), PROGRESS({ tr("İlerleme", "Progress") }); val label get() = text() }
+enum class PdfFit(private val text: () -> String) { PAGE({ tr("Sayfaya sığdır", "Fit page") }), WIDTH({ tr("Genişliğe sığdır", "Fit width") }); val label get() = text() }
 
-enum class WarmMode(val label: String) { OFF("Kapalı"), ON("Açık"), EVENING("19.00–07.00") }
+enum class WarmMode(private val text: () -> String) { OFF({ tr("Kapalı", "Off") }), ON({ tr("Açık", "On") }), EVENING({ tr("19.00–07.00", "7 pm – 7 am") }); val label get() = text() }
 
 /** General app settings. */
 data class AppSettings(

@@ -1,5 +1,6 @@
 package app.okur.reader
 
+import app.okur.engine.tr
 import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -16,12 +17,12 @@ object SystemDictionary : DictionaryProvider {
     override fun lookUp(context: Context, text: String) {
         val process = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
             .putExtra(Intent.EXTRA_PROCESS_TEXT, text).putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
-        val intent = if (context.packageManager.queryIntentActivities(process, 0).isNotEmpty()) Intent.createChooser(process, "Sözlükte ara")
-        else Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, "$text anlamı")
+        val intent = if (context.packageManager.queryIntentActivities(process, 0).isNotEmpty()) Intent.createChooser(process, tr("Sözlükte ara", "Look up in dictionary"))
+        else Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, tr("$text anlamı", "$text meaning"))
         try {
             context.startActivity(intent)
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(context, "Sözlük uygulaması bulunamadı", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, tr("Sözlük uygulaması bulunamadı", "No dictionary app found"), Toast.LENGTH_SHORT).show()
         }
     }
 }

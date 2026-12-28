@@ -1,12 +1,12 @@
 name: iOS
 on:
-  push: { branches: [main, ios], tags: ['v*'], paths: ['ios/**', 'desktop/src/**', 'desktop/assets/reader/**', '.github/workflows/ios.yml'] }
+  push: { branches: [main, test], tags: ['v*'], paths: ['ios/**', 'desktop/src/**', 'desktop/assets/reader/**', '.github/workflows/ios.yml'] }
   pull_request: { paths: ['ios/**', 'desktop/src/**'] }
   workflow_dispatch:
 jobs:
   build:
     runs-on: macos-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,6 +31,7 @@ jobs:
         run: |
           cd ios && mkdir -p /tmp/samples && S=../app/src/androidTest/assets
           cp $S/test-epub3.epub $S/test-epub2.epub $S/test.pdf $S/notes.epub /tmp/samples/ && cp $S/test-kf8.mobi "/tmp/samples/kf8.mobi"
+          mkdir -p /tmp/store-en /tmp/store-tr && cp $S/store/en/* /tmp/store-en/ && cp $S/store/tr/* /tmp/store-tr/
           printf 'Güneşli bir gün\n\nŞehirde sabah erken başlar. Vapurlar düdük çalar, martılar uçar.\n\n%.0s' $(seq 60) > "/tmp/samples/Düz metin.txt"
           xcrun simctl create "iPhone SE" "iPhone SE (3rd generation)" || true   # the screen of an iPhone 6s
           STATUS=0
@@ -39,7 +40,7 @@ jobs:
             [ -z "$ID" ] && { echo "no simulator for $KIND"; xcrun simctl list devices available | head -40; continue; }
             NAME=$(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//; s/^ *//; s/ /-/g'); echo "== $NAME"
             mkdir -p "/tmp/shots/$NAME"
-            TEST_RUNNER_SAMPLES=/tmp/samples TEST_RUNNER_SHOTS="/tmp/shots/$NAME" TEST_RUNNER_TITLES="Eski Biçim|MOBI|PDF Deneme|Düz metin" \
+            TEST_RUNNER_SAMPLES=/tmp/samples TEST_RUNNER_STORE_EN=/tmp/store-en TEST_RUNNER_STORE_TR=/tmp/store-tr TEST_RUNNER_SHOTS="/tmp/shots/$NAME" TEST_RUNNER_TITLES="Eski Biçim|MOBI|PDF Deneme|Düz metin" \
               xcodebuild test -project Papyrio.xcodeproj -scheme Papyrio -destination "id=$ID" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO > /tmp/test.log 2>&1 || STATUS=1
             grep -E "error:|Test Case.*(passed|failed)|core .* failed|TEST (SUCC|FAIL)|crash" /tmp/test.log | sort -u | head -60
           done
@@ -48,7 +49,7 @@ jobs:
         if: always()
         run: |
           cd /tmp/shots 2>/dev/null || exit 0
-          for f in */*.png; do sips -Z 1100 -s format jpeg -s formatOptions 55 "$f" --out "${f%.png}.jpg" >/dev/null; done
+          for f in */*.png; do case "$f" in *iPhone-SE*store*) continue;; *store*) Z=2622;; *) Z=1100;; esac; sips -Z $Z -s format jpeg -s formatOptions 55 "$f" --out "${f%.png}.jpg" >/dev/null; done
           tar czf /tmp/shots.tgz */*.jpg && echo "SHOTS-BEGIN" && base64 -b 400 -i /tmp/shots.tgz && echo "SHOTS-END"
       - name: Result of the tests
         run: exit ${STATUS:-1}

@@ -1,5 +1,6 @@
 package app.okur.reader
 
+import app.okur.engine.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,15 +36,15 @@ fun NoteCard(note: ReaderController.Footnote?, config: ReadingConfig, modifier: 
             color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface, shadowElevation = 8.dp) {
             Column(Modifier.padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Dipnot", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                    IconButton(onClose, Modifier.testTag("footnoteClose")) { Icon(Icons.Default.Close, "Kapat") }
+                    Text(tr("Dipnot", "Footnote"), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClose, Modifier.testTag("footnoteClose")) { Icon(Icons.Default.Close, tr("Kapat", "Close")) }
                 }
                 key(n) {
                     SelectionContainer(Modifier.padding(end = 12.dp).heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
                         Text(n.text, Modifier.testTag("footnoteText"), fontFamily = rememberSerif(), fontSize = size.sp, lineHeight = (size * 1.45f).sp)
                     }
                 }
-                if (n.go != null) TextButton(n.go, Modifier.offset(x = (-12).dp).testTag("footnoteGo")) { Text("Notun yerine git") } else Spacer(Modifier.height(10.dp))
+                if (n.go != null) TextButton(n.go, Modifier.offset(x = (-12).dp).testTag("footnoteGo")) { Text(tr("Notun yerine git", "Go to the note")) } else Spacer(Modifier.height(10.dp))
             }
         }
     }

@@ -330,7 +330,7 @@ object RtfBook {
     }
 
     fun fromString(str: String): ReflowBook {
-        if (!Regex("^\\s*\\{\\\\rtf").containsMatchIn(str.take(64))) throw BadBookException("Geçerli bir RTF dosyası değil")
+        if (!Regex("^\\s*\\{\\\\rtf").containsMatchIn(str.take(64))) throw BadBookException(tr("Geçerli bir RTF dosyası değil", "Not a valid RTF file"))
         val p = Parser(str)
         p.parse()
         val meta = BookMeta(title = p.title, author = p.author, description = p.description, publisher = p.company,
@@ -339,8 +339,8 @@ object RtfBook {
     }
 
     fun open(file: File): ReflowBook {
-        if (file.length() > Synth.MAX_FILE) throw BadBookException("Dosya çok büyük")
-        val bytes = try { file.readBytes() } catch (e: Exception) { throw BadBookException("Dosya okunamadı", e) }
-        return try { fromString(String(bytes, Charsets.ISO_8859_1)) } catch (e: BadBookException) { throw e } catch (e: Exception) { throw BadBookException("RTF okunamadı: ${e.message}", e) }
+        if (file.length() > Synth.MAX_FILE) throw BadBookException(tr("Dosya çok büyük", "The file is too large"))
+        val bytes = try { file.readBytes() } catch (e: Exception) { throw BadBookException(tr("Dosya okunamadı", "The file couldn't be read"), e) }
+        return try { fromString(String(bytes, Charsets.ISO_8859_1)) } catch (e: BadBookException) { throw e } catch (e: Exception) { throw BadBookException(tr("RTF okunamadı: ${e.message}", "The RTF couldn't be read: ${e.message}"), e) }
     }
 }

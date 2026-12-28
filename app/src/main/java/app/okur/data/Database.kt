@@ -1,10 +1,11 @@
 package app.okur.data
 
+import app.okur.engine.tr
 import android.content.Context
 import androidx.room.*
 import kotlinx.coroutines.flow.Flow
 
-enum class ReadingStatus(val label: String) { TO_READ("Okunacak"), READING("Okunuyor"), FINISHED("Tamamlandı") }
+enum class ReadingStatus(private val text: () -> String) { TO_READ({ tr("Okunacak", "To read") }), READING({ tr("Okunuyor", "Reading") }), FINISHED({ tr("Tamamlandı", "Finished") }); val label get() = text() }
 enum class FileType { EPUB, MOBI, PDF, DOC, DOCX, TXT, RTF, HTML }
 
 @Entity(tableName = "books", indices = [Index(value = ["fingerprint"], unique = true)])

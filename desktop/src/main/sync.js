@@ -5,6 +5,7 @@
 //
 //   devices/<id>.json   state of one device (positions, status, bookmarks, notes, collections, look)
 //   books/<sha1>.<ext>  the book files, when "sync book files" is on
+const { T, plural } = require('../engine/lang');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -80,7 +81,7 @@ class Sync {
 
   /** One full round: read the others, merge into the library, write our file. Returns a short summary. */
   async run() {
-    if (!this.configured()) throw new Error(this.mode === 'google' ? 'Google hesabıyla giriş yapılmamış' : 'Eşitleme klasörü seçilmemiş ya da bulunamıyor');
+    if (!this.configured()) throw new Error(this.mode === 'google' ? T('Google hesabıyla giriş yapılmamış', 'Not signed in with Google') : T('Eşitleme klasörü seçilmemiş ya da bulunamıyor', 'No sync folder chosen, or it can\'t be found'));
     const lib = this.lib, s = lib.state, cfg = this.cfg, st = this.state;
     const now = Date.now();
     const store = this.store();
@@ -257,12 +258,12 @@ class Sync {
     }
     cfg.last = Date.now();
     const parts = [];
-    if (sum.books) parts.push(`${sum.books} yeni kitap`);
+    if (sum.books) parts.push(T(`${sum.books} yeni kitap`, `${plural(sum.books, 'new book')}`));
     if (sum.positions) parts.push(`${sum.positions} konum`);
-    if (sum.notes) parts.push(`${sum.notes} yer imi/not`);
-    if (sum.removed) parts.push(`${sum.removed} kitap silindi`);
-    if (copied) parts.push(`${copied} kitap dosyası kopyalandı`);
-    cfg.lastResult = (others.length ? `${others.length} cihazla eşitlendi` : 'Başka cihaz dosyası henüz yok') + (parts.length ? ': ' + parts.join(', ') : '');
+    if (sum.notes) parts.push(T(`${sum.notes} yer imi/not`, `${plural(sum.notes, 'bookmark/note', 'bookmarks/notes')}`));
+    if (sum.removed) parts.push(T(`${sum.removed} kitap silindi`, `${plural(sum.removed, 'book')} removed`));
+    if (copied) parts.push(T(`${copied} kitap dosyası kopyalandı`, `${plural(copied, 'book file')} copied`));
+    cfg.lastResult = (others.length ? T(`${others.length} cihazla eşitlendi`, `synced with ${plural(others.length, 'device')}`) : T('Başka cihaz dosyası henüz yok', 'No other device has synced yet')) + (parts.length ? ': ' + parts.join(', ') : '');
     lib.changed('sync');
     lib.flush();
     return { others: others.length, ...sum, copied, text: cfg.lastResult };

@@ -1,5 +1,6 @@
 package app.okur
 
+import app.okur.engine.tr
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -82,7 +83,7 @@ class MainActivity : ComponentActivity() {
                 val r = app.library.import(listOf(uri))
                 val id = r.added.firstOrNull() ?: r.duplicates.firstOrNull()
                 if (id != null) stack = listOf("library", "reader/$id")
-                else Toast.makeText(this@MainActivity, r.errors.firstOrNull() ?: "Açılamadı", Toast.LENGTH_LONG).show()
+                else Toast.makeText(this@MainActivity, r.errors.firstOrNull() ?: tr("Açılamadı", "Couldn't open"), Toast.LENGTH_LONG).show()
             }
         }
 

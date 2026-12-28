@@ -1,5 +1,6 @@
 'use strict';
 // The vocabulary notebook: words and short phrases the reader translated, kept in vocab.json and exported as CSV.
+const { T } = require('../engine/lang');
 const fs = require('fs');
 const path = require('path');
 
@@ -7,7 +8,7 @@ const key = (w) => String(w).toLowerCase().replace(/\s+/g, ' ').trim();
 /** A word or a short phrase (at most 40 characters, 4 words, with a letter in it). */
 const qualifies = (t) => { const s = String(t || '').replace(/\s+/g, ' ').trim(); return s.length > 0 && s.length <= 40 && s.split(' ').length <= 4 && /\p{L}/u.test(s); };
 const cell = (s) => '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"';
-const day = (t) => new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+const day = (t) => new Date(t).toLocaleDateString(T('tr-TR', 'en-US'), { day: 'numeric', month: 'long', year: 'numeric' });
 
 class Vocab {
   constructor(dir) { this.file = path.join(dir, 'vocab.json'); this.items = []; this.next = 1; this.load(); }
@@ -31,7 +32,7 @@ class Vocab {
   /** UTF-8 with a byte-order mark, all cells quoted, CRLF: the same file the phone writes. */
   csv() {
     const rows = this.items.slice().sort((a, b) => a.createdAt - b.createdAt).map((e) => [e.word, e.meaning, e.bookTitle, day(e.createdAt), String(e.count)].map(cell).join(','));
-    return '\uFEFF' + ['Kelime,Anlam,Kitap,Tarih,Kaç kez', ...rows].join('\r\n') + '\r\n';
+    return '\uFEFF' + [T('Kelime,Anlam,Kitap,Tarih,Kaç kez', 'Word,Meaning,Book,Date,Times'), ...rows].join('\r\n') + '\r\n';
   }
 }
 module.exports = { Vocab, qualifies };

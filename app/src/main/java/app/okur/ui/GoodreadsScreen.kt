@@ -1,5 +1,6 @@
 package app.okur.ui
 
+import app.okur.engine.tr
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -30,8 +31,8 @@ import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
-private val tabs = listOf("Tümü" to "", "Okunacak" to "to-read", "Okunuyor" to "currently-reading", "Okundu" to "read")
-private fun day(ms: Long) = DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(ms))
+private val tabs get() = listOf(tr("Tümü", "All") to "", tr("Okunacak", "To read") to "to-read", tr("Okunuyor", "Reading") to "currently-reading", tr("Okundu", "Read") to "read")
+private fun day(ms: Long) = DateFormat.getDateInstance(DateFormat.MEDIUM, app.okur.engine.uiLocale).format(Date(ms))
 
 /** The user's Goodreads shelves (public RSS), a library view of its own: these books are not in the Papyrio library. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,13 +52,13 @@ fun GoodreadsScreen(app: OkurApp, onBack: () -> Unit, onWeb: () -> Unit) {
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(title = { Text("Goodreads") }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Geri") } },
-                actions = { IconButton({ if (!running) onWeb() }, enabled = conn.userId.isNotEmpty() && !running) { Icon(Icons.Default.Refresh, "Raflarını güncelle") } })
+            TopAppBar(title = { Text("Goodreads") }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Geri", "Back")) } },
+                actions = { IconButton({ if (!running) onWeb() }, enabled = conn.userId.isNotEmpty() && !running) { Icon(Icons.Default.Refresh, tr("Raflarını güncelle", "Update your shelves")) } })
         },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
             if (running) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (conn.userId.isEmpty()) { Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("Goodreads'e giriş yap", style = MaterialTheme.typography.titleLarge); Button({ onWeb() }) { Text("Giriş yap") } }; return@Column }
+            if (conn.userId.isEmpty()) { Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(tr("Goodreads'e giriş yap", "Sign in to Goodreads"), style = MaterialTheme.typography.titleLarge); Button({ onWeb() }) { Text(tr("Giriş yap", "Sign in")) } }; return@Column }
             val counts = tabs.map { (_, shelf) -> if (shelf.isEmpty()) books.size else books.count { it.shelf == shelf } }
             ScrollableTabRow(tab, edgePadding = 12.dp) {
                 tabs.forEachIndexed { i, (label, _) -> Tab(tab == i, { tab = i }, Modifier.testTag("grTab:$label"), text = { Text("$label · ${counts[i]}") }) }
@@ -66,21 +67,21 @@ fun GoodreadsScreen(app: OkurApp, onBack: () -> Unit, onWeb: () -> Unit) {
             val shown = books.filter { shelf.isEmpty() || it.shelf == shelf }.sortedWith(compareByDescending<GoodreadsBook> { if (it.shelf == "read") it.readAt else it.addedAt }.thenBy { it.title })
             if (conn.status == "error" || conn.status == "partial") Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp, 10.dp)) {
-                Text(conn.message + if (conn.lastAt > 0) "\nSon başarılı güncelleme: ${formatDate(conn.lastAt)}" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
-                TextButton({ onWeb() }) { Text("Goodreads'i açıp oku", color = MaterialTheme.colorScheme.onErrorContainer) }
+                Text(conn.message + if (conn.lastAt > 0) tr("\nSon başarılı güncelleme: ${formatDate(conn.lastAt)}", "\nLast successful update: ${formatDate(conn.lastAt)}") else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
+                TextButton({ onWeb() }) { Text(tr("Goodreads'i açıp oku", "Open Goodreads and read the shelves"), color = MaterialTheme.colorScheme.onErrorContainer) }
                 }
             }
             if (shown.isEmpty()) {
                 Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (books.isEmpty()) "Henüz Goodreads kitabı yok" else "Bu rafta kitap yok", style = MaterialTheme.typography.titleMedium)
+                    Text(if (books.isEmpty()) tr("Henüz Goodreads kitabı yok", "No Goodreads books yet") else tr("Bu rafta kitap yok", "This shelf is empty"), style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(8.dp))
-                    Text(if (books.isEmpty()) "Profil: ${conn.profileUrl}" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (books.isEmpty()) { Spacer(Modifier.height(16.dp)); Button({ onWeb() }, enabled = !running) { Text("Goodreads'i açıp oku (önerilen)") }
+                    Text(if (books.isEmpty()) tr("Profil: ${conn.profileUrl}", "Profile: ${conn.profileUrl}") else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (books.isEmpty()) { Spacer(Modifier.height(16.dp)); Button({ onWeb() }, enabled = !running) { Text(tr("Goodreads'i açıp oku (önerilen)", "Open Goodreads and read the shelves (recommended)")) }
                     }
                 }
             } else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(shown, key = { it.bookId }) { GoodreadsCard(it) }
-                item { Text(if (conn.lastAt > 0) "Son güncelleme: ${formatDate(conn.lastAt)}" else "", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item { Text(if (conn.lastAt > 0) tr("Son güncelleme: ${formatDate(conn.lastAt)}", "Last updated: ${formatDate(conn.lastAt)}") else "", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
     }
@@ -97,13 +98,13 @@ private fun GoodreadsCard(b: GoodreadsBook) {
                 AssistChip({}, label = { Text(GoodreadsRss.shelfLabel(b.shelf)) }, modifier = Modifier.height(28.dp))
                 val isbn = b.isbn13.ifBlank { b.isbn }
                 if (isbn.isNotBlank()) Text("ISBN $isbn", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                b.averageRating?.let { Text("Goodreads puanı: ${"%.2f".format(java.util.Locale.US, it)} / 5", style = MaterialTheme.typography.bodySmall) }
+                b.averageRating?.let { Text(tr("Goodreads puanı: ${"%.2f".format(java.util.Locale.US, it)} / 5", "Goodreads rating: ${"%.2f".format(java.util.Locale.US, it)} / 5"), style = MaterialTheme.typography.bodySmall) }
                 if (b.userRating > 0) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Senin puanın: ", style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Senin puanın: ", "Your rating: "), style = MaterialTheme.typography.bodySmall)
                     repeat(5) { Icon(if (it < b.userRating) Icons.Default.Star else Icons.Outlined.StarBorder, null, Modifier.size(15.dp), tint = MaterialTheme.colorScheme.primary) }
                 }
-                if (b.readAt > 0) Text("Okuma tarihi: ${day(b.readAt)}", style = MaterialTheme.typography.bodySmall)
-                if (b.addedAt > 0) Text("Rafa eklendi: ${day(b.addedAt)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (b.readAt > 0) Text(tr("Okuma tarihi: ${day(b.readAt)}", "Date read: ${day(b.readAt)}"), style = MaterialTheme.typography.bodySmall)
+                if (b.addedAt > 0) Text(tr("Rafa eklendi: ${day(b.addedAt)}", "Shelved: ${day(b.addedAt)}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

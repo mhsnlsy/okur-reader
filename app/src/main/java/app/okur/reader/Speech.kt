@@ -1,5 +1,6 @@
 package app.okur.reader
 
+import app.okur.engine.tr
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -51,7 +52,7 @@ object Languages {
 private class ControllerSource(private val c: ReaderController) : SpeechSource {
     override fun load(result: (Batch) -> Unit) {
         try { c.sentences { list -> result(Batch.Ok(list.map { Segment(it.location, it.text) })) } }
-        catch (e: Exception) { result(Batch.Failed("Metin okunamadı: ${e.javaClass.simpleName}")) }
+        catch (e: Exception) { result(Batch.Failed(tr("Metin okunamadı: ${e.javaClass.simpleName}", "The text couldn't be read: ${e.javaClass.simpleName}"))) }
     }
     override fun advance(result: (Boolean) -> Unit) { if (!c.nextSection { result(true) }) result(false) }
     override fun show(segment: Segment?) = c.showSpoken(segment?.let { Sentence(it.location, it.text) })
@@ -109,8 +110,8 @@ class Speech(
         if (session.active) return
         message = null; needsSetup = false
         val lang = resolvedLanguage()
-        if (lang == null) { message = "Kitabın dili bilinmiyor. Okuma dilini seç."; state = SpeechState.Error; problem = Problem.Voice; needsSetup = true; return }
-        if (!requestFocus()) { message = "Başka bir uygulama sesi kullanıyor"; state = SpeechState.Error; problem = Problem.Engine; return }
+        if (lang == null) { message = tr("Kitabın dili bilinmiyor. Okuma dilini seç.", "The book's language is unknown. Choose a reading language."); state = SpeechState.Error; problem = Problem.Voice; needsSetup = true; return }
+        if (!requestFocus()) { message = tr("Başka bir uygulama sesi kullanıyor", "Another app is using the audio"); state = SpeechState.Error; problem = Problem.Engine; return }
         session.start()
         val wanted = prefs.engine
         if (engine != null && engineOk && enginePackage == wanted) { prepare(lang); return }
@@ -120,7 +121,7 @@ class Speech(
         created = TextToSpeech(context.applicationContext, { status ->
             main.post {
                 if (engine !== created) return@post
-                if (status != TextToSpeech.SUCCESS) { engineOk = false; session.engineFailed("Sesli okuma motoru başlatılamadı. Telefonun metin okuma ayarlarını kontrol et.") ; return@post }
+                if (status != TextToSpeech.SUCCESS) { engineOk = false; session.engineFailed(tr("Sesli okuma motoru başlatılamadı. Telefonun metin okuma ayarlarını kontrol et.", "The speech engine couldn't start. Check the phone's text-to-speech settings.")) ; return@post }
                 engineOk = true
                 created?.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 created?.setOnUtteranceProgressListener(listener)
@@ -132,17 +133,17 @@ class Speech(
 
     /** Checks that the engine has the language (and the chosen voice) before anything is spoken. */
     private fun prepare(lang: String) {
-        val e = engine ?: return session.engineFailed("Ses motoru yok")
+        val e = engine ?: return session.engineFailed(tr("Ses motoru yok", "No speech engine"))
         val locale = Locale.forLanguageTag(lang)
         val available = e.isLanguageAvailable(locale)
         if (available < TextToSpeech.LANG_AVAILABLE) {
-            session.engineFailed("${locale.getDisplayLanguage(Locale("tr"))} için ses verisi yüklü değil. Ayarlar > Metin okuma bölümünden bu dilin sesini indir ya da başka bir motor seç.", Problem.Voice)
+            session.engineFailed(tr("${locale.getDisplayLanguage(app.okur.engine.uiLocale)} için ses verisi yüklü değil. Ayarlar > Metin okuma bölümünden bu dilin sesini indir ya da başka bir motor seç.", "Voice data for ${locale.getDisplayLanguage(app.okur.engine.uiLocale)} isn't installed. Download it under Settings > Text-to-speech or choose another engine."), Problem.Voice)
             return
         }
         val saved = prefs.voice(lang)
         val chosen = if (saved.isNotEmpty()) e.voices?.firstOrNull { it.name == saved && !it.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) } else null
         val ok = if (chosen != null) e.setVoice(chosen) == TextToSpeech.SUCCESS else e.setLanguage(locale) >= TextToSpeech.LANG_AVAILABLE
-        if (!ok) { session.engineFailed("Ses seçilemedi (${locale.displayLanguage}).", Problem.Voice); return }
+        if (!ok) { session.engineFailed(tr("Ses seçilemedi (${locale.getDisplayLanguage(app.okur.engine.uiLocale)}).", "The voice couldn't be selected (${locale.getDisplayLanguage(app.okur.engine.uiLocale)})."), Problem.Voice); return }
         e.setPitch(pitch)
         session.engineReady()
     }
@@ -226,7 +227,7 @@ class VoiceCatalog(private val context: Context, private val enginePackage: Stri
                 val t = created ?: return@post
                 if (status != TextToSpeech.SUCCESS) { failed = true; return@post }
                 engines = t.engines.orEmpty(); defaultEngine = t.defaultEngine.orEmpty()
-                voices = runCatching { t.voices.orEmpty().toList() }.getOrDefault(emptyList()).sortedWith(compareBy({ it.locale.displayLanguage }, { it.name }))
+                voices = runCatching { t.voices.orEmpty().toList() }.getOrDefault(emptyList()).sortedWith(compareBy({ it.locale.getDisplayLanguage(app.okur.engine.uiLocale) }, { it.name }))
                 ready = true; onReady()
             }
         }, enginePackage.ifEmpty { null })
@@ -234,7 +235,7 @@ class VoiceCatalog(private val context: Context, private val enginePackage: Stri
     }
 
     fun languageAvailable(tag: String): Boolean = (tts?.isLanguageAvailable(Locale.forLanguageTag(tag)) ?: TextToSpeech.LANG_NOT_SUPPORTED) >= TextToSpeech.LANG_AVAILABLE
-    fun languages(): List<Locale> = voices.map { Locale(it.locale.language, it.locale.country) }.distinct().sortedBy { it.displayName }
+    fun languages(): List<Locale> = voices.map { Locale(it.locale.language, it.locale.country) }.distinct().sortedBy { it.getDisplayName(app.okur.engine.uiLocale) }
     fun preview(voice: Voice?, locale: Locale, text: String, rate: Float, pitch: Float): Boolean {
         val t = tts ?: return false
         if (voice != null) t.setVoice(voice) else t.setLanguage(locale)

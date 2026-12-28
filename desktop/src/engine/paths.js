@@ -1,8 +1,9 @@
 'use strict';
+const { T } = require('./lang');
 // Port of Book.kt helpers (Mime, Paths) and the exception types.
 
 class DrmError extends Error {
-  constructor() { super('Bu kitap DRM korumalı. Korumalı dosyalar açılamaz.'); this.name = 'DrmError'; this.drm = true; }
+  constructor() { super(T('Bu kitap DRM korumalı. Korumalı dosyalar açılamaz.', 'This book is DRM-protected. Protected files can\'t be opened.')); this.name = 'DrmError'; this.drm = true; }
 }
 class BadBookError extends Error {
   constructor(message, cause) { super(message); this.name = 'BadBookError'; this.cause = cause; }

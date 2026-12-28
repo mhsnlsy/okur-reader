@@ -1,5 +1,7 @@
 package app.okur.ui
 
+import app.okur.engine.tr
+import app.okur.engine.plural
 import androidx.compose.foundation.clickable
 import app.okur.reader.Dict
 import app.okur.reader.DictPrefs
@@ -71,8 +73,8 @@ fun LibraryScreen(app: OkurApp, settings: AppSettings, onOpen: (Long) -> Unit, o
             val r = block()
             busy = false
             val message = buildList {
-                if (r.added.isNotEmpty()) add("${r.added.size} kitap eklendi")
-                if (r.duplicates.isNotEmpty()) add("${r.duplicates.size} kitap zaten vardı")
+                if (r.added.isNotEmpty()) add(tr("${r.added.size} kitap eklendi", "${plural(r.added.size, "book")} added"))
+                if (r.duplicates.isNotEmpty()) add(tr("${r.duplicates.size} kitap zaten vardı", "${plural(r.duplicates.size, "book")} already in the library"))
             }.joinToString(", ")
             if (message.isNotEmpty()) Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
             errors = r.errors
@@ -86,7 +88,7 @@ fun LibraryScreen(app: OkurApp, settings: AppSettings, onOpen: (Long) -> Unit, o
     }
 
     val all = books.orEmpty()
-    val collator = remember { Collator.getInstance(Locale.forLanguageTag("tr-TR")) }
+    val collator = remember { Collator.getInstance(Locale.getDefault()) }
     val inShelf = links.filter { it.collectionId == shelf }.map { it.bookId }.toSet()
     val q = TextIndex.fold(query)
     val shown = all.filter {
@@ -108,7 +110,7 @@ fun LibraryScreen(app: OkurApp, settings: AppSettings, onOpen: (Long) -> Unit, o
         floatingActionButton = {
             if (all.isNotEmpty()) ExtendedFloatingActionButton(onClick = { adding = true }, modifier = Modifier.testTag("addBook"), shape = CircleShape,
                 containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
-                icon = { Icon(Icons.Default.Add, null) }, text = { Text("Kitap ekle") })
+                icon = { Icon(Icons.Default.Add, null) }, text = { Text(tr("Kitap ekle", "Add books")) })
         },
     ) { padding ->
         LazyVerticalGrid(
@@ -120,32 +122,32 @@ fun LibraryScreen(app: OkurApp, settings: AppSettings, onOpen: (Long) -> Unit, o
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text("Kitaplığım", style = MaterialTheme.typography.headlineLarge)
-                            if (all.isNotEmpty()) Text("${all.size} kitap · ${all.count { it.readingStatus == ReadingStatus.READING }} okunuyor",
+                            Text(tr("Kitaplığım", "My Library"), style = MaterialTheme.typography.headlineLarge)
+                            if (all.isNotEmpty()) Text(tr("${all.size} kitap · ${all.count { it.readingStatus == ReadingStatus.READING }} okunuyor", "${plural(all.size, "book")} · ${all.count { it.readingStatus == ReadingStatus.READING }} in progress"),
                                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        RoundButton(Icons.Outlined.AutoStories, "Goodreads kütüphanesi", accent = true, onClick = onGoodreads)
+                        RoundButton(Icons.Outlined.AutoStories, tr("Goodreads kütüphanesi", "Goodreads library"), accent = true, onClick = onGoodreads)
                         Spacer(Modifier.width(8.dp))
-                        RoundButton(Icons.Outlined.BarChart, "Okuma istatistikleri", onClick = onStats)
+                        RoundButton(Icons.Outlined.BarChart, tr("Okuma istatistikleri", "Reading statistics"), onClick = onStats)
                         Spacer(Modifier.width(8.dp))
-                        RoundButton(Icons.Outlined.Settings, "Ayarlar") { appSheet = true }
+                        RoundButton(Icons.Outlined.Settings, tr("Ayarlar", "Settings")) { appSheet = true }
                     }
                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                     if (all.isNotEmpty()) SearchPill(query) { query = it }
                     if (showRecent) ContinueCards(recent, onOpen)
                     if (all.isNotEmpty()) {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Chip("Tümü", status.isEmpty() && shelf == 0L) { status = ""; shelf = 0 }
+                            Chip(tr("Tümü", "All"), status.isEmpty() && shelf == 0L) { status = ""; shelf = 0 }
                             ReadingStatus.entries.forEach { s -> Chip(s.label, status == s.name) { status = if (status == s.name) "" else s.name } }
                             shelves.forEach { s -> Chip(s.name, shelf == s.id) { shelf = if (shelf == s.id) 0 else s.id } }
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Kitaplar", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                            Text(tr("Kitaplar", "Books"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                             TextButton({ sorting = true }) {
                                 Icon(Icons.AutoMirrored.Filled.Sort, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(settings.sort.label)
                             }
                             IconButton({ app.scope.launch { app.prefs.setApp(settings.copy(grid = !settings.grid)) } }) {
-                                Icon(if (settings.grid) Icons.AutoMirrored.Filled.ViewList else Icons.Outlined.GridView, "Görünüm")
+                                Icon(if (settings.grid) Icons.AutoMirrored.Filled.ViewList else Icons.Outlined.GridView, tr("Görünüm", "Appearance"))
                             }
                         }
                     }
@@ -156,10 +158,10 @@ fun LibraryScreen(app: OkurApp, settings: AppSettings, onOpen: (Long) -> Unit, o
                     Surface(Modifier.size(96.dp), CircleShape, MaterialTheme.colorScheme.primaryContainer) {
                         Box(contentAlignment = Alignment.Center) { Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(44.dp), tint = MaterialTheme.colorScheme.primary) }
                     }
-                    Text(if (all.isEmpty()) "İlk kitabını ekle" else "Eşleşen kitap yok", style = MaterialTheme.typography.titleLarge)
+                    Text(if (all.isEmpty()) tr("İlk kitabını ekle", "Add your first book") else tr("Eşleşen kitap yok", "No matching books"), style = MaterialTheme.typography.titleLarge)
                     if (all.isEmpty()) {
-                        Text("EPUB, MOBI, PDF, DOCX, DOC, RTF, TXT veya HTML", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Button({ adding = true }, Modifier.testTag("addBook")) { Text("Kitap ekle") }
+                        Text(tr("EPUB, MOBI, PDF, DOCX, DOC, RTF, TXT veya HTML", "EPUB, MOBI, PDF, DOCX, DOC, RTF, TXT or HTML"), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Button({ adding = true }, Modifier.testTag("addBook")) { Text(tr("Kitap ekle", "Add books")) }
                     }
                 }
             }
@@ -168,12 +170,12 @@ fun LibraryScreen(app: OkurApp, settings: AppSettings, onOpen: (Long) -> Unit, o
     }
 
     if (adding) Sheet({ adding = false }) {
-        SheetTitle("Kitap ekle")
-        SheetRow(Icons.Outlined.Description, "Dosya seç", "EPUB, MOBI, PDF, DOCX, DOC, RTF, TXT, HTML; birden çok seçebilirsin") { adding = false; pickFiles.launch(arrayOf("*/*")) }
-        SheetRow(Icons.Outlined.FolderOpen, "Klasör içe aktar", "Klasördeki tüm kitaplar") { adding = false; pickFolder.launch(null) }
+        SheetTitle(tr("Kitap ekle", "Add books"))
+        SheetRow(Icons.Outlined.Description, tr("Dosya seç", "Choose files"), tr("EPUB, MOBI, PDF, DOCX, DOC, RTF, TXT, HTML; birden çok seçebilirsin", "EPUB, MOBI, PDF, DOCX, DOC, RTF, TXT, HTML; you can choose several")) { adding = false; pickFiles.launch(arrayOf("*/*")) }
+        SheetRow(Icons.Outlined.FolderOpen, tr("Klasör içe aktar", "Import a folder"), tr("Klasördeki tüm kitaplar", "Every book in the folder")) { adding = false; pickFolder.launch(null) }
     }
     if (sorting) Sheet({ sorting = false }) {
-        SheetTitle("Sırala")
+        SheetTitle(tr("Sırala", "Sort"))
         SortBy.entries.forEach { s ->
             SheetRow(null, s.label, checked = s == settings.sort) { sorting = false; app.scope.launch { app.prefs.setApp(settings.copy(sort = s)) } }
         }
@@ -184,55 +186,55 @@ fun LibraryScreen(app: OkurApp, settings: AppSettings, onOpen: (Long) -> Unit, o
                 Cover(b, Modifier.width(52.dp))
                 Column(Modifier.padding(start = 16.dp)) {
                     Text(b.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(b.author.ifBlank { "Bilinmeyen yazar" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(b.author.ifBlank { tr("Bilinmeyen yazar", "Unknown author") }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ReadingStatus.entries.forEach { s -> Chip(s.label, s == b.readingStatus) { app.scope.launch { dao.setStatus(b.id, s) } } }
             }
-            SheetRow(Icons.Outlined.Info, "Kitap detayları") { menuFor = null; onDetails(b.id) }
+            SheetRow(Icons.Outlined.Info, tr("Kitap detayları", "Book details")) { menuFor = null; onDetails(b.id) }
             shelves.forEach { s ->
                 val member = links.any { it.bookId == b.id && it.collectionId == s.id }
                 SheetRow(Icons.Outlined.Folder, s.name, checked = member) {
                     app.scope.launch { val x = BookShelf(b.id, s.id); if (member) dao.remove(x) else dao.add(x) }
                 }
             }
-            SheetRow(Icons.Outlined.DeleteOutline, "Kitaplıktan kaldır") { menuFor = null; removing = b }
+            SheetRow(Icons.Outlined.DeleteOutline, tr("Kitaplıktan kaldır", "Remove from library")) { menuFor = null; removing = b }
         }
     }
     removing?.let { b -> RemoveDialog(app, b, onDone = {}) { removing = null } }
     if (appSheet) Sheet({ appSheet = false }) {
         fun save(a: AppSettings) { app.scope.launch { app.prefs.setApp(a) } }
-        SheetTitle("Ayarlar")
-        SheetRow(Icons.Outlined.TextFields, "Okuma ayarları", "Yazı, renk, sayfa ve metin stilleri") { appSheet = false; onSettings() }
-        SheetRow(Icons.Outlined.Translate, "Sözcük defteri", "Çevirdiğin kelimeler · CSV olarak dışa aktar") { appSheet = false; onVocab() }
+        SheetTitle(tr("Ayarlar", "Settings"))
+        SheetRow(Icons.Outlined.TextFields, tr("Okuma ayarları", "Reading settings"), tr("Yazı, renk, sayfa ve metin stilleri", "Font, colors, page and text styles")) { appSheet = false; onSettings() }
+        SheetRow(Icons.Outlined.Translate, tr("Sözcük defteri", "Vocabulary notebook"), tr("Çevirdiğin kelimeler · CSV olarak dışa aktar", "Words you looked up · export as CSV")) { appSheet = false; onVocab() }
         val ctx = androidx.compose.ui.platform.LocalContext.current
         var dictPick by remember { mutableStateOf(false) }
         var dictNow by remember { mutableStateOf(DictPrefs.selected(ctx)) }
-        SheetRow(Icons.Outlined.Translate, "Çevrimdışı sözlük", dictNow.label) { dictPick = true }
-        if (dictPick) AlertDialog({ dictPick = false }, title = { Text("Çevrimdışı sözlük") },
+        SheetRow(Icons.Outlined.Translate, tr("Çevrimdışı sözlük", "Offline dictionary"), dictNow.label) { dictPick = true }
+        if (dictPick) AlertDialog({ dictPick = false }, title = { Text(tr("Çevrimdışı sözlük", "Offline dictionary")) },
             text = { Column {
                 Dict.entries.forEach { d -> Row(Modifier.fillMaxWidth().clickable { DictPrefs.select(ctx, d); dictNow = d; dictPick = false }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(dictNow == d, { DictPrefs.select(ctx, d); dictNow = d; dictPick = false })
                     Column { Text(d.label); Text(d.credit, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 } }
-            } }, confirmButton = { TextButton({ dictPick = false }) { Text("Tamam") } })
-        SheetRow(Icons.Outlined.Folder, "Koleksiyonlar", "Kitaplarını grupla") { appSheet = false; shelfDialog = true }
+            } }, confirmButton = { TextButton({ dictPick = false }) { Text(tr("Tamam", "OK")) } })
+        SheetRow(Icons.Outlined.Folder, tr("Koleksiyonlar", "Collections"), tr("Kitaplarını grupla", "Group your books")) { appSheet = false; shelfDialog = true }
         Box(Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) { WarmControls(app) }
         AccountSync(app, onGoodreads = { appSheet = false; onGoodreadsLogin() })
         Column(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Uygulama teması", style = MaterialTheme.typography.labelLarge)
+            Text(tr("Uygulama teması", "App theme"), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { UiTheme.entries.forEach { t -> Chip(t.label, settings.uiTheme == t) { save(settings.copy(uiTheme = t)) } } }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Açılışta son kitabı aç", Modifier.weight(1f)); Switch(settings.openLastBook, { save(settings.copy(openLastBook = it)) })
+                Text(tr("Açılışta son kitabı aç", "Open the last book at launch"), Modifier.weight(1f)); Switch(settings.openLastBook, { save(settings.copy(openLastBook = it)) })
             }
-            Text("Papyrio ${app.packageManager.getPackageInfo(app.packageName, 0).versionName} · İnternet yalnızca Google, Goodreads ve çeviri için kullanılır. Çevrimdışı sözlük: FreeDict (GPL)",
+            Text(tr("Papyrio ${app.packageManager.getPackageInfo(app.packageName, 0).versionName} · İnternet yalnızca Google, Goodreads ve çeviri için kullanılır. Çevrimdışı sözlük: FreeDict (GPL)", "Papyrio ${app.packageManager.getPackageInfo(app.packageName, 0).versionName} · The internet is used only for Google, Goodreads and translation. Offline dictionary: FreeDict (GPL)"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 
-    if (errors.isNotEmpty()) AlertDialog({ errors = emptyList() }, confirmButton = { TextButton({ errors = emptyList() }) { Text("Tamam") } },
-        title = { Text("Bazı dosyalar eklenemedi") }, text = { LazyColumn { items(errors) { Text(it, Modifier.padding(vertical = 4.dp)) } } })
+    if (errors.isNotEmpty()) AlertDialog({ errors = emptyList() }, confirmButton = { TextButton({ errors = emptyList() }) { Text(tr("Tamam", "OK")) } },
+        title = { Text(tr("Bazı dosyalar eklenemedi", "Some files couldn't be added")) }, text = { LazyColumn { items(errors) { Text(it, Modifier.padding(vertical = 4.dp)) } } })
     if (shelfDialog) ShelfDialog(app, shelves) { shelfDialog = false }
 }
 
@@ -249,12 +251,12 @@ private fun SearchPill(query: String, onChange: (String) -> Unit) {
         Row(Modifier.fillMaxWidth().height(50.dp).padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.Search, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Box(Modifier.weight(1f).padding(start = 12.dp)) {
-                if (query.isEmpty()) Text("Kitap veya yazar ara", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (query.isEmpty()) Text(tr("Kitap veya yazar ara", "Search title or author"), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 BasicTextField(query, onChange, Modifier.fillMaxWidth().testTag("librarySearch"), singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary))
             }
-            if (query.isNotEmpty()) IconButton({ onChange("") }) { Icon(Icons.Default.Close, "Aramayı temizle", Modifier.size(20.dp)) }
+            if (query.isNotEmpty()) IconButton({ onChange("") }) { Icon(Icons.Default.Close, tr("Aramayı temizle", "Clear search"), Modifier.size(20.dp)) }
         }
     }
 }
@@ -279,13 +281,13 @@ private fun ContinueCards(books: List<Book>, onOpen: (Long) -> Unit) {
                     Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
                         Cover(b, Modifier.width(84.dp))
                         Column(Modifier.padding(start = 18.dp).weight(1f)) {
-                            Text("OKUMAYA DEVAM ET", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 1.sp)
+                            Text(tr("OKUMAYA DEVAM ET", "CONTINUE READING"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, letterSpacing = 1.sp)
                             Text(b.title, Modifier.padding(top = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                            Text(b.author.ifBlank { "Bilinmeyen yazar" }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                            Text(b.author.ifBlank { tr("Bilinmeyen yazar", "Unknown author") }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Progress(b.progress, Modifier.weight(1f))
-                                Text("%${(b.progress * 100).toInt()}", Modifier.padding(start = 10.dp), style = MaterialTheme.typography.labelMedium)
+                                Text(tr("%${(b.progress * 100).toInt()}", "${(b.progress * 100).toInt()}%"), Modifier.padding(start = 10.dp), style = MaterialTheme.typography.labelMedium)
                             }
                         }
                     }
@@ -304,7 +306,7 @@ private fun Progress(value: Float, modifier: Modifier = Modifier) {
 @Composable
 private fun BookCell(b: Book, grid: Boolean, onOpen: () -> Unit, onMenu: () -> Unit) {
     val click = Modifier.combinedClickable(onClick = onOpen, onLongClick = onMenu).testTag("book")
-    val author = b.author.ifBlank { "Bilinmeyen yazar" }
+    val author = b.author.ifBlank { tr("Bilinmeyen yazar", "Unknown author") }
     if (grid) Column(click) {
         Cover(b, Modifier.fillMaxWidth())
         Text(b.title, Modifier.padding(top = 10.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge, lineHeight = 17.sp)
@@ -315,11 +317,11 @@ private fun BookCell(b: Book, grid: Boolean, onOpen: () -> Unit, onMenu: () -> U
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Text(b.title, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium, fontSize = 15.sp)
             Text(author, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("${b.fileType.name} · ${b.readingStatus.label} · %${(b.progress * 100).toInt()}", style = MaterialTheme.typography.labelSmall,
+            Text(tr("${b.fileType.name} · ${b.readingStatus.label} · %${(b.progress * 100).toInt()}", "${b.fileType.name} · ${b.readingStatus.label} · ${(b.progress * 100).toInt()}%"), style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
             Progress(b.progress, Modifier.fillMaxWidth())
         }
-        IconButton(onMenu) { Icon(Icons.Default.MoreVert, "Seçenekler") }
+        IconButton(onMenu) { Icon(Icons.Default.MoreVert, tr("Seçenekler", "Options")) }
     }
 }
 
@@ -328,41 +330,41 @@ fun RemoveDialog(app: OkurApp, b: Book, onDone: () -> Unit, dismiss: () -> Unit)
     val context = LocalContext.current
     var deleteFile by remember { mutableStateOf(false) }
     AlertDialog(dismiss,
-        title = { Text("Kitaplıktan kaldır") },
+        title = { Text(tr("Kitaplıktan kaldır", "Remove from library")) },
         text = {
             Column {
-                Text("“${b.title}” yer imleri, notları ve istatistikleriyle birlikte kaldırılacak.")
-                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(deleteFile, { deleteFile = it }); Text("Cihazdaki dosyayı da sil") }
+                Text(tr("“${b.title}” yer imleri, notları ve istatistikleriyle birlikte kaldırılacak.", "“${b.title}” will be removed together with its bookmarks, notes and statistics."))
+                Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(deleteFile, { deleteFile = it }); Text(tr("Cihazdaki dosyayı da sil", "Also delete the file from the device")) }
             }
         },
         confirmButton = {
             TextButton({
                 dismiss()
                 app.scope.launch {
-                    if (!app.library.remove(b, deleteFile)) Toast.makeText(context, "Asıl dosya silinemedi; kitaplıktan kaldırıldı", Toast.LENGTH_LONG).show()
+                    if (!app.library.remove(b, deleteFile)) Toast.makeText(context, tr("Asıl dosya silinemedi; kitaplıktan kaldırıldı", "The original file couldn't be deleted; the book was removed from the library"), Toast.LENGTH_LONG).show()
                     onDone()
                 }
-            }) { Text("Kaldır") }
+            }) { Text(tr("Kaldır", "Remove")) }
         },
-        dismissButton = { TextButton(dismiss) { Text("Vazgeç") } })
+        dismissButton = { TextButton(dismiss) { Text(tr("Vazgeç", "Cancel")) } })
 }
 
 @Composable
 private fun ShelfDialog(app: OkurApp, shelves: List<Shelf>, dismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }
-    AlertDialog(dismiss, title = { Text("Koleksiyonlar ve kategoriler") }, confirmButton = { TextButton(dismiss) { Text("Kapat") } }, text = {
+    AlertDialog(dismiss, title = { Text(tr("Koleksiyonlar ve kategoriler", "Collections")) }, confirmButton = { TextButton(dismiss) { Text(tr("Kapat", "Close")) } }, text = {
         Column {
             shelves.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(s.name, Modifier.weight(1f))
-                    IconButton({ app.scope.launch { app.db.dao().delete(s) } }) { Icon(Icons.Default.Delete, "Sil") }
+                    IconButton({ app.scope.launch { app.db.dao().delete(s) } }) { Icon(Icons.Default.Delete, tr("Sil", "Delete")) }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(name, { name = it }, label = { Text("Yeni koleksiyon") }, singleLine = true, modifier = Modifier.weight(1f))
-                IconButton({ val n = name.trim(); if (n.isNotEmpty()) { name = ""; app.scope.launch { app.db.dao().insert(Shelf(name = n)) } } }) { Icon(Icons.Default.Add, "Ekle") }
+                OutlinedTextField(name, { name = it }, label = { Text(tr("Yeni koleksiyon", "New collection")) }, singleLine = true, modifier = Modifier.weight(1f))
+                IconButton({ val n = name.trim(); if (n.isNotEmpty()) { name = ""; app.scope.launch { app.db.dao().insert(Shelf(name = n)) } } }) { Icon(Icons.Default.Add, tr("Ekle", "Add")) }
             }
-            Text("Bir kitabı koleksiyona eklemek için kitaba uzun bas.", style = MaterialTheme.typography.bodySmall)
+            Text(tr("Bir kitabı koleksiyona eklemek için kitaba uzun bas.", "To add a book to a collection, press and hold the book."), style = MaterialTheme.typography.bodySmall)
         }
     })
 }

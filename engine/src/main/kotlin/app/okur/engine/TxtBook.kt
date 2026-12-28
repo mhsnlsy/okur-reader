@@ -60,7 +60,7 @@ object TxtBook {
             if (l.isBlank()) { if (cur.isNotEmpty()) { blocks.add(cur); cur = ArrayList() } } else cur.add(l)
         }
         if (cur.isNotEmpty()) blocks.add(cur)
-        if (blocks.isEmpty()) throw BadBookException("Dosyada metin yok")
+        if (blocks.isEmpty()) throw BadBookException(tr("Dosyada metin yok", "The file has no text"))
 
         val lens = lines.filter { it.isNotBlank() }.map { it.trim().length }.sorted()
         val p90 = if (lens.isEmpty()) 0 else lens[(lens.size * 0.9).toInt().coerceAtMost(lens.size - 1)]
@@ -95,13 +95,13 @@ object TxtBook {
         val text = decode(buf)
         val sample = text.take(4000)
         val nul = sample.count { it == '\u0000' }
-        if (nul > sample.length / 100 + 2) throw BadBookException("Bu dosya metin dosyası değil")
+        if (nul > sample.length / 100 + 2) throw BadBookException(tr("Bu dosya metin dosyası değil", "This isn't a text file"))
         return Synth.assemble("TXT", Synth.emptyMeta("TXT"), convert(text), null, 1)
     }
 
     fun open(file: File): ReflowBook {
-        if (file.length() > Synth.MAX_FILE) throw BadBookException("Dosya çok büyük")
-        val bytes = try { file.readBytes() } catch (e: Exception) { throw BadBookException("Dosya okunamadı", e) }
-        return try { fromBytes(bytes) } catch (e: BadBookException) { throw e } catch (e: Exception) { throw BadBookException("Metin okunamadı: ${e.message}", e) }
+        if (file.length() > Synth.MAX_FILE) throw BadBookException(tr("Dosya çok büyük", "The file is too large"))
+        val bytes = try { file.readBytes() } catch (e: Exception) { throw BadBookException(tr("Dosya okunamadı", "The file couldn't be read"), e) }
+        return try { fromBytes(bytes) } catch (e: BadBookException) { throw e } catch (e: Exception) { throw BadBookException(tr("Metin okunamadı: ${e.message}", "The text couldn't be read: ${e.message}"), e) }
     }
 }

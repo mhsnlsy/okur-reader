@@ -1,5 +1,6 @@
 'use strict';
 // Word documents (.docx, Office Open XML): headings, character formatting, lists, tables, hyperlinks and pictures. Port of DocxBook.kt.
+const { T } = require('./lang');
 const AdmZip = require('adm-zip');
 const D = require('./dom');
 const { assemble, esc, emptyMeta, runsHtml, fmtKey } = require('./synth');
@@ -39,9 +40,9 @@ function normalize(base, target) {
 
 function parse(zip) {
   const doc = xmlOf(zip, 'word/document.xml');
-  if (!doc) throw new BadBookError('Geçerli bir DOCX dosyası değil (word/document.xml yok)');
+  if (!doc) throw new BadBookError(T('Geçerli bir DOCX dosyası değil (word/document.xml yok)', 'Not a valid DOCX file (no word/document.xml)'));
   const body = allOf(doc, 'body')[0];
-  if (!body) throw new BadBookError('DOCX gövdesi bulunamadı');
+  if (!body) throw new BadBookError(T('DOCX gövdesi bulunamadı', 'The DOCX has no body'));
 
   // relationships
   const rels = new Map();
@@ -329,15 +330,15 @@ function parse(zip) {
 
 function fromZip(zip) {
   const { blocks, resources, meta } = parse(zip);
-  if (!blocks.length && !resources.size) throw new BadBookError('Belgede okunabilir metin bulunamadı');
+  if (!blocks.length && !resources.size) throw new BadBookError(T('Belgede okunabilir metin bulunamadı', 'No readable text in the document'));
   return assemble('DOCX', meta, blocks, resources, { splitLevel: 1 });
 }
 
 function open(file) {
   let zip;
-  try { zip = new AdmZip(file); } catch (e) { throw new BadBookError('Dosya bozuk: DOCX arşivi açılamadı', e); }
-  if (zip.getEntry('EncryptedPackage')) throw new BadBookError('Parola korumalı belge açılamıyor');
-  try { return fromZip(zip); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(`DOCX okunamadı: ${e.message}`, e); }
+  try { zip = new AdmZip(file); } catch (e) { throw new BadBookError(T('Dosya bozuk: DOCX arşivi açılamadı', 'Damaged file: the DOCX archive couldn\'t be opened'), e); }
+  if (zip.getEntry('EncryptedPackage')) throw new BadBookError(T('Parola korumalı belge açılamıyor', 'Password-protected documents can\'t be opened'));
+  try { return fromZip(zip); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T(`DOCX okunamadı: ${e.message}`, `The DOCX couldn't be read: ${e.message}`), e); }
 }
 
 module.exports = { open, fromZip };

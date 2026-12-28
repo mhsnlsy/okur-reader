@@ -2,12 +2,13 @@
 // Goodreads library of the signed-in member. Goodreads shows a bot check to plain HTTP clients, so the shelves are read in a real browser
 // window (its own persistent session): the person signs in on Goodreads' own page (Papyrio never sees the password), the account is recognised
 // and the shelf pages are read once the list is on screen. These books are kept apart from the Papyrio library.
+const { T, plural } = require('../engine/lang');
 const { BrowserWindow, session } = require('electron');
 const fs = require('fs');
 const path = require('path');
 
 const SHELVES = ['read', 'currently-reading', 'to-read'];
-const LABEL = { read: 'Okundu', 'currently-reading': 'Okunuyor', 'to-read': 'Okunacak' };
+const LABEL = { read: T('Okundu', 'Read'), 'currently-reading': T('Okunuyor', 'Reading'), 'to-read': T('Okunacak', 'To read') };
 const PART = 'persist:goodreads';
 const SIGN_IN = 'https://www.goodreads.com/user/sign_in';
 const shelfUrl = (id, shelf, page) => `https://www.goodreads.com/review/list/${id}?shelf=${shelf}&per_page=100&page=${page}&view=table&sort=date_added&order=d`;
@@ -115,23 +116,23 @@ class Goodreads {
 
   // Signs in when needed, then reads the three shelves. Returns the new state; `error` explains a failure.
   async sync() {
-    if (this.running) return Object.assign(this.state(), { error: 'Zaten çalışıyor' });
+    if (this.running) return Object.assign(this.state(), { error: T('Zaten çalışıyor', 'Already running') });
     this.running = true;
     const bw = this.window();
     const title = (t) => { if (!bw.isDestroyed()) bw.setTitle('Goodreads — ' + t); };
     try {
       if (!this.data.userId) {
-        title('hesabınla giriş yap');
+        title(T('hesabınla giriş yap', 'sign in with your account'));
         bw.loadURL(SIGN_IN);
         const id = await this.waitFor(bw, FIND_ID, 15 * 60000, 1500);
-        if (!id) return Object.assign(this.state(), { error: 'Giriş tamamlanmadı.' });
+        if (!id) return Object.assign(this.state(), { error: T('Giriş tamamlanmadı.', 'Sign-in wasn\'t completed.') });
         this.data.userId = String(id); this.save();
       }
       const fetched = [], read = new Set(); let failure = '';
       for (const shelf of SHELVES) {
         let ok = true; const got = [];
         for (let page = 1; page <= 30; page++) {
-          title(`${LABEL[shelf]} rafı okunuyor (sayfa ${page}) — doğrulama isterse tamamla`);
+          title(T(`${LABEL[shelf]} rafı okunuyor (sayfa ${page}) — doğrulama isterse tamamla`, `reading the “${LABEL[shelf]}” shelf (page ${page}) — complete the verification if asked`));
           bw.loadURL(shelfUrl(this.data.userId, shelf, page));
           const expect = `shelf=${shelf}&per_page=100&page=${page}&`;
           const t0 = Date.now(); let r = null;
@@ -140,11 +141,11 @@ class Goodreads {
             if (bw.isDestroyed()) break;
             if (ready) { r = await bw.webContents.executeJavaScript(`(${extractInPage.toString()})(${JSON.stringify(shelf)})`); break; }
           }
-          if (!r) { failure = `${LABEL[shelf]} rafı yüklenmedi`; ok = false; break; }
-          if (r.kind === 'signin') { failure = 'Goodreads oturumu kapanmış; Ayarlar’dan çıkış yapıp yeniden giriş yap'; ok = false; break; }
-          if (r.kind === 'unknown') { failure = `${LABEL[shelf]} rafı okunamadı (sayfa biçimi tanınmadı)`; ok = false; break; }
+          if (!r) { failure = T(`${LABEL[shelf]} rafı yüklenmedi`, `The “${LABEL[shelf]}” shelf didn't load`); ok = false; break; }
+          if (r.kind === 'signin') { failure = T('Goodreads oturumu kapanmış; Ayarlar’dan çıkış yapıp yeniden giriş yap', 'Your Goodreads session ended; sign out and sign in again'); ok = false; break; }
+          if (r.kind === 'unknown') { failure = T(`${LABEL[shelf]} rafı okunamadı (sayfa biçimi tanınmadı)`, `The “${LABEL[shelf]}” shelf couldn't be read (page layout not recognized)`); ok = false; break; }
           got.push(...r.items);
-          title(`${LABEL[shelf]}: ${got.length} kitap okundu`);
+          title(T(`${LABEL[shelf]}: ${got.length} kitap okundu`, `${LABEL[shelf]}: ${plural(got.length, 'book')} read`));
           if (r.items.length < 20) break;
           await new Promise((x) => setTimeout(x, 1200));
         }
@@ -152,7 +153,7 @@ class Goodreads {
       }
       const d = this.data;
       if (!read.size || (!fetched.length && d.books.length)) {
-        d.status = 'error'; d.message = failure || 'Raflar boş döndü; kayıtlı veriler korundu.'; d.changed = 0; this.save();
+        d.status = 'error'; d.message = failure || T('Raflar boş döndü; kayıtlı veriler korundu.', 'The shelves came back empty; your saved data was kept.'); d.changed = 0; this.save();
         return Object.assign(this.state(), { error: d.message });
       }
       const p = plan(d.books, fetched, read);
@@ -161,10 +162,10 @@ class Goodreads {
       for (const id of p.removed) byId.delete(id);
       d.books = [...byId.values()];
       const parts = [];
-      if (p.added) parts.push(`${p.added} yeni kitap`);
-      if (p.updated) parts.push(`${p.updated} kitap güncellendi`);
-      if (p.removed.length) parts.push(`${p.removed.length} kitap raflardan çıktı`);
-      d.message = (parts.length ? parts.join(', ') : 'Değişiklik yok') + (failure ? '. ' + failure : '');
+      if (p.added) parts.push(T(`${p.added} yeni kitap`, `${plural(p.added, 'new book')}`));
+      if (p.updated) parts.push(T(`${p.updated} kitap güncellendi`, `${plural(p.updated, 'book')} updated`));
+      if (p.removed.length) parts.push(T(`${p.removed.length} kitap raflardan çıktı`, `${plural(p.removed.length, 'book')} left the shelves`));
+      d.message = (parts.length ? parts.join(', ') : T('Değişiklik yok', 'No changes')) + (failure ? '. ' + failure : '');
       d.status = failure ? 'partial' : 'ok'; d.lastAt = Date.now(); d.changed = p.added + p.updated + p.removed.length; this.save();
       return this.state();
     } finally {

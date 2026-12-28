@@ -1,5 +1,6 @@
 package app.okur.data
 
+import app.okur.engine.tr
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -40,7 +41,7 @@ class Library(private val context: Context, private val db: AppDatabase) {
     fun openReflow(book: Book): ReflowBook = when (book.fileType) {
         FileType.EPUB -> EpubBook.open(file(book))
         FileType.MOBI -> MobiBook.open(file(book))
-        FileType.PDF -> error("PDF yeniden akışlı değil")
+        FileType.PDF -> error(tr("PDF yeniden akışlı değil", "PDFs can't be reflowed"))
         FileType.DOC -> DocBook.open(file(book))
         FileType.DOCX -> DocxBook.open(file(book))
         FileType.TXT -> TxtBook.open(file(book))
@@ -56,7 +57,7 @@ class Library(private val context: Context, private val db: AppDatabase) {
         runCatching { context.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         val found = ArrayList<Uri>()
         walk(tree, DocumentsContract.getTreeDocumentId(tree), found, 0)
-        if (found.isEmpty()) ImportResult(errors = listOf("Klasörde desteklenen kitap bulunamadı"))
+        if (found.isEmpty()) ImportResult(errors = listOf(tr("Klasörde desteklenen kitap bulunamadı", "No supported books in the folder")))
         else import(found)
     }
 
@@ -77,7 +78,7 @@ class Library(private val context: Context, private val db: AppDatabase) {
     }
 
     private suspend fun importOne(uri: Uri): ImportResult {
-        var name = uri.lastPathSegment?.substringAfterLast('/') ?: "kitap"
+        var name = uri.lastPathSegment?.substringAfterLast('/') ?: tr("kitap", "book")
         val temp = File(context.cacheDir, "import-${System.nanoTime()}")
         try {
             runCatching {
@@ -96,11 +97,11 @@ class Library(private val context: Context, private val db: AppDatabase) {
                         digest.update(buffer, 0, n); out.write(buffer, 0, n)
                     }
                 }
-            } ?: return ImportResult(errors = listOf("$name: dosya açılamadı"))
+            } ?: return ImportResult(errors = listOf(tr("$name: dosya açılamadı", "$name: the file couldn't be opened")))
 
             val fingerprint = digest.digest().joinToString("") { "%02x".format(it) }
             dao.byFingerprint(fingerprint)?.let { return ImportResult(duplicates = listOf(it.id)) }
-            val type = detect(temp, name) ?: return ImportResult(errors = listOf("$name: desteklenmeyen dosya türü"))
+            val type = detect(temp, name) ?: return ImportResult(errors = listOf(tr("$name: desteklenmeyen dosya türü", "$name: unsupported file type")))
             var book = Book(title = name.substringBeforeLast('.'), author = "", fileUri = uri.toString(), fileType = type,
                 addedAt = System.currentTimeMillis(), fingerprint = fingerprint, fileSize = temp.length(), fileName = name)
             val target = file(book)
@@ -108,9 +109,9 @@ class Library(private val context: Context, private val db: AppDatabase) {
             book = try { describe(book, target) } catch (e: Throwable) { target.delete(); throw e }
             return ImportResult(added = listOf(dao.insert(book)))
         } catch (e: OutOfMemoryError) {
-            return ImportResult(errors = listOf("$name: dosya bellek için çok büyük"))
+            return ImportResult(errors = listOf(tr("$name: dosya bellek için çok büyük", "$name: the file is too large for the memory")))
         } catch (e: Exception) {
-            return ImportResult(errors = listOf("$name: ${e.message ?: "okunamadı"}"))
+            return ImportResult(errors = listOf("$name: ${e.message ?: tr("okunamadı", "couldn't be read")}"))
         } finally {
             temp.delete()
         }
@@ -174,9 +175,9 @@ class Library(private val context: Context, private val db: AppDatabase) {
                 }
             }
         } catch (e: SecurityException) {
-            throw BadBookException("Parola korumalı PDF açılamıyor")
+            throw BadBookException(tr("Parola korumalı PDF açılamıyor", "Password-protected PDFs can't be opened"))
         } catch (e: Exception) {
-            throw BadBookException("PDF bozuk veya okunamıyor")
+            throw BadBookException(tr("PDF bozuk veya okunamıyor", "The PDF is damaged or can't be read"))
         }
         var title = ""
         var author = ""

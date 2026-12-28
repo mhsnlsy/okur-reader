@@ -20,7 +20,7 @@ final class GoodreadsBrowser: NSObject, ObservableObject {
     func close() { web?.stopLoading(); web = nil; visible = false }
     func dismissed() { guard web != nil else { return }; close(); Core.shared.fire("goodreadsClosed") }
     func eval(_ script: String) async throws -> String? {
-        guard let w = web else { throw CoreError(message: "Goodreads penceresi kapandı") }
+        guard let w = web else { throw CoreError(message: L("Goodreads penceresi kapandı", "The Goodreads window was closed")) }
         return await withCheckedContinuation { c in
             w.evaluateJavaScript("JSON.stringify({v: (\(script)) })") { r, _ in c.resume(returning: r as? String) }
         }
@@ -37,7 +37,7 @@ struct GoodreadsSheet: View {
     private struct Web: UIViewRepresentable { let view: WKWebView; func makeUIView(context: Context) -> WKWebView { view }; func updateUIView(_ v: WKWebView, context: Context) {} }
     var body: some View {
         VStack(spacing: 0) {
-            HStack { Text(browser.title).font(.subheadline.weight(.medium)).lineLimit(2); Spacer(); Button("Kapat") { browser.dismissed() }.frame(height: 44) }.padding(.horizontal, 20).padding(.vertical, 6)
+            HStack { Text(browser.title).font(.subheadline.weight(.medium)).lineLimit(2); Spacer(); Button(L("Kapat", "Close")) { browser.dismissed() }.frame(height: 44) }.padding(.horizontal, 20).padding(.vertical, 6)
             if let w = browser.web { Web(view: w).ignoresSafeArea(edges: .bottom) }
         }.foregroundColor(Ink.text).tint(Ink.accent)
     }
@@ -51,7 +51,7 @@ struct GoodreadsView: View {
     @State private var busy = false
     @State private var out = false
     @State private var link: URL?
-    private let shelves = [("currently-reading", "Okunuyor"), ("to-read", "Okunacak"), ("read", "Okundu")]
+    private let shelves = [("currently-reading", L("Okunuyor", "Reading")), ("to-read", L("Okunacak", "To read")), ("read", L("Okundu", "Read"))]
 
     var body: some View {
         let books = (state?.books ?? []).filter { $0.shelf == shelf }
@@ -59,9 +59,9 @@ struct GoodreadsView: View {
             List {
                 if let s = state, s.userId.isEmpty || s.books.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Goodreads rafların").font(Fonts.serif(20))
-                        Text("Goodreads’in kendi sayfasında giriş yaparsın; Papyrio parolanı görmez. Rafların burada görünür, kitaplığına karışmaz.").foregroundColor(Ink.soft)
-                        Button { sync() } label: { Text(s.userId.isEmpty ? "Goodreads’e giriş yap" : "Rafları getir").font(.headline).foregroundColor(Ink.paper).padding(.horizontal, 22).frame(height: 48).background(Capsule().fill(Ink.accent)) }.buttonStyle(.plain).disabled(busy)
+                        Text(L("Goodreads rafların", "Your Goodreads shelves")).font(Fonts.serif(20))
+                        Text(L("Goodreads’in kendi sayfasında giriş yaparsın; Papyrio parolanı görmez. Rafların burada görünür, kitaplığına karışmaz.", "You sign in on Goodreads' own page, so Papyrio never sees your password. Your shelves appear here and stay separate from your library.")).foregroundColor(Ink.soft)
+                        Button { sync() } label: { Text(s.userId.isEmpty ? L("Goodreads’e giriş yap", "Sign in to Goodreads") : L("Rafları getir", "Get my shelves")).font(.headline).foregroundColor(Ink.paper).padding(.horizontal, 22).frame(height: 48).background(Capsule().fill(Ink.accent)) }.buttonStyle(.plain).disabled(busy)
                     }.padding(.vertical, 12).listRowSeparator(.hidden).listRowBackground(Color.clear)
                 } else if state != nil {
                     Picker("", selection: $shelf) { ForEach(shelves, id: \.0) { k, n in Text("\(n) (\(state?.books.filter { $0.shelf == k }.count ?? 0))").tag(k) } }.pickerStyle(.segmented).listRowSeparator(.hidden)
@@ -71,20 +71,20 @@ struct GoodreadsView: View {
                                 AsyncImage(url: URL(string: b.cover)) { $0.resizable().aspectRatio(contentMode: .fill) } placeholder: { Ink.card }.frame(width: 52, height: 78).clipShape(RoundedRectangle(cornerRadius: 5))
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(b.title).font(.headline).foregroundColor(Ink.text).lineLimit(2); Text(b.author).font(.subheadline).foregroundColor(Ink.soft)
-                                    Text([b.my > 0 ? String(repeating: "★", count: b.my) : nil, b.avg > 0 ? String(format: "Ort. %.2f", b.avg) : nil, b.pages > 0 ? "\(b.pages) sayfa" : nil, b.published.isEmpty ? nil : b.published].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundColor(Ink.soft)
+                                    Text([b.my > 0 ? String(repeating: "★", count: b.my) : nil, b.avg > 0 ? String(format: L("Ort. %.2f", "Avg. %.2f"), b.avg) : nil, b.pages > 0 ? L("\(b.pages) sayfa", "\(b.pages) pages") : nil, b.published.isEmpty ? nil : b.published].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundColor(Ink.soft)
                                 }
                             }
                         }
                     }
-                    Section { Button("Goodreads’ten çık", role: .destructive) { out = true } } footer: { Text(state?.message ?? "") }
+                    Section { Button(L("Goodreads’ten çık", "Sign out of Goodreads"), role: .destructive) { out = true } } footer: { Text(state?.message ?? "") }
                 } else { ProgressView().frame(maxWidth: .infinity).listRowSeparator(.hidden) }
             }.listStyle(.plain).modifier(PaperList()).navigationTitle("Goodreads").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { if busy { ProgressView() } else if state?.userId.isEmpty == false { Button { sync() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Rafları yenile") } }
-                    ToolbarItem(placement: .confirmationAction) { Button("Bitti") { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { if busy { ProgressView() } else if state?.userId.isEmpty == false { Button { sync() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel(L("Rafları yenile", "Refresh shelves")) } }
+                    ToolbarItem(placement: .confirmationAction) { Button(L("Bitti", "Done")) { dismiss() } }
                 }
                 .sheet(item: $link) { SafariView(url: $0).ignoresSafeArea() }
-                .confirmationDialog("Raflar bu telefondan silinsin mi?", isPresented: $out, titleVisibility: .visible) { Button("Çık", role: .destructive) { Task { state = try? await Core.shared.get(GoodreadsState.self, "goodreadsSignOut") } }; Button("Vazgeç", role: .cancel) {} }
+                .confirmationDialog(L("Raflar bu telefondan silinsin mi?", "Remove the shelves from this phone?"), isPresented: $out, titleVisibility: .visible) { Button(L("Çık", "Sign out"), role: .destructive) { Task { state = try? await Core.shared.get(GoodreadsState.self, "goodreadsSignOut") } }; Button(L("Vazgeç", "Cancel"), role: .cancel) {} }
         }.navigationViewStyle(.stack).task { state = try? await Core.shared.get(GoodreadsState.self, "goodreadsState") }
             .sheet(isPresented: Binding(get: { browserOpen }, set: { if !$0 { GoodreadsBrowser.shared.dismissed() } })) { GoodreadsSheet() }
             .onReceive(GoodreadsBrowser.shared.$visible) { browserOpen = $0 }

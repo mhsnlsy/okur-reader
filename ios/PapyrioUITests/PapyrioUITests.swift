@@ -7,8 +7,8 @@ final class PapyrioUITests: XCTestCase {
 
     override func setUp() { continueAfterFailure = true; app = XCUIApplication() }
 
-    private func start(fresh: Bool = true) {
-        app.launchArguments = fresh ? ["-sample", env["SAMPLES"] ?? ""] : []
+    private func start(fresh: Bool = true, language: String = "tr", samples: String? = nil) {
+        app.launchArguments = (fresh ? ["-sample", samples ?? env["SAMPLES"] ?? ""] : []) + ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "tr" ? "tr_TR" : "en_US"]
         app.launch()
     }
     private func shot(_ name: String) {
@@ -153,5 +153,44 @@ final class PapyrioUITests: XCTestCase {
         press("Goodreads"); wait(1.5); shot("34-goodreads"); press("Bitti"); wait(1)
         press("Liste görünümü"); wait(1); shot("35-liste")
         book("Test Kitabı").press(forDuration: 1.2); wait(1); app.buttons["Kitap detayları"].tap(); wait(1.5); shot("36-detay")
+    }
+
+    /// Every visible text and spoken label; a Turkish letter among them means a missed translation.
+    private func noTurkish(_ place: String) {
+        let said = (app.staticTexts.allElementsBoundByIndex + app.buttons.allElementsBoundByIndex + app.switches.allElementsBoundByIndex).filter { $0.exists }.map { $0.label }
+        let wrong = said.filter { $0.range(of: "[çğıöşüÇĞİÖŞÜ]|\\b(Kitap|Yazar|Sayfa|Kapat|Geri|Ara|Renkler|Ses|Sil|Not|Ekle|Durum)\\b", options: .regularExpression) != nil }
+        XCTAssertTrue(wrong.isEmpty, "\(place): \(wrong)")
+    }
+
+    /// The phone is in English: so is the whole app.
+    func test7English() {
+        start(language: "en", samples: env["STORE_EN"])
+        XCTAssertTrue(book("Harrow Point").waitForExistence(timeout: 60)); wait(3); noTurkish("library")
+        press("Settings"); wait(1.5); noTurkish("settings"); shot("70-settings")
+        app.staticTexts["Google Drive sync"].tap(); wait(1.5); noTurkish("sync"); app.navigationBars.buttons.firstMatch.tap(); wait(1)
+        app.staticTexts["Reading appearance"].firstMatch.tap(); wait(1.5); noTurkish("appearance"); shot("71-appearance")
+        app.swipeUp(); wait(1); noTurkish("appearance 2"); app.swipeUp(); wait(1); noTurkish("appearance 3")
+        app.navigationBars.buttons.firstMatch.tap(); wait(1); press("Done"); wait(1)
+        press("Reading statistics"); wait(1.5); noTurkish("statistics"); press("Done"); wait(1)
+        press("Goodreads"); wait(1.5); noTurkish("goodreads"); press("Done"); wait(1)
+        book("Harrow Point").press(forDuration: 1.2); wait(1); noTurkish("book menu"); app.buttons["Book details"].tap(); wait(1.5); noTurkish("details")
+    }
+
+    /// The pictures of the store page in both languages, with the invented books of tools/make_store_books.py.
+    func test8StorePictures() {
+        for (lang, folder, title, chapter, contents, look, night, done, note, close) in [
+            ("en", "STORE_EN", "Harrow Point", "The Last Boat", "Contents and notes", "Appearance", "Night theme", "Done", "The harbour register", "Close"),
+            ("tr", "STORE_TR", "Karataş Feneri", "Son Vapur", "İçindekiler ve notlar", "Görünüm", "Gece teması", "Bitti", "Liman kayıtlarında", "Kapat")] {
+            start(language: lang, samples: env[folder])
+            XCTAssertTrue(book(title).waitForExistence(timeout: 60)); wait(4); shot("store-\(lang)-1")
+            book(title).tap(); waitIndicator(); wait(2.5); touch(0.5); wait(1)
+            press(contents); wait(1.5); app.staticTexts[chapter].firstMatch.tap(); wait(3); shot("store-\(lang)-2")
+            let link = app.webViews.firstMatch.links["1"].firstMatch
+            if link.waitForExistence(timeout: 8) { link.tap(); wait(1.5); shot("store-\(lang)-3"); XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", note)).firstMatch.exists); press(close); wait(1) } else { XCTFail("no note link") }
+            touch(0.5, 0.6); wait(1); press(look); wait(1.5); press(night); wait(1.5); shot("store-\(lang)-4"); press(done); wait(1.5)
+            if app.buttons[look].exists { touch(0.5, 0.6); wait(1) }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)).press(forDuration: 1.1); wait(2.5); shot("store-\(lang)-5")
+            app.terminate()
+        }
     }
 }

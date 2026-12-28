@@ -1,5 +1,5 @@
 """Runs the bundled core in a real browser with a Python stand-in for the Swift side. Usage: python3 test/core_test.py core.js"""
-import base64, hashlib, json, mimetypes, os, shutil, sys, tempfile, time, urllib.parse
+import base64, hashlib, json, mimetypes, os, re, shutil, sys, tempfile, time, urllib.parse
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '../../..'))
@@ -69,11 +69,12 @@ def check(name, cond, extra=''):
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(); ctx = b.new_context()
-    def start():
+    def start(lang='tr'):
         page = ctx.new_page()
         page.on('console', lambda m: print('  [js]', m.text[:600]) if m.type == 'error' else None); page.on('pageerror', lambda e: print('  [pageerror]', str(e)[:800]))
         # Chromium cuts long prompt texts, so the synchronous channel is a blocking request here; WKWebView uses the real prompt
         page.expose_function('__ask', answer)
+        page.add_init_script(f"window.PAPYRIO_LANG = '{lang}'")
         page.add_init_script('window.prompt=(m)=>{const x=new XMLHttpRequest();x.open("POST","/__native",false);x.send(m.slice(8));return x.responseText;};window.webkit={messageHandlers:{papyrio:{postMessage:(s)=>window.__ask(s)}}};')
         page.route('**/*', serve); page.goto('http://core.local/'); page.wait_for_function('globalThis.papyrioReady===true', timeout=15000)
         return page
@@ -123,5 +124,13 @@ with sync_playwright() as pw:
     page.close(); shutil.rmtree(DATA); os.makedirs(DATA); page = start()
     call('googlePoll', dict(deviceCode='d', expiresAt=time.time() * 1000 + 1e6, interval=5000)); print('  ', call('syncRun')); s = call('snapshot')
     check('a new phone downloads the library', len(s['books']) == 6 and not any(len(x['title']) == 40 for x in s['books']), [x['title'] for x in s['books']])
+    # on a phone in another language than Turkish every text of the core is English
+    call('syncRun'); page.close(); page = start('en'); s = call('snapshot'); turkish = re.compile('[çğışöüÇĞİŞÖÜ]')
+    check('dictionary names in English', s['dicts'][0]['label'] == 'English → Turkish' and not any(turkish.search(x['label']) for x in s['dicts']), s['dicts'])
+    ep = next(x for x in s['books'] if x['fileType'] == 'EPUB'); call('addHighlight', dict(bookId=ep['id'], selectedText='x', location='1:2:9', color='#FFD54F', note=''))
+    t = call('highlightsText', ep['id']); check('highlight text in English', t['text'].startswith('HIGHLIGHTS AND NOTES\nBook: ') and 'Total: ' in t['text'] and '\nYellow (' in t['text'] and t['name'].endswith('highlights and notes.txt'), t)
+    m = call('syncRun'); m = json.dumps(m, ensure_ascii=False); check('sync message in English', 'device' in m or 'No other' in m or 'position' in m, m)
+    r = call('importPaths', [files['drm.mobi'], files['broken.epub']]); check('errors in English', len(r['errors']) == 2 and 'DRM-protected' in str(r['errors']) and not turkish.search(str(r['errors'])), r['errors'])
+    page.close()
     b.close()
 print('failures:', fails); sys.exit(1 if fails else 0)

@@ -1,6 +1,7 @@
 'use strict';
 // The iPhone app's back end. It runs in a hidden web view and uses the very same engine, library, sync, Goodreads, dictionary and
 // notebook code as the Mac app (desktop/src); this file only connects them to Swift. The API mirrors desktop/src/main/main.js.
+const { T } = require('../../../desktop/src/engine/lang');
 const fs = require('fs');
 const path = require('path');
 const N = require('../shims/native');
@@ -19,7 +20,7 @@ const ENV = (globalThis.PAPYRIO_ENV = N.sync('env', {}));
 
 window.fetchFile = async (p) => {
   const r = await window.fetch('/fs' + p.split('/').map(encodeURIComponent).join('/'));
-  if (!r.ok) throw new Error('Dosya okunamadı: ' + path.basename(p));
+  if (!r.ok) throw new Error(T('Dosya okunamadı: ', 'The file couldn\'t be read: ') + path.basename(p));
   return new Uint8Array(await r.arrayBuffer());
 };
 
@@ -86,8 +87,8 @@ const sessions = new Map();
 let tokenSeq = 1;
 lib.onChange((what) => { window.webkit.messageHandlers.papyrio.postMessage(JSON.stringify({ op: 'changed', what })); });
 
-const DICTS = [['en-tr', 'İngilizce → Türkçe', 'FreeDict (GPL)'], ['en-en', 'İngilizce → İngilizce', 'Princeton WordNet 3.1'], ['es-en', 'İspanyolca → İngilizce', 'FreeDict (GPL) + Wiktionary (CC BY-SA)'],
-  ['en-es', 'İngilizce → İspanyolca', 'Wiktionary (CC BY-SA 4.0)'], ['en-zh', 'İngilizce → Çince', 'Wiktionary (CC BY-SA 4.0)'], ['en-fr', 'İngilizce → Fransızca', 'Wiktionary (CC BY-SA 4.0)'], ['en-de', 'İngilizce → Almanca', 'Wiktionary (CC BY-SA 4.0)']];
+const DICTS = [['en-tr', T('İngilizce → Türkçe', 'English → Turkish'), 'FreeDict (GPL)'], ['en-en', T('İngilizce → İngilizce', 'English → English'), 'Princeton WordNet 3.1'], ['es-en', T('İspanyolca → İngilizce', 'Spanish → English'), 'FreeDict (GPL) + Wiktionary (CC BY-SA)'],
+  ['en-es', T('İngilizce → İspanyolca', 'English → Spanish'), 'Wiktionary (CC BY-SA 4.0)'], ['en-zh', T('İngilizce → Çince', 'English → Chinese'), 'Wiktionary (CC BY-SA 4.0)'], ['en-fr', T('İngilizce → Fransızca', 'English → French'), 'Wiktionary (CC BY-SA 4.0)'], ['en-de', T('İngilizce → Almanca', 'English → German'), 'Wiktionary (CC BY-SA 4.0)']];
 let dict = { id: '', value: null };   // only the chosen dictionary is kept in memory
 async function dictFor(id) {
   const k = DICTS.some((d) => d[0] === id) ? id : 'en-tr';
@@ -145,7 +146,7 @@ const api = {
   bookFile(id) { const b = lib.book(id); return b ? lib.bookFile(b) : null; },
   async openBook(id) {
     const b = lib.book(id);
-    if (!b) throw new Error('Kitap bulunamadı');
+    if (!b) throw new Error(T('Kitap bulunamadı', 'Book not found'));
     const data = lib.bookData(id);
     const file = lib.bookFile(b);
     const base = { id, type: b.fileType, title: b.title, author: b.author, location: b.location, language: b.language || '', file, bookmarks: data.bookmarks, highlights: data.highlights, visited: b.visited.split('\n').filter((x) => x.trim()) };
@@ -273,7 +274,7 @@ const api = {
 /** Called from Swift; arguments and result travel as JSON. */
 globalThis.papyrio = async (name, json) => {
   const fn = api[name];
-  if (!fn) return JSON.stringify({ error: 'Bilinmeyen çağrı: ' + name });
+  if (!fn) return JSON.stringify({ error: T('Bilinmeyen çağrı: ', 'Unknown call: ') + name });
   try { const v = await fn(...JSON.parse(json)); return JSON.stringify({ value: v === undefined ? null : v }); }
   catch (e) { console.error(name, e && e.stack); return JSON.stringify({ error: (e && e.message) || String(e) }); }
 };

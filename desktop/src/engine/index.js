@@ -1,4 +1,5 @@
 'use strict';
+const { T } = require('./lang');
 const Epub = require('./epub');
 const Mobi = require('./mobi');
 const TextIndex = require('./textindex');
@@ -17,7 +18,7 @@ const Notes = require('./notes');
 const OPENERS = { EPUB: Epub.open, MOBI: Mobi.open, TXT: Txt.open, HTML: HtmlFile.open, RTF: Rtf.open, DOCX: Docx.open, DOC: MsDoc.open };
 function openReflow(file, type) {
   const open = OPENERS[type];
-  if (!open) throw new Paths.BadBookError('Bu dosya türü okunamıyor');
+  if (!open) throw new Paths.BadBookError(T('Bu dosya türü okunamıyor', 'This file type can\'t be read'));
   return open(file);
 }
 module.exports = { MsDoc, Notes, openReflow, TextIndex, Html, Css, Settings, Paths, Hyphenator, Epub, Mobi };

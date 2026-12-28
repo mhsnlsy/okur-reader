@@ -1,5 +1,6 @@
 package app.okur.reader
 
+import app.okur.engine.tr
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -15,8 +16,11 @@ object TextActions {
 
     private const val TRANSLATE_PKG = "com.google.android.apps.translate"
 
-    /** The language a selection is translated into: a Turkish book to English, any other to Turkish. */
-    fun targetLanguage(bookLanguage: String) = if (bookLanguage.lowercase().startsWith("tr")) "en" else "tr"
+    /** The language a selection is translated into: the phone's own; a book already in that language goes into English, an English one into Turkish. */
+    fun targetLanguage(bookLanguage: String): String {
+        val own = java.util.Locale.getDefault().language
+        return if (!bookLanguage.lowercase().startsWith(own)) own else if (own == "en") "tr" else "en"
+    }
 
     /**
      * Opens Google Translate's own small popup over the book (the app's text-processing entry), with the selected text already in it.
@@ -34,7 +38,7 @@ object TextActions {
         val uri = Uri.parse("https://translate.google.com/").buildUpon()
             .appendQueryParameter("sl", "auto").appendQueryParameter("tl", targetLanguage(bookLanguage))
             .appendQueryParameter("text", text.take(1500)).appendQueryParameter("op", "translate").build()
-        launch(context, Intent(Intent.ACTION_VIEW, uri), "Çeviri açılamadı")
+        launch(context, Intent(Intent.ACTION_VIEW, uri), tr("Çeviri açılamadı", "Couldn't open the translation"))
     }
 
     /**
@@ -63,12 +67,12 @@ object TextActions {
     fun webSearch(context: Context, text: String) {
         val query = text.replace(Regex("\\s+"), " ").trim().take(200)
         val uri = Uri.parse("https://www.google.com/search").buildUpon().appendQueryParameter("q", query).build()
-        launch(context, Intent(Intent.ACTION_VIEW, uri), "Tarayıcı bulunamadı")
+        launch(context, Intent(Intent.ACTION_VIEW, uri), tr("Tarayıcı bulunamadı", "No browser found"))
     }
 
     fun share(context: Context, text: String, title: String, author: String) {
         val body = "“${text.trim()}”\n\n— " + listOf(title, author).filter { it.isNotBlank() }.joinToString(", ")
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, body)
-        launch(context, Intent.createChooser(send, "Paylaş"), "Paylaşılacak uygulama yok")
+        launch(context, Intent.createChooser(send, tr("Paylaş", "Share")), tr("Paylaşılacak uygulama yok", "No app to share with"))
     }
 }

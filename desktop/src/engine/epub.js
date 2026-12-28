@@ -1,5 +1,6 @@
 'use strict';
 // Port of EpubBook.kt: EPUB 2 and EPUB 3 (reflowable) on top of the zip container.
+const { T } = require('./lang');
 const AdmZip = require('adm-zip');
 const crypto = require('crypto');
 const D = require('./dom');
@@ -48,12 +49,12 @@ class EpubBook {
 
   load() {
     const container = this.xml('META-INF/container.xml');
-    if (!container) throw new BadBookError('Geçersiz EPUB: container.xml yok');
+    if (!container) throw new BadBookError(T('Geçersiz EPUB: container.xml yok', 'Invalid EPUB: container.xml is missing'));
     const rootfile = all(root$(container), 'rootfile')[0];
     const opfPath = rootfile && D.attr(rootfile, 'full-path');
-    if (!opfPath) throw new BadBookError('Geçersiz EPUB: paket dosyası tanımlı değil');
+    if (!opfPath) throw new BadBookError(T('Geçersiz EPUB: paket dosyası tanımlı değil', 'Invalid EPUB: no package file declared'));
     const opf = this.xml(opfPath);
-    if (!opf) throw new BadBookError(`Geçersiz EPUB: ${opfPath} bulunamadı`);
+    if (!opf) throw new BadBookError(T(`Geçersiz EPUB: ${opfPath} bulunamadı`, `Invalid EPUB: ${opfPath} not found`));
     const opfRoot = root$(opf);
     this.readEncryption();
 
@@ -73,7 +74,7 @@ class EpubBook {
     const spine = all(opfRoot, 'spine')[0];
     this.chapters = (spine ? all(spine, 'itemref') : []).map((r) => byId.get(D.attr(r, 'idref'))).filter(Boolean)
       .map((i) => i.path).filter((p) => this.entry(p));
-    if (!this.chapters.length) throw new BadBookError('Geçersiz EPUB: okunacak bölüm yok');
+    if (!this.chapters.length) throw new BadBookError(T('Geçersiz EPUB: okunacak bölüm yok', 'Invalid EPUB: nothing to read'));
 
     const descr = values('description')[0];
     const D2 = descr ? require('./dom').parseHtml(descr) : null;
@@ -103,7 +104,7 @@ class EpubBook {
       const ncx = (spine && byId.get(D.attr(spine, 'toc'))) || items.find((i) => i.type === 'application/x-dtbncx+xml');
       entries = ncx ? this.ncxToc(ncx.path) : [];
     }
-    this.toc = entries.length ? entries : this.chapters.map((p, i) => ({ title: this.headingOf(p) || `Bölüm ${i + 1}`, href: p, depth: 0 }));
+    this.toc = entries.length ? entries : this.chapters.map((p, i) => ({ title: this.headingOf(p) || T(`Bölüm ${i + 1}`, `Chapter ${i + 1}`), href: p, depth: 0 }));
   }
 
   headingOf(path) {
@@ -189,14 +190,14 @@ class EpubBook {
 
 function open(file) {
   let zip;
-  try { zip = new AdmZip(file); } catch (e) { throw new BadBookError('Dosya bozuk: EPUB arşivi açılamadı', e); }
+  try { zip = new AdmZip(file); } catch (e) { throw new BadBookError(T('Dosya bozuk: EPUB arşivi açılamadı', 'Damaged file: the EPUB archive couldn\'t be opened'), e); }
   try {
     const b = new EpubBook(zip);
     b.load();
     return b;
   } catch (e) {
     if (e instanceof DrmError || e instanceof BadBookError) throw e;
-    throw new BadBookError(`EPUB okunamadı: ${e.message}`, e);
+    throw new BadBookError(T(`EPUB okunamadı: ${e.message}`, `The EPUB couldn't be read: ${e.message}`), e);
   }
 }
 

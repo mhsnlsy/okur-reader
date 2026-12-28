@@ -1,7 +1,7 @@
 name: Papyrio
-options: { bundleIdPrefix: app.papyrio, deploymentTarget: { iOS: "15.0" }, developmentLanguage: tr, createIntermediateGroups: true }
+options: { bundleIdPrefix: app.papyrio, deploymentTarget: { iOS: "15.0" }, developmentLanguage: en, createIntermediateGroups: true }
 settings:
-  base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.0.0", CURRENT_PROJECT_VERSION: "1", TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: YES }
+  base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.1.0", CURRENT_PROJECT_VERSION: "2", TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: YES }
 targets:
   Papyrio:
     type: application
@@ -21,7 +21,7 @@ targets:
         CFBundleDisplayName: Papyrio
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        CFBundleLocalizations: [tr]
+        CFBundleLocalizations: [en, tr]
         UILaunchScreen: {}
         UIBackgroundModes: [audio]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -30,13 +30,13 @@ targets:
         LSApplicationCategoryType: public.app-category.books
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
-          - CFBundleTypeName: Kitap
+          - CFBundleTypeName: Book
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
             LSItemContentTypes: [org.idpf.epub-container, com.adobe.pdf, public.plain-text, public.rtf, public.html, com.microsoft.word.doc, org.openxmlformats.wordprocessingml.document, app.papyrio.mobi]
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: app.papyrio.mobi
-            UTTypeDescription: Mobipocket / Kindle kitabı
+            UTTypeDescription: Mobipocket / Kindle book
             UTTypeConformsTo: [public.data, public.content]
             UTTypeTagSpecification: { public.filename-extension: [mobi, azw, azw3, prc], public.mime-type: [application/x-mobipocket-ebook] }
   PapyrioUITests:

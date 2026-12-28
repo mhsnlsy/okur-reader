@@ -53,13 +53,13 @@ object GoodreadsRss {
      * A page with no book table is a [FeedProblem.DENIED] (login / private) or [FeedProblem.PARSE] (changed layout) error; an empty shelf is an empty list.
      */
     fun parseShelfHtml(html: String, shelf: String): List<Stored> {
-        if (html.isBlank()) throw GoodreadsFeedException(FeedProblem.EMPTY, "Boş yanıt")
+        if (html.isBlank()) throw GoodreadsFeedException(FeedProblem.EMPTY, tr("Boş yanıt", "Empty response"))
         val doc = Jsoup.parse(html)
         val rows = doc.select("tr.bookalike, tr[id^=review_]")
         if (rows.isEmpty()) {
             if (doc.selectFirst("#booksBody, table#books, .noResults, #noBooksMessage") != null || doc.text().contains("No matching items", true)) return emptyList()
-            if (doc.selectFirst("form[action*=sign_in], input[name=user[email]]") != null || doc.title().contains("sign in", true)) throw GoodreadsFeedException(FeedProblem.DENIED, "Giriş sayfası")
-            throw GoodreadsFeedException(FeedProblem.PARSE, "Raf sayfası tanınmadı")
+            if (doc.selectFirst("form[action*=sign_in], input[name=user[email]]") != null || doc.title().contains("sign in", true)) throw GoodreadsFeedException(FeedProblem.DENIED, tr("Giriş sayfası", "Sign-in page"))
+            throw GoodreadsFeedException(FeedProblem.PARSE, tr("Raf sayfası tanınmadı", "Shelf page not recognized"))
         }
         fun cell(r: Element, c: String) = r.selectFirst("td.field.$c")
         fun value(r: Element, c: String) = cell(r, c)?.selectFirst(".value")?.text()?.trim().orEmpty()
@@ -95,10 +95,10 @@ object GoodreadsRss {
     /** Parses one RSS page. A page that is not RSS (login page, error page) is a [FeedProblem.PARSE] error; an empty shelf is an empty list. */
     fun parse(xml: String): List<GoodreadsItem> {
         val head = xml.trimStart().take(400).lowercase()
-        if (head.isEmpty()) throw GoodreadsFeedException(FeedProblem.EMPTY, "Boş yanıt")
-        if (!head.contains("<rss") && !head.contains("<?xml") && !head.contains("<channel")) throw GoodreadsFeedException(FeedProblem.PARSE, "Yanıt RSS değil")
-        val doc = runCatching { Jsoup.parse(xml, "", Parser.xmlParser()) }.getOrElse { throw GoodreadsFeedException(FeedProblem.PARSE, "RSS okunamadı") }
-        if (doc.selectFirst("rss, channel") == null) throw GoodreadsFeedException(FeedProblem.PARSE, "Yanıt RSS değil")
+        if (head.isEmpty()) throw GoodreadsFeedException(FeedProblem.EMPTY, tr("Boş yanıt", "Empty response"))
+        if (!head.contains("<rss") && !head.contains("<?xml") && !head.contains("<channel")) throw GoodreadsFeedException(FeedProblem.PARSE, tr("Yanıt RSS değil", "The response isn't RSS"))
+        val doc = runCatching { Jsoup.parse(xml, "", Parser.xmlParser()) }.getOrElse { throw GoodreadsFeedException(FeedProblem.PARSE, tr("RSS okunamadı", "The RSS couldn't be read")) }
+        if (doc.selectFirst("rss, channel") == null) throw GoodreadsFeedException(FeedProblem.PARSE, tr("Yanıt RSS değil", "The response isn't RSS"))
         return doc.select("item").mapNotNull { item ->
             val id = (child(item, "book_id") ?: item.selectFirst("book")?.attr("id"))?.toLongOrNull() ?: return@mapNotNull null
             val title = child(item, "title") ?: return@mapNotNull null
@@ -141,7 +141,7 @@ object GoodreadsRss {
         return Plan(upserts, added, updated, removed)
     }
 
-    fun shelfLabel(shelf: String) = when (shelf) { "read" -> "Okundu"; "currently-reading" -> "Okunuyor"; "to-read" -> "Okunacak"; else -> shelf }
+    fun shelfLabel(shelf: String) = when (shelf) { "read" -> tr("Okundu", "Read"); "currently-reading" -> tr("Okunuyor", "Reading"); "to-read" -> tr("Okunacak", "To read"); else -> shelf }
 
     /** Splits CSV text into rows (quotes, doubled quotes and line breaks inside quoted fields are handled). */
     fun csvRows(text: String): List<List<String>> {
@@ -165,11 +165,11 @@ object GoodreadsRss {
     /** Reads Goodreads' "Export Library" CSV. Books on shelves other than read / currently-reading / to-read are skipped. The export has no cover links. */
     fun parseCsv(text: String): List<Stored> {
         val rows = csvRows(text)
-        if (rows.isEmpty()) throw GoodreadsFeedException(FeedProblem.EMPTY, "Dosya boş")
+        if (rows.isEmpty()) throw GoodreadsFeedException(FeedProblem.EMPTY, tr("Dosya boş", "The file is empty"))
         val h = rows[0].map { it.trim() }
         fun col(n: String) = h.indexOf(n)
         val cId = col("Book Id"); val cTitle = col("Title"); val cShelf = col("Exclusive Shelf")
-        if (cId < 0 || cTitle < 0 || cShelf < 0) throw GoodreadsFeedException(FeedProblem.PARSE, "Bu bir Goodreads dışa aktarma dosyası değil")
+        if (cId < 0 || cTitle < 0 || cShelf < 0) throw GoodreadsFeedException(FeedProblem.PARSE, tr("Bu bir Goodreads dışa aktarma dosyası değil", "This isn't a Goodreads export file"))
         fun v(r: List<String>, c: Int) = if (c in r.indices) r[c].trim().removePrefix("=").trim('"').trim() else ""
         val cAuthor = col("Author"); val cIsbn = col("ISBN"); val cIsbn13 = col("ISBN13"); val cMy = col("My Rating"); val cAvg = col("Average Rating")
         val cPages = col("Number of Pages"); val cYear = col("Year Published"); val cRead = col("Date Read"); val cAdded = col("Date Added"); val cShelves = col("Bookshelves")

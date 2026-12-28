@@ -527,6 +527,86 @@ class DeviceTest {
         check("pdf") { runBlocking { app.db.dao().book(pdf)!!.currentPage } }
     }
 
+    /** Everything the screen says, for people and for screen readers. */
+    private fun said(): List<String> {
+        val out = ArrayList<String>()
+        fun walk(n: androidx.compose.ui.semantics.SemanticsNode) {
+            val c = n.config
+            c.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }?.forEach { out += it.text }
+            c.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription) { null }?.let { out += it }
+            n.children.forEach(::walk)
+        }
+        compose.onAllNodes(isRoot()).fetchSemanticsNodes().forEach(::walk)
+        return out
+    }
+
+    private fun importStore() = (1..4).forEach { i ->
+        val f = File(app.cacheDir, "store-$i.epub")
+        instrumentation.context.assets.open("store/${tr("tr", "en")}/$i.epub").use { input -> f.outputStream().use { input.copyTo(it) } }
+        runBlocking { assertTrue(app.library.import(listOf(Uri.fromFile(f))).errors.isEmpty()); SystemClock.sleep(50) }
+    }
+
+    /** The language follows the phone: walks through the screens and looks for words of the other language. Run once per language. */
+    @Test fun t27_languageOfThePhone() {
+        importStore()
+        val title = tr("Karataş Feneri", "The Lamp at Harrow Point")
+        waitFor("kitaplık dili") { said().contains(tr("Kitaplığım", "My Library")) }
+        val foreign = if (turkish) Regex("\\b(Settings|Library|Books|Reading|Font size|Close|Page|Search|Notes)\\b") else Regex("[çğıöşüÇĞİÖŞÜ]|\\b(Kitap|Yazar|Sayfa|Kapat|Geri|Ara|Renkler|Ses|Sil|Not|Ekle|Durum)\\b")
+        fun check(where: String) {
+            compose.waitForIdle(); SystemClock.sleep(600)
+            val wrong = said().filter { foreign.containsMatchIn(it) && it != title }
+            assertTrue("$where: $wrong", wrong.isEmpty())
+        }
+        fun described(turkishText: String, english: String) = compose.onAllNodesWithContentDescription(tr(turkishText, english)).onFirst()
+        fun entry(turkishText: String, english: String) = compose.onAllNodesWithText(tr(turkishText, english)).onFirst()
+        check("kitaplık")
+        entry("Eklenme", "Date added").let { } // the sort names are checked in their sheet
+        entry("Son okunan", "Recently read").performClick(); check("sıralama"); device.pressBack(); compose.waitForIdle()
+        described("Okuma istatistikleri", "Reading statistics").performClick(); check("istatistik"); device.pressBack(); compose.waitForIdle()
+        described("Goodreads kütüphanesi", "Goodreads library").performClick(); check("goodreads"); device.pressBack(); compose.waitForIdle()
+        described("Ayarlar", "Settings").performClick(); check("ayarlar"); screenshot("27-ayarlar")
+        entry("Sözcük defteri", "Vocabulary notebook").performClick(); check("defter"); device.pressBack(); compose.waitForIdle()
+        described("Ayarlar", "Settings").performClick(); compose.waitForIdle()
+        entry("Okuma ayarları", "Reading settings").performClick(); compose.waitForIdle()
+        for ((t, e) in listOf("Sayfa" to "Page", "Yazı" to "Text", "Renkler" to "Colors", "Gezinme" to "Navigation", "Metin stilleri" to "Text styles")) {
+            tag("tab:${tr(t, e)}").performScrollTo().performClick(); check("ayar sekmesi $t")
+        }
+        device.pressBack(); compose.waitForIdle()
+        openBook(title); waitReady(); showToolbar(); check("okuyucu")
+        tag("toc").performClick(); check("içindekiler"); device.pressBack(); compose.waitForIdle()
+        if (!exists("quick")) showToolbar()
+        tag("quick").performClick(); waitFor("panel") { exists("quickPanel") }; check("görünüm")
+    }
+
+    /** The pictures of the store page, in the language of the phone, with the invented books of tools/make_store_books.py. */
+    @Test fun t28_storePictures() {
+        importStore()
+        val title = tr("Karataş Feneri", "The Lamp at Harrow Point")
+        runBlocking {
+            val dao = app.db.dao()
+            dao.books().first().forEach { b ->
+                val p = when { b.title == title -> 0.42f; b.title.contains("en") && b.title.contains("Tr") -> 0.76f; else -> 0f }
+                if (p > 0) dao.update(b.copy(progress = p, lastOpenedAt = System.currentTimeMillis() - (p * 100000).toLong(), readingStatus = app.okur.data.ReadingStatus.READING))
+            }
+        }
+        waitFor("kitaplık") { said().any { it.contains(title) } }
+        screenshot("store-1")
+        openBook(title); waitReady(); goToChapter(tr("Son Vapur", "The Last Boat"))
+        SystemClock.sleep(2500); screenshot("store-2")
+        js("document.querySelector('#r1').click()"); waitFor("not") { exists("footnoteText") }; screenshot("store-3"); tag("footnoteClose").performClick()
+        waitFor("kapanma") { !exists("footnoteText") }
+        onView(0.45f, 0.62f); compose.waitForIdle()
+        if (!exists("quick")) showToolbar()
+        tag("quick").performClick(); waitFor("panel") { exists("chip:Night") }; tag("chip:Night").performClick(); screenshot("store-4"); device.pressBack()
+        SystemClock.sleep(1000)
+        if (exists("toc")) onView(0.5f)
+        SystemClock.sleep(800)
+        val view = web()!!; val at = IntArray(2).also { a -> onMain { view.getLocationOnScreen(a) } }
+        val x = at[0] + (view.width * .5f).toInt(); val y = at[1] + (view.height * .5f).toInt()
+        device.swipe(x, y, x, y, 120)
+        waitFor("seçim") { exists("selectionBar") }; SystemClock.sleep(2500); screenshot("store-5")
+    }
+
     private companion object { const val TITLE = "Test Kitabı: Şehir ve Işık" }
 }
 

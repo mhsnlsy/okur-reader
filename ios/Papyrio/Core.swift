@@ -21,6 +21,7 @@ final class Core: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessageH
         super.init()
         let c = WKWebViewConfiguration()
         c.setURLSchemeHandler(AppScheme.shared, forURLScheme: AppScheme.name)
+        c.userContentController.addUserScript(WKUserScript(source: "window.PAPYRIO_LANG = '\(L("tr", "en"))'", injectionTime: .atDocumentStart, forMainFrameOnly: false))
         c.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "papyrio")
         web = WKWebView(frame: CGRect(x: 0, y: 0, width: 2, height: 2), configuration: c)
         web.uiDelegate = self
@@ -58,7 +59,7 @@ final class Core: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessageH
         await whenReady()
         let json = String(data: try JSONSerialization.data(withJSONObject: args), encoding: .utf8)!
         let result = try await web.callAsyncJavaScript("return await globalThis.papyrio(name, args)", arguments: ["name": name, "args": json], in: nil, contentWorld: .page)
-        guard let text = result as? String else { throw CoreError(message: "Beklenmeyen yanıt: \(name)") }
+        guard let text = result as? String else { throw CoreError(message: L("Beklenmeyen yanıt: \(name)", "Unexpected response: \(name)")) }
         return Data(text.utf8)
     }
 
@@ -67,7 +68,7 @@ final class Core: NSObject, WKUIDelegate, WKNavigationDelegate, WKScriptMessageH
     func get<T: Decodable>(_ type: T.Type, _ name: String, _ args: Any...) async throws -> T {
         let r = try JSONDecoder().decode(Reply<T>.self, from: try await raw(name, args))
         if let e = r.error { throw CoreError(message: e) }
-        guard let v = r.value else { throw CoreError(message: "Boş yanıt: \(name)") }
+        guard let v = r.value else { throw CoreError(message: L("Boş yanıt: \(name)", "Empty response: \(name)")) }
         return v
     }
 
@@ -140,7 +141,7 @@ enum NativeOps {
         !path.split(separator: "/").contains("..") && [NSHomeDirectory(), dataDir.path, tempDir.path, Bundle.main.bundlePath].contains { path.hasPrefix($0) }
     }
     private static func file(_ m: [String: Any], _ key: String = "path") throws -> String {
-        guard let p = m[key] as? String, allowed(p) else { throw CoreError(message: "Geçersiz dosya yolu") }
+        guard let p = m[key] as? String, allowed(p) else { throw CoreError(message: L("Geçersiz dosya yolu", "Invalid file path")) }
         return p
     }
 
@@ -178,15 +179,15 @@ enum NativeOps {
         case "saveCover":
             guard let d = Data(base64Encoded: m["data"] as? String ?? ""), let img = UIImage(data: d) else { return false }
             return saveCover(img, to: try file(m))
-        default: throw CoreError(message: "Bilinmeyen işlem")
+        default: throw CoreError(message: L("Bilinmeyen işlem", "Unknown operation"))
         }
     }
 
     static func async(_ m: [String: Any]) async throws -> Any? {
         switch m["op"] as? String ?? "" {
         case "describePdf":
-            guard let doc = PDFDocument(url: URL(fileURLWithPath: try file(m))) else { throw CoreError(message: "PDF bozuk veya okunamıyor") }
-            if doc.isLocked { throw CoreError(message: "Parola korumalı PDF açılamıyor") }
+            guard let doc = PDFDocument(url: URL(fileURLWithPath: try file(m))) else { throw CoreError(message: L("PDF bozuk veya okunamıyor", "The PDF is damaged or can't be read")) }
+            if doc.isLocked { throw CoreError(message: L("Parola korumalı PDF açılamıyor", "Password-protected PDFs can't be opened")) }
             let a = doc.documentAttributes ?? [:]
             return ["pages": doc.pageCount, "title": a[PDFDocumentAttribute.titleAttribute] as? String ?? "", "author": a[PDFDocumentAttribute.authorAttribute] as? String ?? ""]
         case "pdfCover":
@@ -198,7 +199,7 @@ enum NativeOps {
         case "download":
             let (tmp, r) = try await URLSession.shared.download(for: try request(m))
             let code = (r as? HTTPURLResponse)?.statusCode ?? 0
-            guard (200..<300).contains(code) else { throw CoreError(message: "İndirme başarısız (\(code))") }
+            guard (200..<300).contains(code) else { throw CoreError(message: L("İndirme başarısız (\(code))", "Download failed (\(code))")) }
             let dest = try file(m)
             try? FileManager.default.removeItem(atPath: dest)
             try FileManager.default.moveItem(at: tmp, to: URL(fileURLWithPath: dest))
@@ -212,12 +213,12 @@ enum NativeOps {
         case "grEval": return try await GoodreadsBrowser.shared.eval(m["script"] as? String ?? "")
         case "grClose": GoodreadsBrowser.shared.close(); return nil
         case "grClear": await GoodreadsBrowser.shared.clear(); return nil
-        default: throw CoreError(message: "Bilinmeyen işlem")
+        default: throw CoreError(message: L("Bilinmeyen işlem", "Unknown operation"))
         }
     }
 
     private static func request(_ m: [String: Any]) throws -> URLRequest {
-        guard let u = URL(string: m["url"] as? String ?? ""), u.scheme == "https" else { throw CoreError(message: "Geçersiz adres") }
+        guard let u = URL(string: m["url"] as? String ?? ""), u.scheme == "https" else { throw CoreError(message: L("Geçersiz adres", "Invalid address")) }
         var r = URLRequest(url: u, timeoutInterval: 60)
         r.httpMethod = m["method"] as? String ?? "GET"
         (m["headers"] as? [String: String] ?? [:]).forEach { r.setValue($0.value, forHTTPHeaderField: $0.key) }
