@@ -602,7 +602,7 @@ class DeviceTest {
         SystemClock.sleep(1000)
         // a word and its meaning: an English book, read with the dictionary of the phone's language
         if (turkish) {
-            while (web() != null) { device.pressBack(); SystemClock.sleep(1200) }
+            menu(true); tag("back").performClick(); waitFor("kitaplık") { web() == null }
             val f = File(app.cacheDir, "store-en.epub")
             instrumentation.context.assets.open("store/en/1.epub").use { input -> f.outputStream().use { input.copyTo(it) } }
             runBlocking { app.library.import(listOf(Uri.fromFile(f))) }

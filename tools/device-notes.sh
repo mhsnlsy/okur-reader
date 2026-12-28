@@ -9,10 +9,10 @@ APP=app.papyrio.reader; RUN="$APP.test/androidx.test.runner.AndroidJUnitRunner";
 pictures() { mkdir -p "shots/$1"; adb pull /sdcard/Android/data/$APP/files/. "shots/$1/" || true; adb shell rm -f "/sdcard/Android/data/$APP/files/*.png"; }
 # Turkish: the phone's per-app language setting; then English, the language of the emulator
 adb shell cmd locale set-app-locales $APP --locales tr
-adb shell am instrument -w -e class $T#t01_epubOpens,$T#t13_colors,$T#t25_notesOpenOverThePage,$T#t26_topOpensTheMenu,$T#t27_languageOfThePhone,$T#t28_storePictures $RUN | tee result-tr.txt
+timeout 900 adb shell am instrument -w -e class $T#t01_epubOpens,$T#t13_colors,$T#t25_notesOpenOverThePage,$T#t26_topOpensTheMenu,$T#t27_languageOfThePhone,$T#t28_storePictures $RUN | tee result-tr.txt
 pictures tr
 adb shell cmd locale set-app-locales $APP --locales en
-adb shell am instrument -w -e class $T#t27_languageOfThePhone,$T#t28_storePictures $RUN | tee result-en.txt
+timeout 900 adb shell am instrument -w -e class $T#t27_languageOfThePhone,$T#t28_storePictures $RUN | tee result-en.txt
 pictures en
 for L in tr en; do for F in shots/$L/*.png; do mv "$F" "shots/$L-$(basename "$F")"; done; done; ls shots
 grep -q "^OK (" result-tr.txt && grep -q "^OK (" result-en.txt
