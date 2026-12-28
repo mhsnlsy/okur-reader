@@ -128,7 +128,7 @@ final class PapyrioUITests: XCTestCase {
         for name in ["Test Kitabı", "PDF Deneme"] {
             book(name).tap(); waitIndicator(); wait(3); touch(0.9); wait(2)
             let before = indicator.components(separatedBy: " /")[0]
-            for y in [0.035, 0.075, 0.12, 0.17] { for x in [0.06, 0.5, 0.94] {
+            for y in [0.035, 0.075, 0.12, 0.17] { for x in [0.06, y < 0.06 ? 0.25 : 0.5, 0.94] {   // the middle of the very top is the camera
                 touch(x, y)
                 XCTAssertTrue(app.buttons["Görünüm"].waitForExistence(timeout: 3), "\(name): menü açılmadı \(x),\(y)")
                 XCTAssertEqual(before, indicator.components(separatedBy: " /")[0], "\(name): sayfa değişti \(x),\(y)")
