@@ -40,6 +40,7 @@ jobs:
             [ -z "$ID" ] && { echo "no simulator for $KIND"; xcrun simctl list devices available | head -40; continue; }
             NAME=$(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//; s/^ *//; s/ /-/g'); echo "== $NAME"
             mkdir -p "/tmp/shots/$NAME"
+            xcrun simctl shutdown all || true; xcrun simctl bootstatus "$ID" -b > /dev/null; sleep 20   # a simulator that is still starting refuses the tests
             TEST_RUNNER_SAMPLES=/tmp/samples TEST_RUNNER_STORE_EN=/tmp/store-en TEST_RUNNER_STORE_TR=/tmp/store-tr TEST_RUNNER_SHOTS="/tmp/shots/$NAME" TEST_RUNNER_TITLES="Eski Biçim|MOBI|PDF Deneme|Düz metin" \
               xcodebuild test -project Papyrio.xcodeproj -scheme Papyrio -destination "id=$ID" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO > /tmp/test.log 2>&1 || STATUS=1
             grep -E "error:|Test Case.*(passed|failed)|core .* failed|TEST (SUCC|FAIL)|crash" /tmp/test.log | sort -u | head -60
