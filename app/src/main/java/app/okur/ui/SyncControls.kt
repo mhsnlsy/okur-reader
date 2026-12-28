@@ -1,5 +1,6 @@
 package app.okur.ui
 
+import app.okur.engine.uiLocale
 import app.okur.engine.tr
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -85,7 +86,7 @@ fun SyncControls(app: OkurApp) {
                 Button({ app.sync.setDeviceName(name); app.scope.launch { runCatching { app.sync.run() }.onFailure { Toast.makeText(context, it.message ?: tr("Eşitleme olmadı", "Sync failed"), Toast.LENGTH_LONG).show() } } }, enabled = !info.running) {
                     Text(if (info.running) tr("Eşitleniyor…", "Syncing…") else tr("Şimdi eşitle", "Sync now"))
                 }
-                if (info.last > 0) Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, app.okur.engine.uiLocale).format(Date(info.last)), style = MaterialTheme.typography.bodySmall)
+                if (info.last > 0) Text(DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, uiLocale).format(Date(info.last)), style = MaterialTheme.typography.bodySmall)
             }
             if (info.result.isNotEmpty()) Text(info.result, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }

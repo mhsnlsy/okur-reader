@@ -1,5 +1,6 @@
 package app.okur.reader
 
+import app.okur.engine.uiLocale
 import app.okur.engine.tr
 import android.content.Context
 import android.content.Intent
@@ -77,17 +78,17 @@ fun SpeechSettingsDialog(speech: Speech, rate: Float, onRate: (Float) -> Unit, o
                     val langs = cat.languages()
                     var menu by remember { mutableStateOf(false) }
                     Box {
-                        OutlinedButton({ menu = true }) { Text(if (language.isEmpty()) tr("Dil seç", "Choose language") else Locale.forLanguageTag(language).getDisplayName(app.okur.engine.uiLocale)) }
+                        OutlinedButton({ menu = true }) { Text(if (language.isEmpty()) tr("Dil seç", "Choose language") else Locale.forLanguageTag(language).getDisplayName(uiLocale)) }
                         DropdownMenu(menu, { menu = false }) {
                             langs.forEach { l ->
-                                DropdownMenuItem({ Text(l.getDisplayName(app.okur.engine.uiLocale)) }, onClick = {
+                                DropdownMenuItem({ Text(l.getDisplayName(uiLocale)) }, onClick = {
                                     val tag = l.toLanguageTag(); language = tag; speech.prefs.setBookLanguage(speech.bookId, tag); menu = false; speech.reconfigure()
                                 })
                             }
                         }
                     }
                     if (language.isNotEmpty() && !cat.languageAvailable(language)) {
-                        Text(tr("Bu motorda ${Locale.forLanguageTag(language).getDisplayName(app.okur.engine.uiLocale)} sesi yüklü değil.", "This engine has no voice for ${Locale.forLanguageTag(language).getDisplayName(app.okur.engine.uiLocale)}."), color = MaterialTheme.colorScheme.error)
+                        Text(tr("Bu motorda ${Locale.forLanguageTag(language).getDisplayName(uiLocale)} sesi yüklü değil.", "This engine has no voice for ${Locale.forLanguageTag(language).getDisplayName(uiLocale)}."), color = MaterialTheme.colorScheme.error)
                         TextButton({ installVoiceData(context) }) { Text(tr("Ses verisini yükle", "Install voice data")) }
                     }
 
@@ -101,7 +102,7 @@ fun SpeechSettingsDialog(speech: Speech, rate: Float, onRate: (Float) -> Unit, o
                         ListItem(
                             headlineContent = { Text(v.name) },
                             supportingContent = { Text(listOfNotNull(
-                                v.locale.getDisplayName(app.okur.engine.uiLocale),
+                                v.locale.getDisplayName(uiLocale),
                                 if (v.isNetworkConnectionRequired) tr("internet gerekir", "needs internet") else tr("çevrimdışı", "offline"),
                                 if (missing) tr("indirilmesi gerekir", "needs to be downloaded") else null).joinToString(" · ")) },
                             leadingContent = { RadioButton(voiceName == v.name, { if (!missing) { voiceName = v.name; prefs.setVoice(language, v.name); speech.reconfigure() } }, enabled = !missing) },

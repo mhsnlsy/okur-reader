@@ -1,5 +1,6 @@
 package app.okur.ui
 
+import app.okur.engine.uiLocale
 import app.okur.engine.tr
 import android.graphics.BitmapFactory
 import android.util.LruCache
@@ -75,4 +76,4 @@ fun formatDuration(ms: Long): String {
     }
 }
 
-fun formatDate(ms: Long): String = if (ms <= 0) "—" else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, app.okur.engine.uiLocale).format(Date(ms))
+fun formatDate(ms: Long): String = if (ms <= 0) "—" else DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, uiLocale).format(Date(ms))

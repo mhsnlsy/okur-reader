@@ -1,5 +1,6 @@
 package app.okur.ui
 
+import app.okur.engine.uiLocale
 import app.okur.engine.tr
 import app.okur.engine.plural
 import androidx.compose.foundation.layout.*
@@ -96,7 +97,7 @@ fun StatsScreen(app: OkurApp, onBack: () -> Unit) {
         val days = (6 downTo 0).map { back ->
             val from = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -back) }.timeInMillis
             val to = (today.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -back + 1) }.timeInMillis
-            java.text.SimpleDateFormat("EEE", app.okur.engine.uiLocale).format(from) to history.filter { it.lastReadAt in from until to }.sumOf { it.readingTime }
+            java.text.SimpleDateFormat("EEE", uiLocale).format(from) to history.filter { it.lastReadAt in from until to }.sumOf { it.readingTime }
         }
         val top = days.maxOf { it.second }.coerceAtLeast(1)
         LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

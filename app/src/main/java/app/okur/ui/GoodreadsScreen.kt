@@ -1,5 +1,6 @@
 package app.okur.ui
 
+import app.okur.engine.uiLocale
 import app.okur.engine.tr
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
@@ -32,7 +33,7 @@ import java.text.DateFormat
 import java.util.Date
 
 private val tabs get() = listOf(tr("Tümü", "All") to "", tr("Okunacak", "To read") to "to-read", tr("Okunuyor", "Reading") to "currently-reading", tr("Okundu", "Read") to "read")
-private fun day(ms: Long) = DateFormat.getDateInstance(DateFormat.MEDIUM, app.okur.engine.uiLocale).format(Date(ms))
+private fun day(ms: Long) = DateFormat.getDateInstance(DateFormat.MEDIUM, uiLocale).format(Date(ms))
 
 /** The user's Goodreads shelves (public RSS), a library view of its own: these books are not in the Papyrio library. */
 @OptIn(ExperimentalMaterial3Api::class)
