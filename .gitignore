@@ -18,3 +18,6 @@ ios/Papyrio.xcodeproj/
 ios/Papyrio/Info.plist
 ios/Papyrio/Web/core.js
 ios/Payload/
+shots/
+shots.tgz
+result.txt

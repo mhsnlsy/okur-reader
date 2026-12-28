@@ -52,7 +52,7 @@ val lightAccent = Color(0xFF85652F)
 val darkAccent = Color(0xFFDDBB80)
 
 @Composable
-private fun rememberSerif(): FontFamily {
+fun rememberSerif(): FontFamily {
     val assets = LocalContext.current.assets
     return remember { FontFamily(Font("fonts/Literata-r.ttf", assets, FontWeight.Normal), Font("fonts/Literata-b.ttf", assets, FontWeight.Bold)) }
 }

@@ -65,6 +65,8 @@ abstract class ReaderController(context: Context) {
 
     /** x is the horizontal position of the tap as a fraction of the reading area. */
     fun tap(x: Float) {
+        // a touch beside the note only closes it
+        if (footnote != null) { footnote = null; return }
         if (selection != null) { clearSelection(); return }
         val tapTurns = config.reader.scrollType != ScrollType.SWIPE
         when {
@@ -84,6 +86,7 @@ abstract class ReaderController(context: Context) {
     fun turn(forward: Boolean) {
         if (turning) return
         turning = true
+        footnote = null
         turner.turn(root, forward, config.reader.effect, config.reader.speed.millis, config.reader.palette.background,
             perform = { ready -> move(forward) { moved -> if (moved) turnsSinceJump++; ready(moved) } }, finished = { turning = false })
     }

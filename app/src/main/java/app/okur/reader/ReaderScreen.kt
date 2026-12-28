@@ -18,8 +18,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.CircleShape
@@ -259,6 +257,7 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
 
     BackHandler {
         when {
+            controller.footnote != null -> controller.footnote = null
             controller.selection != null -> controller.clearSelection()
             speech.active -> speech.stopAll()
             hit >= 0 -> { hit = -1; controller.clearSearchResult(); controller.goBack() }
@@ -407,6 +406,8 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                 }
             }
 
+            NoteCard(controller.footnote, config, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(bottomInsets())) { controller.footnote = null }
+
             when (panel) {
                 Panel.TOC -> ContentsSheet(app, controller, bookmarks, highlights, onEditHighlight = { controller.tappedHighlight = it }) { panel = Panel.NONE }
                 Panel.QUICK -> QuickPanel(app, controller is PdfController, config, session, pdfSettings, onAdvanced = { panel = Panel.ADVANCED }) { panel = Panel.NONE; chrome = false }
@@ -426,12 +427,6 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
     }
 
     if (jumping) position?.let { p -> PageDialog(p.page, p.pages, p.progress, { jumping = false }) { f -> jumping = false; controller.jumpSeek(f) } }
-    controller.footnote?.let { note ->
-        AlertDialog({ controller.footnote = null }, title = { Text("Dipnot") },
-            text = { Text(note.text, Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState())) },
-            confirmButton = { TextButton({ controller.footnote = null }) { Text("Kapat") } },
-            dismissButton = note.go?.let { go -> { TextButton(go) { Text("Notun yerine git") } } })
-    }
     controller.externalLink?.let { link ->
         AlertDialog({ controller.externalLink = null }, title = { Text("Dış bağlantı") }, text = { Text(link) },
             confirmButton = {

@@ -452,6 +452,46 @@ class DeviceTest {
         for (effect in 0..1) { val p = state("page"); onView(0.9f); waitFor("curl sayfa çevirme") { state("page") == p + 1 } }
     }
 
+    /** A note opens over the page and the book stays where it is; real touches, as with a finger. */
+    @Test fun t25_notesOpenOverThePage() {
+        openReflow("notes.epub", "Dipnot Denemesi")
+        SystemClock.sleep(2500)
+        val url = onMain { web()!!.url }
+        fun touch(id: String) {
+            val p = JSONArray(text("(function(){var r=document.getElementById('$id').getBoundingClientRect();return JSON.stringify([r.left+r.width/2,r.top+r.height/2])})()"))
+            val view = web()!!
+            val at = IntArray(2).also { a -> onMain { view.getLocationOnScreen(a) } }
+            val d = view.resources.displayMetrics.density
+            device.click((at[0] + p.getDouble(0) * d).toInt(), (at[1] + p.getDouble(1) * d).toInt())
+        }
+        fun open() = compose.onAllNodesWithTag("footnoteText").fetchSemanticsNodes().isNotEmpty()
+        val notes = mapOf("a1" to "Evliya Çelebi, Seyahatnâme, c. 1.", "a2" to "Bu notun iki paragrafı var.\nİkinci paragrafı da görünmeli.", "a5" to "Köşeli ayraçlı not.",
+            "a8" to "Paragraflar arasındaki çapa.", "a10" to "Tablodaki not.", "a12" to "Okuma sırasında olmayan dosyadaki not.")
+        for ((id, note) in notes) {
+            touch(id)
+            waitFor("not $id") { open() }
+            tag("footnoteText").assertTextEquals(note)
+            assertEquals("not sayfayı değiştirdi", url, onMain { web()!!.url })
+            assertEquals(0, state("page"))
+            if (id == "a2") screenshot("25-dipnot")
+            tag("footnoteClose").performClick()
+            waitFor("kapanma $id") { !open() }
+        }
+        // a touch on the page and the back key only close the note
+        touch("a3"); waitFor("not a3") { open() }
+        onView(0.9f); waitFor("dokununca kapanma") { !open() }
+        assertEquals(0, state("page"))
+        touch("a3"); waitFor("not a3") { open() }
+        device.pressBack(); waitFor("geri tuşuyla kapanma") { !open() }
+        assertEquals(url, onMain { web()!!.url })
+        // the note's own place, and ordinary links, still move the book
+        touch("a2"); waitFor("not a2") { open() }
+        tag("footnoteGo").performClick()
+        waitFor("notun yeri") { onMain { web()!!.url }!!.contains("notlar.xhtml") && js("window.MR && document.body.classList.contains('mr-on')") == "true" }
+        assertFalse(open())
+        screenshot("25-notun-yeri")
+    }
+
     private companion object { const val TITLE = "Test Kitabı: Şehir ve Işık" }
 }
 
