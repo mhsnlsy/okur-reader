@@ -228,7 +228,7 @@ fun LibraryScreen(app: OkurApp, settings: AppSettings, onOpen: (Long) -> Unit, o
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(tr("Açılışta son kitabı aç", "Open the last book at launch"), Modifier.weight(1f)); Switch(settings.openLastBook, { save(settings.copy(openLastBook = it)) })
             }
-            Text(tr("Papyrio ${app.packageManager.getPackageInfo(app.packageName, 0).versionName} · İnternet yalnızca Google, Goodreads ve çeviri için kullanılır. Çevrimdışı sözlük: FreeDict (GPL)", "Papyrio ${app.packageManager.getPackageInfo(app.packageName, 0).versionName} · The internet is used only for Google, Goodreads and translation. Offline dictionary: FreeDict (GPL)"),
+            Text(tr("Papyrio ${app.packageManager.getPackageInfo(app.packageName, 0).versionName} · İnternet yalnızca Google, Goodreads, çeviri ve kitap haritası için kullanılır. Çevrimdışı sözlük: FreeDict (GPL)", "Papyrio ${app.packageManager.getPackageInfo(app.packageName, 0).versionName} · The internet is used only for Google, Goodreads, translation and book maps. Offline dictionary: FreeDict (GPL)"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

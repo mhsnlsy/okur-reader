@@ -225,7 +225,7 @@ class ReflowController(
         val progress = if (atEnd) 1f else index.progress(chapter, offset)
         val here = "$chapter:$offset"
         val title = toc.lastOrNull { val (c, o) = parse(it.location); c < chapter || (c == chapter && o < maxOf(visibleEnd, offset + 1)) }?.title.orEmpty()
-        val p = Position(here, progress, before + page + 1, total, !exact, title, chapter, book.chapters.size)
+        val p = Position(here, progress, before + page + 1, total, !exact, title, chapter, book.chapters.size, "$chapter:${maxOf(visibleEnd, offset)}")
         position = p
         onPosition(p)
     }

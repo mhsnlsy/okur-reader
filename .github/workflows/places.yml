@@ -12,5 +12,9 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-      - run: ./gradlew :engine:test --tests '*PlacesTest*' -i 2>&1 | grep -E "PLACE|FAILED|BUILD|AssertionError|e: "
+      - name: Look the sample up
         env: { PLACES_LIVE: '1' }
+        run: |
+          ./gradlew :engine:test --tests '*PlacesTest*' -i > out.txt 2>&1 || STATUS=1
+          grep -E "PLACE |FAILED|BUILD|AssertionError|^e:" out.txt
+          exit ${STATUS:-0}

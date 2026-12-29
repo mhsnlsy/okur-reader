@@ -15,6 +15,8 @@ data class Position(
     val location: String, val progress: Float, val page: Int, val pages: Int,
     /** true while the total page count is still an estimate */
     val approximate: Boolean, val chapter: String, val chapterIndex: Int, val chapterCount: Int,
+    /** Where the visible page ends. */
+    val end: String = "",
 )
 data class TocItem(val title: String, val depth: Int, val location: String)
 data class SearchItem(val location: String, val before: String, val match: String, val after: String, val label: String)

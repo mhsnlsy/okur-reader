@@ -135,7 +135,7 @@ fun ReaderScreen(app: OkurApp, id: Long, onBack: () -> Unit, onDetails: () -> Un
     }
 }
 
-private enum class Panel { NONE, TOC, QUICK, ADVANCED, SEARCH, INFO }
+private enum class Panel { NONE, TOC, QUICK, ADVANCED, SEARCH, INFO, MAP }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -180,6 +180,10 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                 val old = dao.book(book.id) ?: return@launch
                 val status = if (p.progress >= 0.999f || old.readingStatus == ReadingStatus.FINISHED) ReadingStatus.FINISHED else ReadingStatus.READING
                 dao.savePosition(book.id, p.location, p.progress, p.page, p.pages, System.currentTimeMillis(), status)
+                if (controller is ReflowController && p.end.isNotEmpty()) {
+                    val reach = app.okur.engine.places.Reach.next(controller.index.starts, old.reach, p.location, p.end, controller.turnsSinceJump)
+                    if (reach != old.reach) dao.setReach(book.id, reach)
+                }
             }
         }
     }
@@ -192,6 +196,8 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
             controller.clearSelection()
         }
     }
+    // a search for places that was cut short goes on as soon as the book is open again
+    LaunchedEffect(controller) { if (book.fileType == FileType.EPUB && controller is ReflowController) app.places.resume(book, controller.index) }
     LaunchedEffect(highlights) { controller.setHighlights(highlights) }
     LaunchedEffect(appSettings.speechRate) { speech.rate = appSettings.speechRate }
 
@@ -294,7 +300,8 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                         chrome = false
                         if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                         speech.start()
-                    }, onContents = { panel = Panel.TOC },
+                    }, onMap = if (book.fileType == FileType.EPUB && controller is ReflowController) ({ panel = Panel.MAP; chrome = false }) else null,
+                    onContents = { panel = Panel.TOC },
                     onSettings = { panel = Panel.QUICK }, onInfo = { panel = Panel.INFO }, onSearch = { panel = Panel.SEARCH },
                     onBookmark = {
                         if (here != null) app.scope.launch { dao.delete(here) }
@@ -421,6 +428,9 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                 Panel.SEARCH -> SearchPanel(controller, query, { query = it }, hits, { hits = it }, onPick = { i ->
                     hit = i; panel = Panel.NONE; chrome = false; controller.jumpToResult(hits[i])
                 }) { panel = Panel.NONE }
+                Panel.MAP -> (controller as? ReflowController)?.let { c ->
+                    BookMapScreen(app, book, c, dark = paperDark, onClose = { panel = Panel.NONE }) { at -> panel = Panel.NONE; chrome = false; c.jumpTo(at) }
+                }
                 Panel.INFO -> {
                     BackHandler { panel = Panel.NONE }
                     BookDetailScreen(app, book.id, onBack = {

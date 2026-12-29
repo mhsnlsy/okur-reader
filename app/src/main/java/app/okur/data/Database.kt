@@ -36,6 +36,8 @@ data class Book(
     val identifier: String = "",
     /** Links already followed, one per line. */
     val visited: String = "",
+    /** The end of what has been read, "chapter:offset"; the map of the book shows nothing beyond it. */
+    @ColumnInfo(defaultValue = "") val reach: String = "",
 )
 
 private const val BOOK = "bookId"
@@ -53,6 +55,21 @@ data class Highlight(
 /** One row per reading session. */
 @Entity(tableName = "reading_history", foreignKeys = [ForeignKey(Book::class, ["id"], [BOOK], onDelete = ForeignKey.CASCADE)], indices = [Index(BOOK)])
 data class ReadingHistory(@PrimaryKey(autoGenerate = true) val id: Long = 0, val bookId: Long, val lastPosition: String, val readingTime: Long, val lastReadAt: Long)
+
+/**
+ * A place named in a book. [mentions] holds every "chapter:offset", the first one first. What the reader changed ([user]) or removed ([hidden])
+ * survives a new scan: the scan never touches such a row, and [key] keeps it from bringing the place back.
+ */
+@Entity(tableName = "places", foreignKeys = [ForeignKey(Book::class, ["id"], [BOOK], onDelete = ForeignKey.CASCADE)], indices = [Index(BOOK)])
+data class BookPlace(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0, val bookId: Long, val key: String, val name: String, val kind: String,
+    val lat: Double?, val lon: Double?, val status: String, val about: String, val mentions: String, val sentence: String,
+    val user: Boolean = false, val hidden: Boolean = false,
+)
+
+/** How far the search for the places of a book has come. [state]: "running", "done", or "offline" when names are still waiting for a connection. */
+@Entity(tableName = "place_scans", foreignKeys = [ForeignKey(Book::class, ["id"], [BOOK], onDelete = ForeignKey.CASCADE)])
+data class PlaceScan(@PrimaryKey val bookId: Long, val version: Int, val state: String, val at: Long)
 
 /** Reading settings that belong to one book only. */
 @Entity(tableName = "book_settings", foreignKeys = [ForeignKey(Book::class, ["id"], [BOOK], onDelete = ForeignKey.CASCADE)])
@@ -91,6 +108,17 @@ interface LibraryDao {
     @Query("UPDATE books SET lastOpenedAt = :at WHERE id = :id") suspend fun touch(id: Long, at: Long)
     @Query("UPDATE books SET readingStatus = :status WHERE id = :id") suspend fun setStatus(id: Long, status: ReadingStatus)
     @Query("UPDATE books SET visited = :visited WHERE id = :id") suspend fun setVisited(id: Long, visited: String)
+
+    @Query("UPDATE books SET reach = :reach WHERE id = :id") suspend fun setReach(id: Long, reach: String)
+    @Query("SELECT * FROM places WHERE bookId = :id") fun places(id: Long): Flow<List<BookPlace>>
+    @Query("SELECT * FROM places WHERE bookId = :id") suspend fun placesNow(id: Long): List<BookPlace>
+    @Insert suspend fun insert(p: BookPlace): Long
+    @Update suspend fun update(p: BookPlace)
+    @Query("DELETE FROM places WHERE bookId = :id AND user = 0 AND hidden = 0") suspend fun clearFoundPlaces(id: Long)
+    @Transaction suspend fun replaceFoundPlaces(id: Long, list: List<BookPlace>) { clearFoundPlaces(id); list.forEach { insert(it) } }
+    @Query("SELECT * FROM place_scans WHERE bookId = :id") fun placeScan(id: Long): Flow<PlaceScan?>
+    @Query("SELECT * FROM place_scans WHERE bookId = :id") suspend fun placeScanNow(id: Long): PlaceScan?
+    @Upsert suspend fun setPlaceScan(s: PlaceScan)
 
     @Query("SELECT * FROM bookmarks WHERE bookId = :id ORDER BY createdAt DESC") fun bookmarks(id: Long): Flow<List<Bookmark>>
     @Insert suspend fun insert(b: Bookmark): Long
@@ -160,8 +188,8 @@ fun app.okur.engine.GoodreadsRss.Stored.entity(now: Long) = item.let {
 
 /** Schema changes need a Migration here; exported schemas are kept in app/schemas. */
 @Database(
-    entities = [Book::class, Bookmark::class, Highlight::class, ReadingHistory::class, BookSettings::class, ThemeProfile::class, Shelf::class, BookShelf::class, GoodreadsBook::class, VocabEntry::class],
-    version = 3, exportSchema = true, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3)],
+    entities = [Book::class, Bookmark::class, Highlight::class, ReadingHistory::class, BookSettings::class, ThemeProfile::class, Shelf::class, BookShelf::class, GoodreadsBook::class, VocabEntry::class, BookPlace::class, PlaceScan::class],
+    version = 4, exportSchema = true, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): LibraryDao

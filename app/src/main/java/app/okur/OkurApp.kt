@@ -19,6 +19,7 @@ class OkurApp : Application() {
     val fonts by lazy { FontStore(this) }
     val library by lazy { Library(this, db) }
     val sync by lazy { app.okur.data.Sync(this) }
+    val places by lazy { app.okur.data.BookPlaces(this) }
     val goodreads by lazy { app.okur.data.Goodreads(this) }
 
     override fun onCreate() {

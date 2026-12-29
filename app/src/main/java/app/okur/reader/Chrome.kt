@@ -33,7 +33,7 @@ private fun Action(icon: ImageVector, label: String, tag: String, onClick: () ->
 @Composable
 fun ReaderTopPanel(
     title: String, author: String, bookmarked: Boolean, brightness: Float, systemBrightness: Boolean,
-    onBack: () -> Unit, onSpeak: () -> Unit, onContents: () -> Unit, onSettings: () -> Unit, onInfo: () -> Unit, onSearch: () -> Unit,
+    onBack: () -> Unit, onSpeak: () -> Unit, onMap: (() -> Unit)?, onContents: () -> Unit, onSettings: () -> Unit, onInfo: () -> Unit, onSearch: () -> Unit,
     onBookmark: () -> Unit, onBrightness: (Float) -> Unit, onBrightnessDone: () -> Unit, onSystemBrightness: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -42,6 +42,7 @@ fun ReaderTopPanel(
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Action(Icons.AutoMirrored.Filled.ArrowBack, tr("Geri", "Back"), "back", onBack)
                 Spacer(Modifier.weight(1f))
+                if (onMap != null) Action(Icons.Outlined.Map, tr("Harita", "Map"), "map", onMap)
                 Action(Icons.AutoMirrored.Outlined.VolumeUp, tr("Sesli okuma", "Read aloud"), "tts", onSpeak)
                 Action(Icons.AutoMirrored.Outlined.FormatListBulleted, tr("İçindekiler", "Contents"), "toc", onContents)
                 Action(Icons.Outlined.Settings, tr("Okuma ayarları", "Reading settings"), "quick", onSettings)
