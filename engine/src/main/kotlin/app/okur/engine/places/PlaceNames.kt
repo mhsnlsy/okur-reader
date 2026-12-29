@@ -13,6 +13,8 @@ enum class PlaceKind(val english: String, private val text: () -> String) {
     WORSHIP("Temple", { tr("İbadet yeri", "Place of worship") }), LANDMARK("", { tr("Yapı", "Landmark") }), MOUNTAIN("Mount", { tr("Dağ", "Mountain") }),
     WATER("River", { tr("Su", "Water") }), ISLAND("Island", { tr("Ada", "Island") }), PLACE("", { tr("Yer", "Place") });
     val label get() = text()
+    /** A business or an institution. The map is about towns, districts, streets and the land; these are never looked up or shown by themselves. */
+    val isVenue get() = this in setOf(SCHOOL, HOSPITAL, CAFE, HOTEL, CULTURE, SHOP, WORSHIP)
 }
 
 object PlaceNames {

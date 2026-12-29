@@ -57,6 +57,16 @@ class PlacesTest {
         assertNull("the poet, not the town: " + found["Racine"]?.let { "${it.lat} ${it.status} ${it.sourceId}" }, found["Racine"])
     }
 
+    /** The map is about districts and streets, not about businesses. */
+    @Test fun noVenues() {
+        val asked = ArrayList<String>()
+        val source = object : PlaceSource { override fun search(name: String, language: String, near: Pair<Double, Double>?): List<Option> { asked += name; return if (name == "Tokyo") listOf(Option("1", "Tokyo", listOf("Tokyo"), 35.7, 139.7, "", 300, PlaceKind.CITY)) else if (name == "Lark") listOf(Option("2", "Lark", listOf("Lark"), 35.7, 139.7, "", 30, PlaceKind.CAFE)) else emptyList() } }
+        val t = "Tokyo'da yaşardık. Kadife Kafesi'nde oturduk, Mavi Oteli'nde kaldık, Lark'ta içtik. Güneş Sokağı'nda yürüdük."
+        val f = PlaceResolver(source, source, true, starts(listOf(t))).resolve(find(t))
+        assertEquals(listOf("Tokyo", "Güneş Sokağı"), f.filter { it.name != "Lark" }.map { it.name }); assertTrue(f.none { it.name == "Lark" && it.lat != null })
+        assertTrue(asked.none { "Kafe" in it || "Cafe" in it || "Otel" in it || "Hotel" in it })
+    }
+
     /** A far namesake is no answer, and what the world knows as something else is no place. */
     @Test fun ratherUnknownThanWrong() {
         fun o(id: String, name: String, lat: Double, lon: Double, fame: Int, k: PlaceKind = PlaceKind.CITY) = Option(id, name, listOf(name), lat, lon, "", fame, k)
@@ -84,7 +94,7 @@ class PlacesTest {
         fun solve(t: String) = PlaceFinder(listOf(t)).find().let { PlaceResolver(source, source, true, starts(listOf(t))).resolve(it) }.associateBy { it.name }
         assertEquals(42.37, solve("Boston'da otururduk, Salem'e giderdik. Boston'da kar vardı. Ablam Cambridge'de okurdu.")["Cambridge"]!!.lat!!, 0.01)
         assertEquals(52.2, solve("London'da otururduk, Oxford'a giderdik. London'da kar vardı. Ablam Cambridge'de okurdu.")["Cambridge"]!!.lat!!, 0.01)
-        val lost = solve("London'da otururduk. Kadife Kafesi'nde buluştuk.")["Kadife Kafesi"]!!
+        val lost = solve("London'da otururduk. Kadife Sokağı'nda buluştuk.")["Kadife Sokağı"]!!
         assertEquals(PlaceStatus.UNKNOWN, lost.status); assertNull(lost.lat)
     }
 
@@ -132,6 +142,7 @@ class PlacesTest {
             val k = PlaceNames.key(name)
             val p = found.firstOrNull { PlaceNames.key(it.name) == k || it.mentions.any { m -> PlaceNames.key(texts[m.chapter].substring(m.start, m.end)) == k } }
             if (p != null) used += p.key
+            if (lat == "x") { if (p == null) right++ else wrong++; println("PLACE ${if (p == null) "ok" else "WRONG"}\t$name (no venue)"); continue }
             val d = if (p?.lat != null && lat != "-") PlaceResolver.km(p.lat!!, p.lon!!, lat.toDouble(), lon.toDouble()) else null
             val state = when { p == null -> { missed++; "MISSED" }; lat == "-" -> if (p.lat == null) { right++; "ok" } else { wrong++; "WRONG" }; d == null -> { missed++; "NO POINT" }; d <= km.toDouble() -> { right++; "ok" }; else -> { wrong++; "WRONG" } }
             println("PLACE $state\t$name\t${p?.status}\t${p?.lat},${p?.lon}\t${d?.let { "%.1f km".format(it) }}\t${p?.sourceId} ${p?.about}")

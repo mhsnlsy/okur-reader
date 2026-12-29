@@ -25,6 +25,7 @@ Depo → Settings → Secrets and variables → Actions içine: `OKUR_KEYSTORE_B
 
 ## Kitabın haritası (1.20.0, Android, EPUB)
 Kitapta geçen yerler `engine/.../places` içinde bulunur ve ekrana bağlı değildir. `PlaceFinder` adları metinden telefonda ayıklar, `PlaceResolver` konumları seçer, `PlaceSources` yalnızca yer adını Wikidata'ya, orada yoksa OpenStreetMap'e (Photon, yanıt vermezse Nominatim) sorar. Harita sayfası `app/src/main/assets/map` (MapLibre, OpenFreeMap) `reader.js` gibi ortaktır; Mac ve iPhone aynı sayfayı kullanabilir. Kurallar iki dilde yazılacaksa `samples/places` ortak sınama verisidir.
+- Harita şehir, semt, mahalle, sokak, istasyon, park ve doğal yerleri gösterir. Kafe, otel, mağaza, okul, hastane, müze ve ibadet yeri aranmaz (`PlaceKind.isVenue`).
 - Arama, bir kitabın haritası ilk açıldığında başlar. `Reach` okunan yeri izler: ileri atlamak yer göstermez, oradan 5 sayfa okumak gösterir.
 - Kullanıcının düzelttiği, eklediği veya sildiği yere yeniden arama dokunmaz.
 - Gerçek servislerle ölçüm: `.github/workflows/places.yml`. Nominatim saniyede en çok 1 istek kabul eder ve bu sınır bütün kullanıcıların toplamı içindir; uygulama yaygınlaşırsa kendi arama sunucusu gerekir.

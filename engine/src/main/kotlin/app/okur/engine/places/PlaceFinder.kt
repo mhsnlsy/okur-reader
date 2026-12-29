@@ -87,7 +87,7 @@ class PlaceFinder(private val texts: List<String>) {
             }
             var from = i
             // a sentence begins with a capital whatever its word is
-            while (from <= j && (!w[from].capital || w[from].folded in STOP || w[from].first && w[from].suffix.isEmpty() && w[from].folded in small && w[from].folded !in capitalInside)) from++
+            while (from <= j && (!w[from].capital || w[from].folded in STOP || w[from].first && !(from + 1 == j && w[j].capital && PlaceNames.cueAfter(w[j].base, w[j].suffix) != null) && w[from].suffix.isEmpty() && w[from].folded in small && w[from].folded !in capitalInside)) from++
             var to = j
             while (to >= from && w[to].folded in STOP) to--
             if (from <= to) add(chapter, w, from, to, found)

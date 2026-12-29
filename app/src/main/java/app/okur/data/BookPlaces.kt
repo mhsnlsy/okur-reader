@@ -160,7 +160,7 @@ class BookPlaces(private val app: OkurApp) {
 
     companion object {
         /** Raised when the finder improves enough to search every book again; the reader's own changes stay. */
-        const val VERSION = 3
+        const val VERSION = 4
         private val AGENT = "PapyrioReader/${BuildConfig.VERSION_NAME} (Android; https://github.com/mhsnlsy/okur-reader)"
     }
 }
