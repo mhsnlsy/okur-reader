@@ -2,7 +2,7 @@
    Map: MapLibre; background: OpenFreeMap (OpenStreetMap data). Events go to OkurBridge.onEvent as JSON. */
 (function () {
   'use strict';
-  var map = null, ready = false, places = [], selected = null, wantFit = false, colors = {}, failed = false;
+  var map = null, ready = false, places = [], selected = null, wantFit = false, colors = {}, failed = false, style = null;
 
   function emit(type, data) {
     var m = data || {}; m.type = type;
@@ -63,8 +63,9 @@
       document.documentElement.style.setProperty('--paper', colors.paper);
       document.documentElement.style.setProperty('--accent', colors.accent);
       if (o.warm) document.getElementById('map').className = 'dim';
+      style = o.style || 'https://tiles.openfreemap.org/styles/' + (o.dark ? 'dark' : 'positron');
       try {
-        map = new maplibregl.Map({ container: 'map', style: o.style || 'https://tiles.openfreemap.org/styles/' + (o.dark ? 'dark' : 'positron'),
+        map = new maplibregl.Map({ container: 'map', style: style,
           center: [20, 30], zoom: 1, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, fadeDuration: 100 });
       } catch (e) { emit('failed', { why: String(e) }); return; }
       map.touchZoomRotate.disableRotation();
@@ -90,7 +91,7 @@
     center: function () { var c = map.getCenter(); return JSON.stringify([c.lat, c.lng]); },
     /** For tests: which names are drawn right now, with their boxes. */
     drawn: function () { return JSON.stringify(ready ? map.queryRenderedFeatures({ layers: ['book-names'] }).map(function (f) { return f.properties.name; }) : []); },
-    again: function () { if (!ready && map) { failed = false; map.setStyle(map.__style || 'https://tiles.openfreemap.org/styles/positron'); } }
+    again: function () { if (!ready && map) { failed = false; map.setStyle(style, { diff: false }); } }
   };
   emit('loaded');
 })();

@@ -617,6 +617,51 @@ class DeviceTest {
         waitFor("anlam") { exists("quickTranslation") }; screenshot("store-5")
     }
 
+    /** The map of a book, against the real services: what is read shows, the rest waits, corrections stay. */
+    @Test fun t29_bookMap() {
+        openReflow("places.epub", "Haritalı Hikâye")
+        fun mapWeb() = views().filterIsInstance<WebView>().firstOrNull { onMain { it.url }?.contains("/map/") == true }
+        fun mapJs(script: String): String {
+            val latch = CountDownLatch(1); var value = "null"
+            instrumentation.runOnMainSync { mapWeb()!!.evaluateJavascript(script) { value = it; latch.countDown() } }
+            assertTrue(latch.await(60, TimeUnit.SECONDS)); return value
+        }
+        val book = runBlocking { app.db.dao().books().first().single() }
+        fun places() = runBlocking { app.db.dao().placesNow(book.id) }
+        fun status() = compose.onNodeWithTag("mapStatus").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString()
+        fun openMap() { if (!exists("map")) showToolbar(); tag("map").performClick(); waitFor("harita") { exists("bookMap") } }
+        openMap(); SystemClock.sleep(4000); screenshot("29-map-searching")
+        waitFor("arama bitti", 300_000) { runBlocking { app.db.dao().placeScanNow(book.id) }?.state.let { it == "done" || it == "offline" } && app.places.running.value == null }
+        android.util.Log.i("PLACES", "scan=" + runBlocking { app.db.dao().placeScanNow(book.id) }?.state)
+        places().forEach { android.util.Log.i("PLACES", "${it.name} | ${it.status} | ${it.lat},${it.lon} | ${it.mentions} | ${it.about}") }
+        waitFor("harita çizildi") { mapJs("window.PM && PM.drawn().length > 4") == "true" }
+        screenshot("29-map-read")
+        val before = Regex("\\d+").find(status())!!.value.toInt()
+        assertTrue("okunmayan yerler gizli: ${status()}", before in 1 until places().size)
+        assertFalse("ileride geçen ad görünmüyor", mapJs("PM.drawn()").contains("Kad"))
+        tag("mapAll").performClick(); SystemClock.sleep(2500); screenshot("29-map-all")
+        // a place further on: to its page, and back again
+        tag("mapList").performClick(); waitFor("liste") { compose.onAllNodesWithText("Kobe").fetchSemanticsNodes().isNotEmpty() }
+        screenshot("29-map-list")
+        compose.onAllNodesWithText("Kobe").onLast().performScrollTo().performClick(); waitFor("kart") { exists("placeCard") }; SystemClock.sleep(1500); screenshot("29-map-card")
+        val reach = runBlocking { app.db.dao().book(book.id)!!.reach }
+        tag("placeGo").performClick(); waitFor("sayfa") { !exists("bookMap") && js("MR.text()").contains("Kobe") }
+        waitFor("geri dönüş") { exists("return") }; screenshot("29-map-page")
+        assertEquals("bakmak okumak değildir", reach, runBlocking { app.db.dao().book(book.id)!!.reach })
+        compose.onAllNodesWithText(tr("geri dön", "Back to page"), substring = true).onFirst().performClick(); waitFor("eski yer") { js("MR.text()").contains("Tokyo'da ya") }
+        // removing, and what the reader changed surviving a second search
+        val tokyo = places().first { it.name == "Tokyo" }; val ginza = places().first { it.name == "Ginza" }
+        runBlocking { app.places.hide(tokyo).join(); app.places.move(ginza, "Ginza", 10.0, 20.0, "", null).join() }
+        val index = TextIndex.build(app.library.openReflow(book))
+        app.places.start(book, index); waitFor("ikinci arama", 300_000) { app.places.running.value == null }
+        assertTrue(places().single { it.name == "Tokyo" }.hidden); assertEquals(10.0, places().single { it.name == "Ginza" }.lat!!, 0.001)
+        // adding by hand
+        openMap(); tag("mapAdd").performClick(); tag("placeField").performTextInput("Kadife Balık"); tag("placePick").performClick()
+        waitFor("artı") { exists("mapHere") }; SystemClock.sleep(1500); screenshot("29-map-pick"); tag("mapHere").performClick()
+        waitFor("eklendi") { places().any { it.name == "Kadife Balık" && it.user && it.sentence.contains("Selim") } }
+        SystemClock.sleep(1500); screenshot("29-map-added")
+    }
+
     private companion object { const val TITLE = "Test Kitabı: Şehir ve Işık" }
 }
 
