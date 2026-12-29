@@ -9,7 +9,11 @@ import java.net.URLEncoder
 @Serializable
 data class Option(
     val id: String, val name: String, val names: List<String>, val lat: Double, val lon: Double, val about: String, val fame: Int, val kind: PlaceKind,
-)
+) {
+    /** Long rivers and streets are sometimes known without a point; see [NOWHERE]. */
+    val placed get() = lat != NOWHERE
+    companion object { const val NOWHERE = 999.0 }
+}
 
 /** Answers "where is a place of this name?". Only the name itself is ever sent, never the text around it. */
 interface PlaceSource {
@@ -33,14 +37,16 @@ class Wikidata(private val fetch: Fetch) : PlaceSource {
         val pages = (o["query"] as? JsonObject)?.get("pages") as? JsonArray ?: return emptyList()
         return pages.mapNotNull { e ->
             val p = e.jsonObject
-            val at = (p["coordinates"] as? JsonArray)?.map { it.jsonObject }?.firstOrNull { (it["globe"]?.jsonPrimitive?.contentOrNull ?: "earth") == "earth" } ?: return@mapNotNull null
+            val at = (p["coordinates"] as? JsonArray)?.map { it.jsonObject }?.firstOrNull { (it["globe"]?.jsonPrimitive?.contentOrNull ?: "earth") == "earth" }
             val terms = p["entityterms"] as? JsonObject
             fun term(k: String) = (terms?.get(k) as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
             val shown = p["displaytext"]?.jsonPrimitive?.contentOrNull
             val about = term("description").firstOrNull().orEmpty()
+            val kind = PlaceNames.kindOf(about)
+            if (at == null && kind !in setOf(PlaceKind.WATER, PlaceKind.STREET, PlaceKind.MOUNTAIN, PlaceKind.PARK)) return@mapNotNull null
             Option("wd:" + p["title"]!!.jsonPrimitive.content, shown ?: term("label").firstOrNull() ?: name, (listOfNotNull(shown) + term("label") + term("alias")).distinct(),
-                at["lat"]!!.jsonPrimitive.double, at["lon"]!!.jsonPrimitive.double, about,
-                (p["pageprops"] as? JsonObject)?.get("wb-sitelinks")?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0, PlaceNames.kindOf(about))
+                at?.get("lat")?.jsonPrimitive?.double ?: Option.NOWHERE, at?.get("lon")?.jsonPrimitive?.double ?: Option.NOWHERE, about,
+                (p["pageprops"] as? JsonObject)?.get("wb-sitelinks")?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0, kind)
         }
     }
 }

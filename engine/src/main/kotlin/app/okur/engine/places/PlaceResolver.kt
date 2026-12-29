@@ -66,7 +66,11 @@ class PlaceResolver(
         val wordFree = PlaceNames.key(c.base)
         var failed = false
         for ((i, s) in spellings(c).withIndex()) {
-            val list = try { wiki.search(s, if (turkishBook) "tr" else "en") } catch (e: IOException) { failed = true; continue }
+            val language = if (turkishBook) "tr" else "en"
+            val list = try { wiki.search(s, language) } catch (e: IOException) {
+                // one bad moment of the connection should not cost a place
+                try { wiki.search(s, language) } catch (e: IOException) { failed = true; continue }
+            }
             val k = PlaceNames.key(s)
             for (o in list) {
                 seen.putIfAbsent(o.id, o)
@@ -85,7 +89,7 @@ class PlaceResolver(
 
     /** A name that can hardly mean anything else shows where the book is at that moment. */
     private fun anchor(a: Asked): Anchor? {
-        val e = a.options.filter { it.id in a.exact }.sortedByDescending { it.fame }
+        val e = a.options.filter { it.placed && it.id in a.exact }.sortedByDescending { it.fame }
         val best = e.firstOrNull() ?: return null
         if (best.fame < 5 || a.c.cueWord.isEmpty() && a.c.place < 1f && best.fame < 60) return null
         val rival = e.firstOrNull { km(it.lat, it.lon, best.lat, best.lon) > 40 }
@@ -116,8 +120,8 @@ class PlaceResolver(
     private fun choose(a: Asked, anchors: List<Anchor>, homes: List<Anchor>): FoundPlace? {
         val c = a.c
         val cued = c.cueWord.isNotEmpty()
-        val ranked = a.options.filter { it.id in a.exact && (!cued || it.kind == PlaceKind.PLACE || fits(c.kind!!, it.kind)) }.map { o ->
-            var s = ln(1.0 + o.fame) + closeness(c, o.lat, o.lon, anchors, homes)
+        val ranked = a.options.filter { it.placed && it.id in a.exact && (!cued || it.kind == PlaceKind.PLACE || fits(c.kind!!, it.kind)) }.map { o ->
+            var s = FAME * ln(1.0 + o.fame) + closeness(c, o.lat, o.lon, anchors, homes)
             if (c.kind != null) s += if (fits(c.kind, o.kind)) 2.0 else -1.5
             // a bare name is the town or the district, seldom the station or the school that carries it
             else s += if (o.kind in GROUND) 1.0 else if (o.kind == PlaceKind.PLACE) -0.5 else 0.0
@@ -127,10 +131,13 @@ class PlaceResolver(
         val rival = ranked.firstOrNull { km(it.first.lat, it.first.lon, best.lat, best.lon) > 30 }
         val near = closeness(c, best.lat, best.lon, anchors, homes)
         val evidence = c.place - c.person
+        // the one everybody means has no point here (Kyoto's Kamo River): the street map may have it, its small namesakes are wrong
+        if (cued && a.options.any { !it.placed && it.id in a.exact && fits(c.kind!!, it.kind) && it.fame > best.fame * 2 }) return null
+        if (cued && near == 0.0 && best.fame < 10) return null
         // a word with a capital that merely happens to be a village somewhere
         if (!cued && evidence < 1f && best.fame < 15 && near < 2) return null
         if (!cued && evidence < 0.5f && best.fame < 40 && near < 1) return null
-        val clear = rival == null || score - rival.second >= 1.0
+        val clear = rival == null || score - rival.second >= 1.2
         val trusted = near >= 1 || best.fame >= 25
         val sure = clear && trusted && (cued || evidence >= 0.4f || best.fame >= 60 || near >= 2)
         return place(c, best, if (sure) PlaceStatus.SURE else PlaceStatus.APPROX)
@@ -171,6 +178,8 @@ class PlaceResolver(
 
     companion object {
         const val MAX = 450
+        /** How much being known weighs against being close: Berlin stays in Germany even beside Boston, Cambridge does not stay in England. */
+        private const val FAME = 1.6
         private val GROUND = setOf(PlaceKind.CITY, PlaceKind.DISTRICT, PlaceKind.COUNTRY, PlaceKind.ISLAND)
         fun km(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double {
             val r = Math.PI / 180
