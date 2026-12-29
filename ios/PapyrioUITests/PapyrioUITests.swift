@@ -118,7 +118,8 @@ final class PapyrioUITests: XCTestCase {
         }
         web.links["2"].firstMatch.tap(); wait(1.5); press("Notun yerine git"); waitIndicator(before); wait(1.5); shot("51-notun-yeri")
         XCTAssertNotEqual(before, indicator, "notun yerine gidilmedi")
-        press("Önceki yere dön"); wait(2.5); XCTAssertEqual(before, indicator, "önceki yere dönülmedi")
+        press("Önceki yere dön"); for _ in 0..<10 where indicator != before { wait(1.5) }   // a busy machine needs longer to load the chapter
+        XCTAssertEqual(before, indicator, "önceki yere dönülmedi")
     }
 
     /// The whole upper part of the page opens the menu, also at its edges.
