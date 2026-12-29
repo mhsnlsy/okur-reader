@@ -216,7 +216,9 @@ object Reach {
 /** The sentence around a mention, short enough for a card. */
 object Sentences {
     fun around(text: String, start: Int, end: Int, limit: Int = 170): String {
-        fun stop(i: Int) = text[i] == '\n' || text[i] in ".!?…" && (i + 1 >= text.length || text[i + 1].isWhitespace() || text[i + 1] in "\"”»’")
+        fun stop(i: Int) = text[i] == '\n' || text[i] in ".!?…" && (i + 1 >= text.length || text[i + 1].isWhitespace() || text[i + 1].isUpperCase() || text[i + 1] in "\"”»’“«—–-") ||
+            // paragraphs follow each other without a space
+            text[i].isLowerCase() && i + 1 < text.length && text[i + 1].isUpperCase()
         var a = start.coerceIn(0, text.length); while (a > 0 && !stop(a - 1)) a--
         var b = end.coerceIn(a, text.length); while (b < text.length && !stop(b)) b++
         if (b < text.length && text[b] != '\n') b++

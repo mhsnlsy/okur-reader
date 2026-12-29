@@ -65,6 +65,8 @@ class MapPage(context: Context, private val setup: JSONObject, private val onEve
             cacheMode = if (Connectivity.online(context)) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_CACHE_ELSE_NETWORK
         }
         setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        // a page in a view that wraps its content has no height of its own
+        layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
         addJavascriptInterface(object {
             @JavascriptInterface fun onEvent(json: String) { main.post { runCatching { event(JSONObject(json)) } } }
         }, "OkurBridge")
@@ -94,7 +96,11 @@ class MapPage(context: Context, private val setup: JSONObject, private val onEve
         if (e.getString("type") == "loaded") { loaded = true; evaluateJavascript("PM.init($setup)", null); waiting.forEach { evaluateJavascript(it, null) }; waiting.clear() }
         else onEvent(e)
     }
-    fun run(script: String) { if (loaded) evaluateJavascript(script, null) else waiting += script }
+    fun run(script: String) {
+        if (Looper.myLooper() != Looper.getMainLooper()) { main.post { run(script) }; return }
+        if (loaded) evaluateJavascript(script, null) else waiting += script
+    }
+    fun close() { main.removeCallbacksAndMessages(null); loaded = false; destroy() }
     fun center(result: (Double, Double) -> Unit) = evaluateJavascript("PM.center()") { raw ->
         runCatching { JSONArray(JSONTokener(raw).nextValue() as String) }.getOrNull()?.let { result(it.getDouble(0), it.getDouble(1)) }
     }
@@ -143,7 +149,7 @@ fun BookMapScreen(app: OkurApp, book: Book, controller: ReflowController, dark: 
             }
         }
     }
-    DisposableEffect(Unit) { onDispose { page.destroy() } }
+    DisposableEffect(Unit) { onDispose { page.close() } }
     var fitted by remember { mutableIntStateOf(-1) }
     LaunchedEffect(shown) {
         val points = shown.filter { it.lat != null }

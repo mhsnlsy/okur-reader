@@ -68,6 +68,17 @@ class PlacesTest {
         assertTrue(Reach.covers(s, "1:300", 1, 299)); assertFalse(Reach.covers(s, "1:300", 1, 300)); assertFalse(Reach.covers(s, "1:300", 2, 0))
     }
 
+    /** The text of a chapter has no space between its paragraphs. */
+    @Test fun paragraphsRunTogether() {
+        val t = "İkinci BölümMina Kyoto'ya taşındı. Treni gördü.Kobe'de doğmuştu.\"Nara'daki geyikler\" dedi.Osaka'da DUGWatanabe bekledi."
+        val c = find(t)
+        assertTrue(wanted(c).toString(), wanted(c).containsAll(listOf("Kyoto", "Kobe", "Nara", "Osaka", "DUG")))
+        val m = c.first { it.name == "Kobe" }.mentions[0]
+        assertEquals("Kobe'de doğmuştu.", Sentences.around(t, m.start, m.end))
+        val k = c.first { it.name == "Kyoto" }.mentions[0]
+        assertEquals("Mina Kyoto'ya taşındı.", Sentences.around(t, k.start, k.end))
+    }
+
     @Test fun sentences() {
         val t = "İlk cümle. Sonra Şinjuku'da buluştuk! Üçüncü."
         val i = t.indexOf("Şinjuku")

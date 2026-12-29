@@ -43,7 +43,7 @@ class PlaceFinder(private val texts: List<String>) {
         var last = 0
         for (m in WORD.findAll(t)) {
             val gap = t.substring(last, m.range.first)
-            val first = out.isEmpty() || gap.any { it in ".!?…:\n\"“”«»—–•*" } && !(gap == ". " && out.last().base.length <= 2 && out.last().capital)
+            val first = out.isEmpty() || gap.isEmpty() || gap.any { it in ".!?…:\n\"“”«»—–•*" } && !(gap == ". " && out.last().base.length <= 2 && out.last().capital)
             out += Word(m.range.first, m.groups[1]!!.range.last + 1, m.groupValues[1], PlaceNames.fold(m.groupValues[2]), first, gap)
             last = m.range.last + 1
         }
@@ -137,7 +137,8 @@ class PlaceFinder(private val texts: List<String>) {
     private fun String.starts(stems: List<String>) = stems.any { this.startsWith(it) }
 
     companion object {
-        private val WORD = Regex("(\\p{L}[\\p{L}\\p{M}\\p{Nd}]*)(?:['’‘ʼ`´](\\p{Ll}+))?")
+        // the text runs on from one paragraph to the next without a space ("...geldi.Kobe", "BölümMina"), so a capital inside a word begins another one
+        private val WORD = Regex("((?:Mc|Mac(?=\\p{Lu}))?\\p{L}(?:[\\p{Ll}\\p{M}\\p{Nd}]+|[\\p{Lu}\\p{Nd}]+(?!\\p{Ll}))?)(?:['’‘ʼ`´](\\p{Ll}+))?")
         private fun set(s: String) = s.split(' ').map(PlaceNames::fold).toSet()
         private fun stems(s: String) = s.split(' ').map(PlaceNames::fold)
         private val JOIN = setOf("de", "la", "le", "du", "des", "of", "the", "del", "di", "da", "von", "der", "van", "am", "en", "sur")
