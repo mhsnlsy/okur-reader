@@ -1,0 +1,167 @@
+package app.okur.engine.places
+
+/** Where a name stands in the book, as in every other location of the app: chapter and offsets of [app.okur.engine.TextIndex]. */
+data class Mention(val chapter: Int, val start: Int, val end: Int)
+
+/** A name that may be a place. [place] and [person] add up what the sentences around it say. */
+class Candidate(val key: String, val base: String, val name: String, val kind: PlaceKind?, val cueWord: String) {
+    val mentions = ArrayList<Mention>()
+    var place = 0f
+    var person = 0f
+    /** Somebody rather than somewhere. */
+    val isPerson get() = kind == null && person >= 1.5f && person > place * 1.2f
+}
+
+/**
+ * Finds names of places in the text itself, on the device. Nothing is looked up here: capital letters, endings ("'da", "'daki"), words such as
+ * "istasyonu" and the verbs around a name decide what is worth asking about.
+ */
+class PlaceFinder(private val texts: List<String>) {
+    private class Word(val start: Int, val end: Int, val base: String, val suffix: String, val first: Boolean, val gap: String) {
+        val capital get() = base[0].isUpperCase()
+        val folded = PlaceNames.fold(base)
+    }
+    private val capitalInside = HashSet<String>()
+    /** Words the book also writes small, on top of the usual beginnings of sentences. */
+    private val small = HashSet(BEGINNINGS)
+
+    fun find(): List<Candidate> {
+        val chapters = texts.map(::words)
+        for (list in chapters) for (w in list) if (!w.capital) small += w.folded else if (!w.first) capitalInside += w.folded
+        val found = LinkedHashMap<String, Candidate>()
+        chapters.forEachIndexed { c, list -> scan(c, list, found) }
+        // what is said about "Şinjuku" also helps "Şinjuku istasyonu", and a full name tells who its parts are
+        val people = found.values.filter { it.isPerson }.flatMap { it.key.split(' ') }.toSet()
+        for (x in found.values) if (x.kind == null && ' ' in x.key && x.place < 1f && x.key.split(' ').any { it in people }) x.person += 3f
+        return found.values.toList()
+    }
+
+    private fun words(t: String): List<Word> {
+        val out = ArrayList<Word>()
+        var last = 0
+        for (m in WORD.findAll(t)) {
+            val gap = t.substring(last, m.range.first)
+            val first = out.isEmpty() || gap.any { it in ".!?…:\n\"“”«»—–•*" } && !(gap == ". " && out.last().base.length <= 2 && out.last().capital)
+            out += Word(m.range.first, m.groups[1]!!.range.last + 1, m.groupValues[1], PlaceNames.fold(m.groupValues[2]), first, gap)
+            last = m.range.last + 1
+        }
+        return out
+    }
+
+    private fun scan(chapter: Int, w: List<Word>, found: HashMap<String, Candidate>) {
+        var i = 0
+        while (i < w.size) {
+            if (!w[i].capital || w[i].base.length < 2) { i++; continue }
+            // the longest run of capitals, over small joining words ("Place de la Concorde")
+            var j = i
+            while (j + 1 < w.size && w[j].suffix.isEmpty()) {
+                val n = w[j + 1]
+                if (n.gap != " " && n.gap != "-" && n.gap != "\u00A0") break
+                if (n.capital) { j++; continue }
+                var k = j + 1
+                while (k < w.size && k < j + 3 && w[k].base in JOIN && w[k].gap == " ") k++
+                if (k > j + 1 && k < w.size && w[k].capital && w[k].gap == " ") { j = k; continue }
+                break
+            }
+            var from = i
+            // a sentence begins with a capital whatever its word is
+            while (from <= j && (w[from].folded in STOP || w[from].first && w[from].suffix.isEmpty() && w[from].folded in small && w[from].folded !in capitalInside)) from++
+            var to = j
+            while (to >= from && w[to].folded in STOP) to--
+            if (from <= to) add(chapter, w, from, to, found)
+            i = j + 1
+        }
+    }
+
+    private fun add(chapter: Int, w: List<Word>, from: Int, to: Int, found: HashMap<String, Candidate>) {
+        if (to - from > 5) return
+        var end = to
+        var cue: PlaceNames.Cue? = if (to > from) PlaceNames.cueAfter(w[to].base, w[to].suffix) else null
+        val next = w.getOrNull(to + 1)?.takeIf { it.gap == " " }
+        var nameEnd = to
+        if (cue != null) nameEnd = to - 1
+        else if (next != null && w[to].suffix.isEmpty() && !next.capital) {
+            cue = PlaceNames.cueAfter(next.base, next.suffix)
+            if (cue != null) end = to + 1
+        }
+        val lead = if (cue == null && to > from) PlaceNames.cueBefore(w[from].base) else null
+        val base = join(w, from, nameEnd)
+        if (base.all { it.isDigit() || !it.isLetter() } || base.length < 2) return
+        val name = if (cue != null) base + (w[end].gap) + cue.word else base
+        val key = PlaceNames.key(base) + (cue?.let { "|" + it.kind } ?: "")
+        // a lone word at the start of a sentence is trusted only when the book writes it with a capital elsewhere too, or its ending is set apart
+        val lone = from == to && w[from].first && w[from].suffix.isEmpty() && cue == null && w[from].folded !in capitalInside
+        if (lone && w[from].folded in small) return
+        val x = found.getOrPut(key) { Candidate(key, base, name, cue?.kind ?: lead, cue?.word.orEmpty()) }
+        x.mentions += Mention(chapter, w[from].start, w[end].end)
+        if (lone) x.person += 0.2f
+        weigh(x, w, from, end)
+    }
+
+    private fun join(w: List<Word>, from: Int, to: Int): String {
+        val sb = StringBuilder(w[from].base)
+        for (k in from + 1..to) sb.append(if (w[k].gap == "-") "-" else " ").append(w[k].base)
+        return sb.toString()
+    }
+
+    private fun weigh(x: Candidate, w: List<Word>, from: Int, to: Int) {
+        val s = w[to].suffix
+        fun near(k: Int) = w.getOrNull(k)?.folded.orEmpty()
+        val after = listOf(near(to + 1), near(to + 2), near(to + 3))
+        val sameSentence = w.getOrNull(to + 1)?.first == false
+        when {
+            LOCAL.matches(s) -> x.place += 2f
+            WITHIN.matches(s) -> x.place += 3f
+            FROM.matches(s) -> x.place += if (after.any { it.starts(LEAVE) }) 1.5f else 0.5f
+            TO.matches(s) -> x.place += if (after.any { it.starts(GO) }) 1.5f else 0.2f
+            OF_PLACE.matches(s) -> x.place += 2f
+            WITH.matches(s) -> x.person += 1f
+            OF.matches(s) -> if (after.take(2).any { it in BODY }) x.person += 1.5f
+            s.isEmpty() && sameSentence && after.take(2).any { it.starts(SPEAK) } -> x.person += 1.5f
+            s == "s" -> if (after[0] in BODY) x.person += 1.5f
+        }
+        if (after[0] in TITLES_AFTER) x.person += 3f
+        val before = near(from - 1)
+        if (before in TITLES) x.person += 3f
+        if (before.starts(SAID) && w[from].gap.trim().isEmpty()) x.person += 1.5f
+        if (w[from].gap == " ") when (before) {
+            "in" -> x.place += 2f
+            "near", "around", "through", "toward", "towards", "outside", "across" -> x.place += 1f
+            "to", "from", "at" -> x.place += 0.5f
+        }
+    }
+
+    private fun String.starts(stems: List<String>) = stems.any { this.startsWith(it) }
+
+    companion object {
+        private val WORD = Regex("(\\p{L}[\\p{L}\\p{M}\\p{Nd}]*)(?:['’‘ʼ`´](\\p{Ll}+))?")
+        private fun set(s: String) = s.split(' ').map(PlaceNames::fold).toSet()
+        private fun stems(s: String) = s.split(' ').map(PlaceNames::fold)
+        private val JOIN = setOf("de", "la", "le", "du", "des", "of", "the", "del", "di", "da", "von", "der", "van", "am", "en", "sur")
+        private val LOCAL = Regex("[dt][ae](y?d[iuü].*|ym.*|n|s[iuü].*)?")
+        private val WITHIN = Regex("[dt][ae]k[iu].*")
+        private val FROM = Regex("[dt][ae]n.*")
+        private val TO = Regex("y?[ae]")
+        private val OF_PLACE = Regex("l[iuü](y?d.*|lar.*|ler.*|k.*)?")
+        private val WITH = Regex("(y?l[ae]|gil.*)")
+        private val OF = Regex("n?[iuü]n")
+        private val GO = stems("git gid dön var ulaş taşın uğra gel in çık yolculuk yolla götür sefer giden kadar doğru")
+        private val LEAVE = stems("gel ayrıl dön geç kalk çık uzak bin taşın kaç")
+        private val SPEAK = stems("dedi diye sordu güldü gülümse söyle anlat başını cevap yanıt ekledi fısılda bağır omuz iç said asked laughed smiled nodded replied sigara")
+        private val SAID = stems("dedi sordu güldü söyledi yanıtladı cevapladı ekledi fısıldadı said asked replied")
+        private val BODY = set("eli elleri elini gözleri gözlerini yüzü yüzünü yüzüne saçı saçları sesi annesi babası odası omzu omzuna kolu kolunu yanına yanında mektubu ablası kardeşi sevgilisi face hand hands eyes voice mother father room hair letter")
+        private val TITLES = set("bay bayan mr mrs miss ms dr doktor profesör madam sayın yüzbaşı albay kral prens lord sir")
+        private val TITLES_AFTER = set("bey hanım san kun chan sensei efendi paşa abi abla")
+        private val BEGINNINGS = set("ablam abim annem babam kardeşim kız çocuk adam kadın sonra önce dün bugün yarın ertesi oradan buradan orada burada şimdi artık hâlâ hala yine gene belki sanki ne neden niçin nasıl nerede kim kimse " +
+            "hiç her bütün tüm bazı birkaç biraz çok az daha en böyle şöyle öyle böylece ancak yalnız sadece zaten demek yani hem ya da ki için gibi kadar göre doğru karşı bana sana ona bize size onu beni seni bunu şunu onun benim senin bunun " +
+            "bizim sizin kendi içimden birden birdenbire derken oysa üstelik ayrıca hatta gerçekten elbette tabii galiba herhalde sabah akşam gece öğle öğleden gün günler hafta ay yıl yıllar iki üç dört beş altı yedi sekiz dokuz on ilk son eski yeni büyük küçük " +
+            "uzun kısa güzel iyi kötü geç erken yağmur kar rüzgâr rüzgar hava güneş kapı oda ev kahve çay bira işte ayrı arada aradan ardından bir var yok kuzey güney doğu batı tren otobüs taksi hayali eğer her hangi hangi boğaz " +
+            "this that these those there here where why how who which while after before until since because if as so or for with without by into over under when once still even just only now today yesterday tomorrow one two three our your their its me him us them " +
+            "every each some any all most many few much more old new big small long little good bad nothing something everything someone everyone nobody maybe perhaps suddenly finally later again also have has had was were is are be been did do does near inside outside")
+        /** Capitalised words that are never a place. */
+        private val STOP = set("ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık pazartesi salı çarşamba perşembe cuma cumartesi pazar bölüm kısım tanrı allah " +
+            "ben sen biz siz onlar bir bu şu ve ama fakat ancak çünkü evet hayır peki tamam bay bayan bey hanım january february april june july august september october november december " +
+            "monday tuesday wednesday thursday friday saturday sunday chapter part god mr mrs miss dr the and but he she it they we you in on at to of from his her my i yes no then when what " +
+            "ingilizce türkçe almanca fransızca japonca ispanyolca italyanca rusça english french german japanese spanish turkish")
+    }
+}

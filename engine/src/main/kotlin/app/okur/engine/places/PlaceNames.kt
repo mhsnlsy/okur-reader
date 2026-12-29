@@ -1,0 +1,130 @@
+package app.okur.engine.places
+
+import app.okur.engine.TextIndex
+import app.okur.engine.tr
+import java.text.Normalizer
+
+/** What sort of place a name stands for; [english] is the word that completes a name in a search ("Shinjuku Station"). */
+enum class PlaceKind(val english: String, private val text: () -> String) {
+    COUNTRY("", { tr("Ülke", "Country") }), CITY("", { tr("Şehir", "City") }), DISTRICT("", { tr("Semt", "District") }),
+    STATION("Station", { tr("İstasyon", "Station") }), STREET("Street", { tr("Cadde, sokak", "Street") }), PARK("Park", { tr("Park", "Park") }),
+    SCHOOL("University", { tr("Okul", "School") }), HOSPITAL("Hospital", { tr("Hastane", "Hospital") }), CAFE("Cafe", { tr("Kafe, lokanta", "Café, restaurant") }),
+    HOTEL("Hotel", { tr("Otel", "Hotel") }), CULTURE("Museum", { tr("Kültür", "Culture") }), SHOP("Store", { tr("Mağaza", "Shop") }),
+    WORSHIP("Temple", { tr("İbadet yeri", "Place of worship") }), LANDMARK("", { tr("Yapı", "Landmark") }), MOUNTAIN("Mount", { tr("Dağ", "Mountain") }),
+    WATER("River", { tr("Su", "Water") }), ISLAND("Island", { tr("Ada", "Island") }), PLACE("", { tr("Yer", "Place") });
+    val label get() = text()
+}
+
+object PlaceNames {
+    /** Length preserving lower case that treats every i alike. */
+    fun fold(s: String) = TextIndex.fold(s)
+
+    /**
+     * One key for every spelling of a name: "Şinjuku", "Shinjuku" and "Shinjūku" are the same place, as are "Kiçijoji" and "Kichijōji".
+     * Both sides of a comparison pass through it, so it may be crude.
+     */
+    fun key(s: String): String {
+        val a = fold(s).replace("ş", "sh").replace("ç", "ch").replace("ğ", "g")
+        val plain = Normalizer.normalize(a, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        return plain.replace(Regex("c(?!h)"), "j").replace("ou", "o").replace("oo", "o").replace("oh", "o").replace("uu", "u")
+            .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+    }
+
+    /** Turkish spelling of a foreign name turned into the international one, or null when it holds no Turkish sound letter. */
+    fun romanize(s: String): String? {
+        if (s.none { it in "şŞçÇıcCğĞöÖüÜİ" }) return null
+        val sb = StringBuilder()
+        for ((i, ch) in s.withIndex()) sb.append(when (ch) {
+            'ş' -> "sh"; 'Ş' -> "Sh"; 'ç' -> "ch"; 'Ç' -> "Ch"; 'ı' -> "i"; 'İ' -> "I"; 'ğ' -> "g"; 'Ğ' -> "G"; 'ö' -> "o"; 'Ö' -> "O"; 'ü' -> "u"; 'Ü' -> "U"
+            'c' -> if (s.getOrNull(i + 1) == 'h') "c" else "j"
+            'C' -> if (s.getOrNull(i + 1) == 'h') "C" else "J"
+            else -> ch
+        })
+        return sb.toString().takeIf { it != s }
+    }
+
+    /** Words that follow a name and say what it is, as Turkish writes them in a compound ("Şinjuku istasyonu"). */
+    private val turkish: Map<String, PlaceKind> = buildMap {
+        fun of(k: PlaceKind, words: String) = words.split(' ').forEach { put(fold(it), k) }
+        of(PlaceKind.STATION, "istasyonu garı durağı iskelesi havaalanı havalimanı terminali metrosu")
+        of(PlaceKind.STREET, "caddesi sokağı bulvarı yokuşu yolu geçidi")
+        of(PlaceKind.PARK, "parkı bahçesi bahçeleri korusu ormanı")
+        of(PlaceKind.SCHOOL, "üniversitesi lisesi koleji okulu enstitüsü akademisi fakültesi yurdu kampüsü")
+        of(PlaceKind.HOSPITAL, "hastanesi sanatoryumu senatoryumu kliniği")
+        of(PlaceKind.CAFE, "kafesi kahvesi kahvehanesi barı lokantası restoranı kulübü meyhanesi pastanesi birahanesi")
+        of(PlaceKind.HOTEL, "oteli pansiyonu moteli hanı")
+        of(PlaceKind.CULTURE, "müzesi kütüphanesi tiyatrosu sineması operası galerisi stadyumu stadı")
+        of(PlaceKind.SHOP, "kitabevi mağazası çarşısı pazarı kitapçısı")
+        of(PlaceKind.WORSHIP, "tapınağı mabedi manastırı camisi camii kilisesi katedrali türbesi şapeli")
+        of(PlaceKind.LANDMARK, "köprüsü kulesi kalesi sarayı mezarlığı meydanı limanı anıtı hapishanesi")
+        of(PlaceKind.MOUNTAIN, "dağı dağları tepesi yaylası vadisi")
+        of(PlaceKind.WATER, "nehri ırmağı çayı deresi gölü denizi körfezi boğazı kanalı okyanusu plajı sahili")
+        of(PlaceKind.ISLAND, "adası adaları yarımadası")
+        of(PlaceKind.DISTRICT, "semti mahallesi ilçesi bölgesi eyaleti")
+        of(PlaceKind.CITY, "köyü kasabası kenti şehri")
+    }
+    /** These also mean something else after a person's name ("Naoko çayı içti"), so they count only when capitalised. */
+    private val doubtful = "çayı hanı barı kahvesi okulu yurdu yolu tepesi bahçesi kulübü odası bölgesi şehri kenti köyü pazarı geçidi parkı".split(' ').map(::fold).toSet()
+
+    private val english: Map<String, PlaceKind> = buildMap {
+        fun of(k: PlaceKind, words: String) = words.split(' ').forEach { put(it, k) }
+        of(PlaceKind.STATION, "station airport terminal"); of(PlaceKind.STREET, "street avenue road lane boulevard alley")
+        of(PlaceKind.PARK, "park garden gardens forest woods"); of(PlaceKind.SCHOOL, "university college school institute academy")
+        of(PlaceKind.HOSPITAL, "hospital sanatorium clinic"); of(PlaceKind.CAFE, "cafe café restaurant bar pub diner"); of(PlaceKind.HOTEL, "hotel inn motel hostel")
+        of(PlaceKind.CULTURE, "museum library theatre theater cinema stadium gallery"); of(PlaceKind.SHOP, "bookstore bookshop market mall")
+        of(PlaceKind.WORSHIP, "temple shrine church cathedral mosque abbey monastery chapel")
+        of(PlaceKind.LANDMARK, "bridge tower castle palace square cemetery harbor harbour prison"); of(PlaceKind.MOUNTAIN, "mountain mountains hill hills valley")
+        of(PlaceKind.WATER, "river lake sea bay strait ocean canal beach"); of(PlaceKind.ISLAND, "island islands peninsula"); of(PlaceKind.DISTRICT, "district county province")
+    }
+    /** Words that stand before a name: "Café Dug", "Mount Fuji", "Rue Mouffetard". */
+    private val leading: Map<String, PlaceKind> = mapOf("cafe" to PlaceKind.CAFE, "café" to PlaceKind.CAFE, "kafe" to PlaceKind.CAFE, "hotel" to PlaceKind.HOTEL, "hôtel" to PlaceKind.HOTEL,
+        "otel" to PlaceKind.HOTEL, "mount" to PlaceKind.MOUNTAIN, "mt" to PlaceKind.MOUNTAIN, "lake" to PlaceKind.WATER, "rue" to PlaceKind.STREET, "calle" to PlaceKind.STREET, "via" to PlaceKind.STREET,
+        "place" to PlaceKind.LANDMARK, "piazza" to PlaceKind.LANDMARK, "plaza" to PlaceKind.LANDMARK, "gare" to PlaceKind.STATION)
+
+    class Cue(val kind: PlaceKind, /** The word without its case ending. */ val word: String)
+
+    private val caseEnding = Regex("^(n(in|un|ün|da|de|dan|den|a|e|i|u|ü|daki|deki|ca|ce)|yla|yle|ydi|ydu|ydü|dir|dur|dür|y?s[ae])?$")
+
+    /** The kind that [word], standing after a name, gives to it. */
+    fun cueAfter(word: String, suffix: String): Cue? {
+        val f = fold(word)
+        english[f]?.let { return Cue(it, word) }
+        val capital = word.first().isUpperCase()
+        turkish[f]?.let { if (capital || f !in doubtful) return Cue(it, word) }
+        if (suffix.isNotEmpty()) return null
+        // "istasyonunda", "caddesinden"
+        for (cut in 1..5) {
+            val stem = f.dropLast(cut)
+            val kind = turkish[stem] ?: continue
+            if ((capital || stem !in doubtful) && caseEnding.matches(f.substring(stem.length))) return Cue(kind, word.dropLast(cut))
+        }
+        return null
+    }
+    fun cueBefore(word: String): PlaceKind? = leading[word.lowercase().trimEnd('.')]
+
+    /** Kind of a found place, from the one line that describes it (Wikidata, in English) or its OpenStreetMap tag. */
+    fun kindOf(description: String): PlaceKind {
+        val d = " " + description.lowercase() + " "
+        fun has(vararg w: String) = w.any { it in d }
+        return when {
+            has("station", "airport", "railway stop", "tram stop", "aerodrome", "bus stop") -> PlaceKind.STATION
+            has("university", "college", "school", "academy", "institute", "dormitory", "kindergarten") -> PlaceKind.SCHOOL
+            has("hospital", "sanatorium", "clinic") -> PlaceKind.HOSPITAL
+            has("street", "road", "avenue", "boulevard", "highway", "residential", "pedestrian", "thoroughfare") -> PlaceKind.STREET
+            has("cafe", "café", "coffee", "restaurant", " bar ", "pub", "nightclub", "jazz club", "fast_food") -> PlaceKind.CAFE
+            has("hotel", "hostel", "guest_house", "ryokan") -> PlaceKind.HOTEL
+            has("museum", "theatre", "theater", "library", "cinema", "stadium", "gallery", "concert hall", "arts_centre") -> PlaceKind.CULTURE
+            has("temple", "shrine", "church", "cathedral", "mosque", "monastery", "place_of_worship", "abbey") -> PlaceKind.WORSHIP
+            has("store", "shop", "mall", "market") -> PlaceKind.SHOP
+            has("bridge", "tower", "castle", "palace", "cemetery", "square", "monument", "building", "port ", "harbour", "harbor") -> PlaceKind.LANDMARK
+            has("mountain", "volcano", " hill", " peak", "valley", "summit") -> PlaceKind.MOUNTAIN
+            has("river", " lake", " sea ", " bay", "strait", "ocean", "stream", "canal", "beach", "gulf") -> PlaceKind.WATER
+            has("park", "garden", "forest", "wood ") -> PlaceKind.PARK
+            has("country", "sovereign state", "republic in", "nation ") -> PlaceKind.COUNTRY
+            has("island", "archipelago", "peninsula") -> PlaceKind.ISLAND
+            has("ward", "neighborhood", "neighbourhood", "district", "quarter", "suburb", "borough", "quarter ") -> PlaceKind.DISTRICT
+            has("city", "town", "village", "capital", "municipality", "metropolis", "settlement", "hamlet", "prefecture", "province", "region", "state", "county", "commune") -> PlaceKind.CITY
+            else -> PlaceKind.PLACE
+        }
+    }
+}

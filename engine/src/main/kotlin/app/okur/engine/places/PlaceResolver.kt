@@ -1,0 +1,218 @@
+package app.okur.engine.places
+
+import java.io.IOException
+import kotlin.math.*
+
+enum class PlaceStatus { SURE, APPROX, UNKNOWN }
+
+/** A place of the book. [lat] and [lon] are null when nobody knows where it is. */
+class FoundPlace(
+    val key: String, val name: String, val kind: PlaceKind, val lat: Double?, val lon: Double?, val status: PlaceStatus, val about: String, val sourceId: String, val mentions: List<Mention>,
+)
+
+/**
+ * Turns names into points. The book itself decides between places that share a name: a "Cambridge" in chapters full of Boston is another one than
+ * among London and Oxford. What stays doubtful is marked so, and what nobody knows gets no point at all.
+ */
+class PlaceResolver(
+    private val wiki: PlaceSource, private val street: PlaceSource, private val turkishBook: Boolean,
+    /** Characters before each chapter, to measure how far apart two names stand. */
+    private val starts: IntArray,
+    private val progress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    private val stopped: () -> Boolean = { false },
+) {
+    /** Names that could not be asked about because the connection failed. */
+    var unanswered = 0
+        private set
+
+    private class Asked(val c: Candidate, val options: List<Option>, val exact: Set<String>)
+    private class Anchor(val at: List<Int>, val lat: Double, val lon: Double, val weight: Int)
+
+    fun resolve(all: List<Candidate>): List<FoundPlace> {
+        val wanted = all.filter { !it.isPerson && (it.kind != null || it.person < 1f || it.place > it.person) }
+            .sortedByDescending { (if (it.kind != null) 3f else 0f) + it.place + ln(1f + it.mentions.size) }.take(MAX)
+        val total = wanted.size + wanted.size / 4
+        val asked = wanted.mapIndexed { i, c -> check(); progress(i, total); ask(c) }
+        val anchors = asked.mapNotNull(::anchor)
+        val homes = homes(anchors)
+        val out = ArrayList<FoundPlace>()
+        val open = ArrayList<Asked>()
+        for (a in asked) choose(a, anchors, homes)?.let { out += it } ?: open.add(a)
+        val local = open.filter { it.c.kind != null || it.c.place >= 2f }.sortedByDescending { it.c.mentions.size }
+        local.forEachIndexed { i, a ->
+            check(); progress(wanted.size + i * (total - wanted.size) / max(1, local.size), total)
+            out += onStreet(a.c, anchors, homes)
+        }
+        return merge(out)
+    }
+
+    private fun check() { if (stopped()) throw InterruptedException() }
+
+    // ---------- asking ----------
+
+    /** The spellings to ask for, the most promising first. */
+    private fun spellings(c: Candidate): List<String> {
+        val roman = PlaceNames.romanize(c.base)
+        val kind = c.kind?.takeIf { c.cueWord.isNotEmpty() }
+        val list = if (kind == null) listOfNotNull(c.base, roman)
+        else listOfNotNull(c.name, roman?.let { "$it ${c.cueWord}" }, if (kind.english.isEmpty() || !turkishBook) null else (roman ?: c.base).let { if (kind == PlaceKind.MOUNTAIN) "Mount $it" else "$it ${kind.english}" },
+            if (kind in setOf(PlaceKind.DISTRICT, PlaceKind.CITY)) roman ?: c.base else null)
+        return list.distinct()
+    }
+
+    private fun ask(c: Candidate): Asked {
+        val seen = LinkedHashMap<String, Option>()
+        val exact = HashSet<String>()
+        val wordFree = PlaceNames.key(c.base)
+        var failed = false
+        for ((i, s) in spellings(c).withIndex()) {
+            val list = try { wiki.search(s, if (turkishBook) "tr" else "en") } catch (e: IOException) { failed = true; continue }
+            val k = PlaceNames.key(s)
+            for (o in list) {
+                seen.putIfAbsent(o.id, o)
+                val names = o.names.map(PlaceNames::key)
+                if (k in names || (c.cueWord.isNotEmpty() && fits(c.kind!!, o.kind) && names.any { it == wordFree || it.split(' ').containsAll(wordFree.split(' ')) && it.split(' ').size <= wordFree.split(' ').size + 1 })) exact += o.id
+            }
+            if (exact.isNotEmpty() && (i > 0 || seen.values.any { it.id in exact && it.fame > 3 })) break
+        }
+        if (failed && seen.isEmpty()) unanswered++
+        return Asked(c, seen.values.toList(), exact)
+    }
+
+    // ---------- the book's surroundings ----------
+
+    private fun at(m: Mention) = starts[m.chapter] + m.start
+
+    /** A name that can hardly mean anything else shows where the book is at that moment. */
+    private fun anchor(a: Asked): Anchor? {
+        val e = a.options.filter { it.id in a.exact }.sortedByDescending { it.fame }
+        val best = e.firstOrNull() ?: return null
+        if (best.fame < 5 || a.c.cueWord.isEmpty() && a.c.place < 1f && best.fame < 60) return null
+        val rival = e.firstOrNull { km(it.lat, it.lon, best.lat, best.lon) > 40 }
+        if (rival != null && best.fame < rival.fame * 3) return null
+        if (best.kind == PlaceKind.COUNTRY) return null
+        return Anchor(a.c.mentions.map(::at), best.lat, best.lon, a.c.mentions.size)
+    }
+
+    private fun homes(anchors: List<Anchor>): List<Anchor> {
+        val total = anchors.sumOf { it.weight }.coerceAtLeast(1)
+        return anchors.filter { a -> anchors.filter { km(it.lat, it.lon, a.lat, a.lon) < 60 }.sumOf { it.weight } >= total * 0.15 }
+    }
+
+    private fun closeness(c: Candidate, lat: Double, lon: Double, anchors: List<Anchor>, homes: List<Anchor>): Double {
+        val here = c.mentions.map(::at)
+        val beside = anchors.filter { a -> a.at.any { x -> here.any { abs(it - x) in 1..1500 } } }.minOfOrNull { km(it.lat, it.lon, lat, lon) }
+        val home = homes.minOfOrNull { km(it.lat, it.lon, lat, lon) }
+        fun score(d: Double?, near: Double, far: Double) = when { d == null -> 0.0; d < 60 -> near; d < 400 -> far; else -> 0.0 }
+        return score(beside, 3.0, 1.5) + score(home, 2.0, 1.0)
+    }
+
+    private fun fits(wanted: PlaceKind, found: PlaceKind): Boolean = wanted == found || wanted in GROUND && found in GROUND ||
+        setOf(wanted, found).let { it == setOf(PlaceKind.LANDMARK, PlaceKind.PARK) || it == setOf(PlaceKind.LANDMARK, PlaceKind.WORSHIP) || it == setOf(PlaceKind.LANDMARK, PlaceKind.STREET) ||
+            it == setOf(PlaceKind.SHOP, PlaceKind.CAFE) || it == setOf(PlaceKind.LANDMARK, PlaceKind.CULTURE) || it == setOf(PlaceKind.MOUNTAIN, PlaceKind.PARK) }
+
+    // ---------- choosing ----------
+
+    private fun choose(a: Asked, anchors: List<Anchor>, homes: List<Anchor>): FoundPlace? {
+        val c = a.c
+        val cued = c.cueWord.isNotEmpty()
+        val ranked = a.options.filter { it.id in a.exact && (!cued || it.kind == PlaceKind.PLACE || fits(c.kind!!, it.kind)) }.map { o ->
+            var s = ln(1.0 + o.fame) + closeness(c, o.lat, o.lon, anchors, homes)
+            if (c.kind != null) s += if (fits(c.kind, o.kind)) 2.0 else -1.5
+            // a bare name is the town or the district, seldom the station or the school that carries it
+            else s += if (o.kind in GROUND) 1.0 else if (o.kind == PlaceKind.PLACE) -0.5 else 0.0
+            o to s
+        }.sortedByDescending { it.second }
+        val (best, score) = ranked.firstOrNull() ?: return null
+        val rival = ranked.firstOrNull { km(it.first.lat, it.first.lon, best.lat, best.lon) > 30 }
+        val near = closeness(c, best.lat, best.lon, anchors, homes)
+        val evidence = c.place - c.person
+        // a word with a capital that merely happens to be a village somewhere
+        if (!cued && evidence < 1f && best.fame < 15 && near < 2) return null
+        if (!cued && evidence < 0.5f && best.fame < 40 && near < 1) return null
+        val clear = rival == null || score - rival.second >= 1.0
+        val trusted = near >= 1 || best.fame >= 25
+        val sure = clear && trusted && (cued || evidence >= 0.4f || best.fame >= 60 || near >= 2)
+        return place(c, best, if (sure) PlaceStatus.SURE else PlaceStatus.APPROX)
+    }
+
+    /** Streets, cafés and the like: looked for around the places the book names beside them. */
+    private fun onStreet(c: Candidate, anchors: List<Anchor>, homes: List<Anchor>): FoundPlace {
+        val unknown = FoundPlace(c.key, c.name, c.kind ?: PlaceKind.PLACE, null, null, PlaceStatus.UNKNOWN, "", "", c.mentions)
+        val here = c.mentions.map(::at)
+        val beside = anchors.filter { a -> a.at.any { x -> here.any { abs(it - x) in 1..3000 } } }.minByOrNull { a -> a.at.minOf { x -> here.minOf { abs(it - x) } } } ?: homes.maxByOrNull { it.weight } ?: return unknown
+        val roman = PlaceNames.romanize(c.base) ?: c.base
+        val asks = listOf(if (c.cueWord.isNotEmpty() && turkishBook && c.kind!!.english.isNotEmpty() && c.kind != PlaceKind.CAFE) "$roman ${c.kind.english}" else c.name, roman).distinct()
+        val words = PlaceNames.key(c.base)
+        for (q in asks) {
+            val list = try { street.search(q, "en", beside.lat to beside.lon) } catch (e: IOException) { unanswered++; return unknown }
+            val best = list.filter { o ->
+                val names = o.names.map(PlaceNames::key)
+                val whole = names.any { it == words || it == PlaceNames.key(q) || it == PlaceNames.key(c.name) }
+                val part = c.kind != null && names.any { (" $it ").contains(" $words ") }
+                (whole || part) && (c.kind == null || fits(c.kind, o.kind) || whole && o.kind == PlaceKind.PLACE)
+            }.minByOrNull { km(it.lat, it.lon, beside.lat, beside.lon) } ?: continue
+            val d = km(best.lat, best.lon, beside.lat, beside.lon)
+            val whole = best.names.any { PlaceNames.key(it).let { k -> k == words || k == PlaceNames.key(q) } }
+            if (d < 25 && whole && c.kind != null) return place(c, best, PlaceStatus.SURE)
+            if (d < 60 || d < 300 && whole && c.kind != null) return place(c, best, PlaceStatus.APPROX)
+        }
+        return unknown
+    }
+
+    private fun place(c: Candidate, o: Option, s: PlaceStatus) = FoundPlace(c.key, c.name, if (c.cueWord.isNotEmpty()) c.kind!! else if (o.kind == PlaceKind.PLACE) c.kind ?: o.kind else o.kind, o.lat, o.lon, s, o.about, o.id, c.mentions)
+
+    /** Two spellings that led to one point are one place, named as the book does most often. */
+    private fun merge(list: List<FoundPlace>): List<FoundPlace> = list.groupBy { it.sourceId.ifEmpty { it.key } }.values.map { g ->
+        val p = g.maxBy { it.mentions.size }
+        if (g.size == 1) p else FoundPlace(p.key, p.name, p.kind, p.lat, p.lon, g.minOf { it.status }, p.about, p.sourceId, g.flatMap { it.mentions }.distinct())
+    }.map { p -> FoundPlace(p.key, p.name, p.kind, p.lat, p.lon, p.status, p.about, p.sourceId, p.mentions.sortedWith(compareBy({ it.chapter }, { it.start }))) }
+        .sortedWith(compareBy({ it.mentions[0].chapter }, { it.mentions[0].start }))
+
+    companion object {
+        const val MAX = 450
+        private val GROUND = setOf(PlaceKind.CITY, PlaceKind.DISTRICT, PlaceKind.COUNTRY, PlaceKind.ISLAND)
+        fun km(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double {
+            val r = Math.PI / 180
+            val h = sin((bLat - aLat) * r / 2).pow(2) + cos(aLat * r) * cos(bLat * r) * sin((bLon - aLon) * r / 2).pow(2)
+            return 12742 * asin(sqrt(h.coerceIn(0.0, 1.0)))
+        }
+    }
+}
+
+/** How far the book has been read, and what of it may be shown. Positions are "chapter:offset". */
+object Reach {
+    private fun abs(starts: IntArray, location: String): Int {
+        val p = location.split(':')
+        val c = (p.getOrNull(0)?.toIntOrNull() ?: return -1).coerceIn(0, starts.size - 2)
+        return starts[c] + (p.getOrNull(1)?.toIntOrNull() ?: 0)
+    }
+    /** Pages to turn after a jump ahead before it counts as reading on from there. */
+    const val TURNS = 5
+
+    /** The new end of what has been read, on a page from [from] to [to]. A jump ahead (contents, search, the map) reveals nothing by itself. */
+    fun next(starts: IntArray, reach: String, from: String, to: String, turnsSinceJump: Int): String = when {
+        reach.isEmpty() -> to
+        abs(starts, to) <= abs(starts, reach) -> reach
+        abs(starts, from) <= abs(starts, reach) + 5 || turnsSinceJump >= TURNS -> to
+        else -> reach
+    }
+    fun covers(starts: IntArray, reach: String, chapter: Int, offset: Int) = reach.isNotEmpty() && starts[chapter.coerceIn(0, starts.size - 2)] + offset < abs(starts, reach)
+}
+
+/** The sentence around a mention, short enough for a card. */
+object Sentences {
+    fun around(text: String, start: Int, end: Int, limit: Int = 170): String {
+        fun stop(i: Int) = text[i] == '\n' || text[i] in ".!?…" && (i + 1 >= text.length || text[i + 1].isWhitespace() || text[i + 1] in "\"”»’")
+        var a = start.coerceIn(0, text.length); while (a > 0 && !stop(a - 1)) a--
+        var b = end.coerceIn(a, text.length); while (b < text.length && !stop(b)) b++
+        if (b < text.length && text[b] != '\n') b++
+        var left = false; var right = false
+        if (b - a > limit) {
+            val pad = (limit - (end - start)).coerceAtLeast(20) / 2
+            if (start - a > pad) { a = text.indexOf(' ', start - pad).let { if (it in 0 until start) it + 1 else start }; left = true }
+            if (b - end > pad) { b = text.lastIndexOf(' ', minOf(text.length - 1, end + pad)).let { if (it > end) it else end }; right = true }
+        }
+        return (if (left) "…" else "") + text.substring(a, b).replace(Regex("\\s+"), " ").trim().trimStart('”', '"', ' ') + if (right) "…" else ""
+    }
+}

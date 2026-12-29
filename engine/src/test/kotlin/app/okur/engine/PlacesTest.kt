@@ -1,0 +1,105 @@
+package app.okur.engine
+
+import app.okur.engine.places.*
+import org.junit.Assert.*
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+class PlacesTest {
+    private val dir = File(System.getProperty("samples"), "places")
+    private fun chapters(f: File) = f.readText().split(Regex("(?=(?:Birinci|İkinci|Üçüncü) Bölüm\n)")).filter { it.isNotBlank() }
+    private fun starts(t: List<String>) = IntArray(t.size + 1).also { s -> t.forEachIndexed { i, x -> s[i + 1] = s[i] + x.length } }
+    private fun find(vararg t: String) = PlaceFinder(t.toList()).find()
+    private fun wanted(c: List<Candidate>) = c.filter { !it.isPerson }.map { it.name }
+
+    @Test fun spellingsOfOneName() {
+        for ((a, b) in listOf("Şinjuku" to "Shinjuku", "Şincuku" to "Shinjuku", "Kiçijoji" to "Kichijōji", "İnokaşira" to "Inokashira", "Çiba" to "Chiba", "Cambridge" to "cambridge", "Kyōto" to "Kyoto"))
+            assertEquals("$a = $b", PlaceNames.key(b), PlaceNames.key(a))
+        assertEquals("Shinjuku", PlaceNames.romanize("Şinjuku")); assertNull(PlaceNames.romanize("Ginza"))
+    }
+
+    @Test fun endingsAreNotPartOfTheName() {
+        val c = find("Biz Şinjuku'da buluştuk. Sonra Shinjuku istasyonundan çıktık. Vaseda Üniversitesi'nin önünde durduk, Fuji Dağı'nı gördük.")
+        assertEquals(listOf("Şinjuku", "Shinjuku istasyonu", "Vaseda Üniversitesi", "Fuji Dağı"), c.map { it.name })
+        assertEquals(PlaceKind.STATION, c[1].kind); assertEquals(PlaceKind.MOUNTAIN, c[3].kind)
+        assertEquals(1, find("Dün Şinjuku'da idik. Bugün Shinjuku'ya döndük.").size)
+    }
+
+    @Test fun peopleAreNotPlaces() {
+        val c = find("\"Gel\" dedi Naoko. Naoko'nun gözleri doldu. O gün Naoko bana baktı. Naoko'yla yürüdük. Selim Bey güldü. Kyoto'da kaldık.")
+        assertEquals(listOf("Kyoto"), wanted(c).filter { it in listOf("Kyoto", "Naoko", "Selim") })
+    }
+
+    @Test fun beginningsOfSentences() {
+        val names = wanted(find("Yağmur başladı. Kahve kötüydü. Dün yağmur vardı ve kahve içtik. Pazar günü Nara'ya gittik. Ekim bitti."))
+        assertEquals(listOf("Nara"), names)
+    }
+
+    @Test fun english() {
+        val c = find("We lived in Boston. Mr. Harris smiled. Near Kenmore Square we met Anna. Anna said nothing. She walked to the University of Tokyo.")
+        assertTrue(wanted(c).containsAll(listOf("Boston", "Kenmore Square", "University of Tokyo"))); assertFalse("Harris" in wanted(c)); assertFalse("Anna" in wanted(c))
+    }
+
+    /** A little world: two towns share a name, and the one near the others is meant. */
+    @Test fun surroundingsDecide() {
+        fun o(id: String, name: String, lat: Double, lon: Double, fame: Int, k: PlaceKind = PlaceKind.CITY) = Option(id, name, listOf(name), lat, lon, "", fame, k)
+        val world = listOf(o("1", "Cambridge", 52.2, 0.12, 120), o("2", "Cambridge", 42.37, -71.1, 90), o("3", "Boston", 42.36, -71.06, 200), o("4", "Salem", 42.52, -70.9, 60), o("5", "London", 51.5, -0.12, 300), o("6", "Oxford", 51.75, -1.25, 150))
+        val source = object : PlaceSource { override fun search(name: String, language: String, near: Pair<Double, Double>?) = world.filter { it.name == name } }
+        fun solve(t: String) = PlaceFinder(listOf(t)).find().let { PlaceResolver(source, source, true, starts(listOf(t))).resolve(it) }.associateBy { it.name }
+        assertEquals(42.37, solve("Boston'da otururduk, Salem'e giderdik. Boston'da kar vardı. Ablam Cambridge'de okurdu.")["Cambridge"]!!.lat!!, 0.01)
+        assertEquals(52.2, solve("London'da otururduk, Oxford'a giderdik. London'da kar vardı. Ablam Cambridge'de okurdu.")["Cambridge"]!!.lat!!, 0.01)
+        val lost = solve("London'da otururduk. Kadife Kafesi'nde buluştuk.")["Kadife Kafesi"]!!
+        assertEquals(PlaceStatus.UNKNOWN, lost.status); assertNull(lost.lat)
+    }
+
+    @Test fun onlyWhatHasBeenRead() {
+        val s = intArrayOf(0, 1000, 2000, 3000)
+        var r = Reach.next(s, "", "0:0", "0:300", 0); assertEquals("0:300", r)
+        r = Reach.next(s, r, "0:300", "0:600", 1); assertEquals("0:600", r)
+        assertEquals("a jump ahead shows nothing", r, Reach.next(s, r, "2:0", "2:300", 0))
+        assertEquals("a look around there neither", r, Reach.next(s, r, "2:300", "2:600", 4))
+        assertEquals("reading on does", "2:900", Reach.next(s, r, "2:600", "2:900", 5))
+        assertEquals("nor does going back hide anything", r, Reach.next(s, r, "0:0", "0:300", 1))
+        assertEquals("over a chapter's end", "1:300", Reach.next(s, "0:1000", "1:0", "1:300", 1))
+        assertTrue(Reach.covers(s, "1:300", 1, 299)); assertFalse(Reach.covers(s, "1:300", 1, 300)); assertFalse(Reach.covers(s, "1:300", 2, 0))
+    }
+
+    @Test fun sentences() {
+        val t = "İlk cümle. Sonra Şinjuku'da buluştuk! Üçüncü."
+        val i = t.indexOf("Şinjuku")
+        assertEquals("Sonra Şinjuku'da buluştuk!", Sentences.around(t, i, i + 7))
+        val long = "kelime ".repeat(80) + "Nara " + "sözcük ".repeat(80)
+        val j = long.indexOf("Nara"); val cut = Sentences.around(long, j, j + 4)
+        assertTrue(cut.length < 190 && "Nara" in cut && cut.startsWith("…") && cut.endsWith("…"))
+    }
+
+    /** With PLACES_LIVE=1: the sample story against the real services. The numbers go to the log. */
+    @Test fun live() {
+        assumeTrue(System.getenv("PLACES_LIVE") == "1")
+        val texts = chapters(File(dir, "tr.txt"))
+        val r = PlaceResolver(Wikidata(fetch(340)), Fallback(Photon(fetch(600)), Nominatim(fetch(1200))), true, starts(texts))
+        val found = r.resolve(PlaceFinder(texts).find())
+        var right = 0; var wrong = 0; var missed = 0; val used = HashSet<String>()
+        for (line in File(dir, "tr.gold.tsv").readLines()) {
+            val (name, lat, lon, km) = line.split('\t')
+            val k = PlaceNames.key(name)
+            val p = found.firstOrNull { PlaceNames.key(it.name) == k || it.mentions.any { m -> PlaceNames.key(texts[m.chapter].substring(m.start, m.end)) == k } }
+            if (p != null) used += p.key
+            val d = if (p?.lat != null && lat != "-") PlaceResolver.km(p.lat!!, p.lon!!, lat.toDouble(), lon.toDouble()) else null
+            val state = when { p == null -> { missed++; "MISSED" }; lat == "-" -> if (p.lat == null) { right++; "ok" } else { wrong++; "WRONG" }; d == null -> { missed++; "NO POINT" }; d <= km.toDouble() -> { right++; "ok" }; else -> { wrong++; "WRONG" } }
+            println("PLACE $state\t$name\t${p?.status}\t${p?.lat},${p?.lon}\t${d?.let { "%.1f km".format(it) }}\t${p?.sourceId} ${p?.about}")
+        }
+        found.filter { it.key !in used }.forEach { println("PLACE EXTRA\t${it.name}\t${it.status}\t${it.lat},${it.lon}\t${it.sourceId} ${it.about}") }
+        println("PLACE TOTAL right=$right wrong=$wrong missed=$missed unanswered=${r.unanswered}")
+    }
+    private fun fetch(pause: Long) = Fetch { url ->
+        Thread.sleep(pause)
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.setRequestProperty("User-Agent", "PapyrioReader/test (https://github.com/mhsnlsy/okur-reader)"); c.connectTimeout = 15000; c.readTimeout = 20000
+        if (c.responseCode != 200) { println("PLACE HTTP ${c.responseCode} ${url.substringBefore('?')}"); throw java.io.IOException("HTTP ${c.responseCode}") }
+        c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+    }
+}
