@@ -195,7 +195,7 @@ class PlaceResolver(
         var fair: Option? = null
         for (beside in around) for (q in asks) {
             val list = try { street.search(q, "en", beside.lat to beside.lon) } catch (e: IOException) { unanswered++; return unknown }
-            fun whole(o: Option) = o.names.any { n -> PlaceNames.key(n).let { it in same || it == PlaceNames.key(q) || it == PlaceNames.key(c.name) } }
+            fun whole(o: Option) = o.names.any { n -> PlaceNames.key(n).let { it in same || it == PlaceNames.key(q) || words(it) == words(PlaceNames.key(c.name)) } }
             val best = list.filter { o ->
                 val part = c.kind != null && o.names.any { n -> same.any { (" ${PlaceNames.key(n)} ").contains(" $it ") } }
                 (whole(o) || part) && (c.kind == null || fits(c.kind, o.kind) || c.cueWord.isEmpty() && whole(o) && o.kind == PlaceKind.PLACE)
@@ -208,6 +208,9 @@ class PlaceResolver(
         }
         return fair?.let { place(c, it, PlaceStatus.APPROX) } ?: unknown
     }
+
+    /** "Majestic Café" and "Café Majestic" are one. */
+    private fun words(key: String) = key.split(' ').toSet()
 
     private fun place(c: Candidate, o: Option, s: PlaceStatus) = FoundPlace(c.key, c.name, if (c.cueWord.isNotEmpty()) c.kind!! else if (o.kind == PlaceKind.PLACE) c.kind ?: o.kind else o.kind, o.lat, o.lon, s, o.about, o.id, c.mentions)
 
