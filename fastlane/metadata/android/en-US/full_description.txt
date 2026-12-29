@@ -26,6 +26,6 @@ EVERYWHERE
 • Reading time and streak statistics
 
 PRIVACY
-Your books stay on your device. The internet is used only if you turn on Google Drive sync, open Goodreads, or look up a word the offline dictionary doesn't have; that word is then sent to Google Translate.
+Your books stay on your device. The internet is used only if you turn on Google Drive sync, open Goodreads, look up a word the offline dictionary doesn't have (that word is then sent to Google Translate), or open the map of a book. For the map, only the place names found in the book are looked up, one by one, in Wikidata and OpenStreetMap; the text stays on your device.
 
 Papyrio speaks English and Turkish and follows the language of your phone.

@@ -1,0 +1,3 @@
+Map of the book: the real places of an EPUB on a map, revealed as you read.
+Touch a place for its sentence, go to the page and back.
+Correct, remove or add places yourself.

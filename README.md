@@ -22,3 +22,9 @@ Depo → Settings → Secrets and variables → Actions içine: `OKUR_KEYSTORE_B
 
 ## Çevrimdışı sözlükler (1.14.0)
 İngilizce→Türkçe/İngilizce/İspanyolca/Çince/Fransızca/Almanca ve İspanyolca→İngilizce sözlükleri uygulamanın içinde. Android: Ayarlar ▸ Çevrimdışı sözlük (ve Çevir penceresinde); Mac: Ayarlar ▸ Çevrimdışı sözlük. Kaynaklar ve lisanslar `assets/dict/LICENSE-*.txt`; dosyalar `tools/make_dicts.py` ile üretilir (Wiktionary verisi CC BY-SA 4.0, WordNet, FreeDict GPL).
+
+## Kitabın haritası (1.20.0, Android, EPUB)
+Kitapta geçen yerler `engine/.../places` içinde bulunur ve ekrana bağlı değildir. `PlaceFinder` adları metinden telefonda ayıklar, `PlaceResolver` konumları seçer, `PlaceSources` yalnızca yer adını Wikidata'ya, orada yoksa OpenStreetMap'e (Photon, yanıt vermezse Nominatim) sorar. Harita sayfası `app/src/main/assets/map` (MapLibre, OpenFreeMap) `reader.js` gibi ortaktır; Mac ve iPhone aynı sayfayı kullanabilir. Kurallar iki dilde yazılacaksa `samples/places` ortak sınama verisidir.
+- Arama, bir kitabın haritası ilk açıldığında başlar. `Reach` okunan yeri izler: ileri atlamak yer göstermez, oradan 5 sayfa okumak gösterir.
+- Kullanıcının düzelttiği, eklediği veya sildiği yere yeniden arama dokunmaz.
+- Gerçek servislerle ölçüm: `.github/workflows/places.yml`. Nominatim saniyede en çok 1 istek kabul eder ve bu sınır bütün kullanıcıların toplamı içindir; uygulama yaygınlaşırsa kendi arama sunucusu gerekir.

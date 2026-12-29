@@ -26,6 +26,6 @@ HER CİHAZDA
 • Okuma süresi ve aralıksız okuma istatistikleri
 
 GİZLİLİK
-Kitapların cihazında kalır. İnternet yalnızca Google Drive eşitlemesini açarsan, Goodreads'e girersen ya da çevrimdışı sözlükte olmayan bir sözcüğe bakarsan kullanılır; o sözcük Google Çeviri'ye gönderilir.
+Kitapların cihazında kalır. İnternet yalnızca Google Drive eşitlemesini açarsan, Goodreads'e girersen çevrimdışı sözlükte olmayan bir sözcüğe bakarsan (o sözcük Google Çeviri'ye gönderilir) ya da bir kitabın haritasını açarsan kullanılır. Harita için yalnızca kitapta bulunan yer adları tek tek Wikidata ve OpenStreetMap'te aranır; metin cihazında kalır.
 
 Papyrio Türkçe ve İngilizce konuşur, telefonunun diline uyar.

@@ -41,10 +41,12 @@ class Wikidata(private val fetch: Fetch) : PlaceSource {
             val terms = p["entityterms"] as? JsonObject
             fun term(k: String) = (terms?.get(k) as? JsonArray)?.map { it.jsonPrimitive.content }.orEmpty()
             val shown = p["displaytext"]?.jsonPrimitive?.contentOrNull
+            // its own name rather than a by-name, when that is what was asked for
+            val main = (listOfNotNull(shown) + term("label")).firstOrNull { PlaceNames.key(it) == PlaceNames.key(name) }
             val about = term("description").firstOrNull().orEmpty()
             val kind = PlaceNames.kindOf(about)
             if (at == null && kind !in setOf(PlaceKind.WATER, PlaceKind.STREET, PlaceKind.MOUNTAIN, PlaceKind.PARK)) return@mapNotNull null
-            Option("wd:" + p["title"]!!.jsonPrimitive.content, shown ?: term("label").firstOrNull() ?: name, (listOfNotNull(shown) + term("label") + term("alias")).distinct(),
+            Option("wd:" + p["title"]!!.jsonPrimitive.content, main ?: shown ?: term("label").firstOrNull() ?: name, (listOfNotNull(shown) + term("label") + term("alias")).distinct(),
                 at?.get("lat")?.jsonPrimitive?.double ?: Option.NOWHERE, at?.get("lon")?.jsonPrimitive?.double ?: Option.NOWHERE, about,
                 (p["pageprops"] as? JsonObject)?.get("wb-sitelinks")?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0, kind)
         }

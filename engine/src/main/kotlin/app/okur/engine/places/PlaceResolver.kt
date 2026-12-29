@@ -138,7 +138,7 @@ class PlaceResolver(
         if (!cued && evidence < 1f && best.fame < 15 && near < 2) return null
         if (!cued && evidence < 0.5f && best.fame < 40 && near < 1) return null
         // without a word in the text that speaks for a place, a by-name is not enough
-        if (!cued && evidence < 0.5f && PlaceNames.key(best.name) != PlaceNames.key(c.base) && PlaceNames.key(best.names.firstOrNull().orEmpty()) != PlaceNames.key(c.base)) return null
+        if (!cued && evidence < 0.5f && PlaceNames.key(best.name) != PlaceNames.key(c.base)) return null
         val clear = rival == null || score - rival.second >= 1.2
         val trusted = near >= 1 || best.fame >= 25
         val sure = clear && trusted && (cued || evidence >= 0.4f || best.fame >= 60 || near >= 2)
