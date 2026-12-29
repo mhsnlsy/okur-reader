@@ -622,15 +622,15 @@ class DeviceTest {
         openReflow("places.epub", "Haritalı Hikâye")
         fun mapWeb() = views().filterIsInstance<WebView>().firstOrNull { onMain { it.url }?.contains("/map/") == true }
         fun mapJs(script: String): String {
-            val latch = CountDownLatch(1); var value = "null"
-            instrumentation.runOnMainSync { mapWeb()!!.evaluateJavascript(script) { value = it; latch.countDown() } }
+            val view = mapWeb() ?: error("harita yok"); val latch = CountDownLatch(1); var value = "null"
+            instrumentation.runOnMainSync { view.evaluateJavascript(script) { value = it; latch.countDown() } }
             assertTrue(latch.await(60, TimeUnit.SECONDS)); return value
         }
         val book = runBlocking { app.db.dao().books().first().single() }
         fun places() = runBlocking { app.db.dao().placesNow(book.id) }
         fun status() = compose.onNodeWithTag("mapStatus").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString()
         fun openMap() { if (!exists("map")) showToolbar(); tag("map").performClick(); waitFor("harita") { exists("bookMap") } }
-        openMap(); SystemClock.sleep(4000); screenshot("29-map-searching")
+        openMap(); SystemClock.sleep(9000); screenshot("29-map-searching")
         waitFor("arama bitti", 300_000) { runBlocking { app.db.dao().placeScanNow(book.id) }?.state.let { it == "done" || it == "offline" } && app.places.running.value == null }
         android.util.Log.i("PLACES", "scan=" + runBlocking { app.db.dao().placeScanNow(book.id) }?.state)
         places().forEach { android.util.Log.i("PLACES", "${it.name} | ${it.status} | ${it.lat},${it.lon} | ${it.mentions} | ${it.about}") }
