@@ -29,7 +29,7 @@ class PlaceResolver(
     private class Anchor(val at: List<Int>, val lat: Double, val lon: Double, val weight: Int)
 
     fun resolve(all: List<Candidate>): List<FoundPlace> {
-        val wanted = all.filter { !it.isPerson && (it.kind != null || it.person < 1f || it.place > it.person) }
+        val wanted = all.filter { !it.isPerson && !it.isWord && (it.kind != null || it.person < 1f || it.place > it.person) }
             .sortedByDescending { (if (it.kind != null) 3f else 0f) + it.place + ln(1f + it.mentions.size) }.take(MAX)
         val total = wanted.size + wanted.size / 4
         val asked = wanted.mapIndexed { i, c -> check(); progress(i, total); ask(c) }
@@ -43,7 +43,7 @@ class PlaceResolver(
             check(); progress(wanted.size + i * (total - wanted.size) / max(1, local.size), total)
             out += onStreet(a.c, anchors, homes)
         }
-        return merge(out)
+        return merge(misprints(out))
     }
 
     private fun check() { if (stopped()) throw InterruptedException() }
@@ -57,13 +57,16 @@ class PlaceResolver(
         val list = if (kind == null) listOfNotNull(c.base, roman)
         else listOfNotNull(c.name, roman?.let { "$it ${c.cueWord}" }, if (kind.english.isEmpty() || !turkishBook) null else (roman ?: c.base).let { if (kind == PlaceKind.MOUNTAIN) "Mount $it" else "$it ${kind.english}" },
             if (kind in setOf(PlaceKind.DISTRICT, PlaceKind.CITY)) roman ?: c.base else null)
-        return list.distinct()
+        val other = if (!turkishBook) emptyList() else PlaceNames.variants(c.base).flatMap { v ->
+            when { kind == null -> listOf(v); kind in setOf(PlaceKind.DISTRICT, PlaceKind.CITY) -> listOf(v); kind == PlaceKind.MOUNTAIN -> listOf("Mount $v"); kind.english.isEmpty() -> listOf("$v ${c.cueWord}"); else -> listOf("$v ${kind.english}") }
+        }
+        return (list + other).distinct()
     }
 
     private fun ask(c: Candidate): Asked {
         val seen = LinkedHashMap<String, Option>()
         val exact = HashSet<String>()
-        val wordFree = PlaceNames.key(c.base)
+        val bases = (listOf(c.base) + if (turkishBook) PlaceNames.variants(c.base) else emptyList()).map(PlaceNames::key).distinct()
         var failed = false
         for ((i, s) in spellings(c).withIndex()) {
             val language = if (turkishBook) "tr" else "en"
@@ -75,9 +78,9 @@ class PlaceResolver(
             for (o in list) {
                 seen.putIfAbsent(o.id, o)
                 val names = o.names.map(PlaceNames::key)
-                if (k in names || (c.cueWord.isNotEmpty() && fits(c.kind!!, o.kind) && names.any { it == wordFree || it.split(' ').containsAll(wordFree.split(' ')) && it.split(' ').size <= wordFree.split(' ').size + 1 })) exact += o.id
+                if (k in names || (c.cueWord.isNotEmpty() && fits(c.kind!!, o.kind) && bases.any { b -> names.any { it == b || it.split(' ').containsAll(b.split(' ')) && it.split(' ').size <= b.split(' ').size + 1 } })) exact += o.id
             }
-            if (exact.isNotEmpty() && (i > 0 || seen.values.any { it.id in exact && it.fame > 3 })) break
+            if (seen.values.any { it.placed && it.id in exact } && (i > 0 || seen.values.any { it.placed && it.id in exact && it.fame > 3 })) break
         }
         if (failed && seen.isEmpty()) unanswered++
         return Asked(c, seen.values.toList(), exact)
@@ -132,13 +135,15 @@ class PlaceResolver(
         val near = closeness(c, best.lat, best.lon, anchors, homes)
         val evidence = c.place - c.person
         // the one everybody means has no point here (Kyoto's Kamo River): the street map may have it, its small namesakes are wrong
-        if (cued && a.options.any { !it.placed && it.id in a.exact && fits(c.kind!!, it.kind) && it.fame > best.fame * 2 }) return null
+        if (cued && a.options.any { !it.placed && it.kind != PlaceKind.PLACE && it.id in a.exact && fits(c.kind!!, it.kind) && it.fame > best.fame * 2 }) return null
         if (cued && near == 0.0 && best.fame < 10) return null
         // a word with a capital that merely happens to be a village somewhere
         if (!cued && evidence < 1f && best.fame < 15 && near < 2) return null
         if (!cued && evidence < 0.5f && best.fame < 40 && near < 1) return null
         // without a word in the text that speaks for a place, a by-name is not enough
-        if (!cued && evidence < 0.5f && PlaceNames.key(best.name) != PlaceNames.key(c.base)) return null
+        if (!cued && evidence < 0.5f && PlaceNames.key(best.name) != PlaceNames.key(c.base) && PlaceNames.variants(c.base).none { PlaceNames.key(it) == PlaceNames.key(best.name) }) return null
+        // the name means somebody or something else to the world, and the book says nothing that points to a place (Racine, Brahms)
+        if (!cued && evidence < 1f && a.options.any { !it.placed && it.id in a.exact && it.fame > best.fame }) return null
         val clear = rival == null || score - rival.second >= 1.2
         val trusted = near >= 1 || best.fame >= 25
         val sure = clear && trusted && (cued || evidence >= 0.4f || best.fame >= 60 || near >= 2)
@@ -154,14 +159,14 @@ class PlaceResolver(
         for (a in anchors.filter { a -> a.at.any { x -> here.any { abs(it - x) in 1..3000 } } }.sortedBy { a -> a.at.minOf { x -> here.minOf { abs(it - x) } } } + homes.sortedByDescending { it.weight })
             if (around.size < 3 && around.none { km(it.lat, it.lon, a.lat, a.lon) < 60 }) around += a
         val roman = PlaceNames.romanize(c.base) ?: c.base
-        val asks = listOf(if (c.cueWord.isNotEmpty() && turkishBook && c.kind!!.english.isNotEmpty() && c.kind != PlaceKind.CAFE) "$roman ${c.kind.english}" else c.name, roman).distinct()
-        val words = PlaceNames.key(c.base)
+        val asks = (listOf(if (c.cueWord.isNotEmpty() && turkishBook && c.kind!!.english.isNotEmpty() && c.kind != PlaceKind.CAFE) "$roman ${c.kind.english}" else c.name, roman) + if (turkishBook) PlaceNames.variants(c.base) else emptyList()).distinct()
+        val same = (listOf(c.base) + if (turkishBook) PlaceNames.variants(c.base) else emptyList()).map(PlaceNames::key)
         var fair: Option? = null
         for (beside in around) for (q in asks) {
             val list = try { street.search(q, "en", beside.lat to beside.lon) } catch (e: IOException) { unanswered++; return unknown }
-            fun whole(o: Option) = o.names.any { n -> PlaceNames.key(n).let { it == words || it == PlaceNames.key(q) || it == PlaceNames.key(c.name) } }
+            fun whole(o: Option) = o.names.any { n -> PlaceNames.key(n).let { it in same || it == PlaceNames.key(q) || it == PlaceNames.key(c.name) } }
             val best = list.filter { o ->
-                val part = c.kind != null && o.names.any { (" ${PlaceNames.key(it)} ").contains(" $words ") }
+                val part = c.kind != null && o.names.any { n -> same.any { (" ${PlaceNames.key(n)} ").contains(" $it ") } }
                 (whole(o) || part) && (c.kind == null || fits(c.kind, o.kind) || c.cueWord.isEmpty() && whole(o) && o.kind == PlaceKind.PLACE)
             }.minByOrNull { km(it.lat, it.lon, beside.lat, beside.lon) } ?: continue
             val d = km(best.lat, best.lon, beside.lat, beside.lon)
@@ -172,6 +177,21 @@ class PlaceResolver(
     }
 
     private fun place(c: Candidate, o: Option, s: PlaceStatus) = FoundPlace(c.key, c.name, if (c.cueWord.isNotEmpty()) c.kind!! else if (o.kind == PlaceKind.PLACE) c.kind ?: o.kind else o.kind, o.lat, o.lon, s, o.about, o.id, c.mentions)
+
+    /** A name nobody knows that is one letter away from one the book uses more often is that name misprinted ("Şinyuku" for "Şinjuku"). */
+    private fun misprints(list: List<FoundPlace>): List<FoundPlace> = list.map { p ->
+        if (p.lat != null) return@map p
+        val k = p.key.substringBefore('|')
+        val meant = if (k.length < 6) null else list.filter { it.lat != null && it.mentions.size > p.mentions.size && it.key.substringAfter('|', "") == p.key.substringAfter('|', "") && oneLetterApart(k, it.key.substringBefore('|')) }.maxByOrNull { it.mentions.size }
+        if (meant == null) p else FoundPlace(meant.key, meant.name, meant.kind, meant.lat, meant.lon, meant.status, meant.about, meant.sourceId, p.mentions)
+    }
+    private fun oneLetterApart(a: String, b: String): Boolean {
+        if (abs(a.length - b.length) > 1 || a == b || a[0] != b[0]) return false
+        var i = 0; while (i < minOf(a.length, b.length) && a[i] == b[i]) i++
+        var x = a.length; var y = b.length
+        while (x > i && y > i && a[x - 1] == b[y - 1]) { x--; y-- }
+        return x - i <= 1 && y - i <= 1
+    }
 
     /** Two spellings that led to one point are one place, named as the book does most often. */
     private fun merge(list: List<FoundPlace>): List<FoundPlace> = list.groupBy { it.sourceId.ifEmpty { it.key } }.values.map { g ->

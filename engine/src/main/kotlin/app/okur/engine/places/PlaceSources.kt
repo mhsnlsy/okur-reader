@@ -10,7 +10,7 @@ import java.net.URLEncoder
 data class Option(
     val id: String, val name: String, val names: List<String>, val lat: Double, val lon: Double, val about: String, val fame: Int, val kind: PlaceKind,
 ) {
-    /** Long rivers and streets are sometimes known without a point; see [NOWHERE]. */
+    /** False for what has no point on earth: people, books and songs of that name, and some long rivers. */
     val placed get() = lat != NOWHERE
     companion object { const val NOWHERE = 999.0 }
 }
@@ -45,7 +45,6 @@ class Wikidata(private val fetch: Fetch) : PlaceSource {
             val main = (listOfNotNull(shown) + term("label")).firstOrNull { PlaceNames.key(it) == PlaceNames.key(name) }
             val about = term("description").firstOrNull().orEmpty()
             val kind = PlaceNames.kindOf(about)
-            if (at == null && kind !in setOf(PlaceKind.WATER, PlaceKind.STREET, PlaceKind.MOUNTAIN, PlaceKind.PARK)) return@mapNotNull null
             Option("wd:" + p["title"]!!.jsonPrimitive.content, main ?: shown ?: term("label").firstOrNull() ?: name, (listOfNotNull(shown) + term("label") + term("alias")).distinct(),
                 at?.get("lat")?.jsonPrimitive?.double ?: Option.NOWHERE, at?.get("lon")?.jsonPrimitive?.double ?: Option.NOWHERE, about,
                 (p["pageprops"] as? JsonObject)?.get("wb-sitelinks")?.jsonPrimitive?.contentOrNull?.toIntOrNull() ?: 0, kind)

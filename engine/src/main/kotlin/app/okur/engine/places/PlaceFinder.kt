@@ -6,6 +6,10 @@ data class Mention(val chapter: Int, val start: Int, val end: Int)
 /** A name that may be a place. [place] and [person] add up what the sentences around it say. */
 class Candidate(val key: String, val base: String, val name: String, val kind: PlaceKind?, val cueWord: String) {
     val mentions = ArrayList<Mention>()
+    /** Mentions that only begin a sentence, where every word has a capital. */
+    var lone = 0
+    /** Nothing but the beginnings of sentences speaks for it: an ordinary word, which is never looked up. */
+    val isWord get() = kind == null && place == 0f && lone == mentions.size
     var place = 0f
     var person = 0f
     /** Somebody rather than somewhere. */
@@ -47,7 +51,7 @@ class PlaceFinder(private val texts: List<String>) {
                 val key = PlaceNames.key(rest) + (if (x.cueWord.isNotEmpty()) "|" + x.kind else "")
                 val y = found.getOrPut(key) { Candidate(key, rest, if (x.cueWord.isNotEmpty()) x.name.substringAfter(' ') else rest, x.kind, x.cueWord) }
                 y.mentions += x.mentions.map { it.copy(start = it.start + first.length + 1) }; y.mentions.sortWith(compareBy({ it.chapter }, { it.start }))
-                y.place += x.place; y.person += x.person
+                y.place += x.place; y.person += x.person; y.lone += x.lone
             } else x.person += 3f
         }
         return found.values.toList()
@@ -82,7 +86,7 @@ class PlaceFinder(private val texts: List<String>) {
             }
             var from = i
             // a sentence begins with a capital whatever its word is
-            while (from <= j && (w[from].folded in STOP || w[from].first && w[from].suffix.isEmpty() && w[from].folded in small && w[from].folded !in capitalInside)) from++
+            while (from <= j && (!w[from].capital || w[from].folded in STOP || w[from].first && w[from].suffix.isEmpty() && w[from].folded in small && w[from].folded !in capitalInside)) from++
             var to = j
             while (to >= from && w[to].folded in STOP) to--
             if (from <= to) add(chapter, w, from, to, found)
@@ -104,6 +108,16 @@ class PlaceFinder(private val texts: List<String>) {
         val lead = if (cue == null && to > from) PlaceNames.cueBefore(w[from].base) else null
         val base = join(w, from, nameEnd)
         if (base.all { it.isDigit() || !it.isLetter() } || base.length < 2) return
+        // "Nagasakili", "Şikokulu": somebody or something from a place, written without an apostrophe
+        if (from == to && cue == null && w[from].suffix.isEmpty()) FROM_THERE.find(w[from].folded)?.let { m ->
+            val stem = base.take(m.groupValues[1].length)
+            if (stem.length >= 4 && PlaceNames.fold(stem) !in small && w[from].folded !in small) {
+                val key = PlaceNames.key(stem)
+                val x = found.getOrPut(key) { Candidate(key, stem, stem, null, "") }
+                x.mentions += Mention(chapter, w[from].start, w[from].start + stem.length); x.place += 1f
+                return
+            }
+        }
         val name = if (cue != null) base + (w[end].gap) + cue.word else base
         val key = PlaceNames.key(base) + (cue?.let { "|" + it.kind } ?: "")
         // a lone word at the start of a sentence is trusted only when the book writes it with a capital elsewhere too, or its ending is set apart
@@ -111,7 +125,7 @@ class PlaceFinder(private val texts: List<String>) {
         if (lone && w[from].folded in small) return
         val x = found.getOrPut(key) { Candidate(key, base, name, cue?.kind ?: lead, cue?.word.orEmpty()) }
         x.mentions += Mention(chapter, w[from].start, w[end].end)
-        if (lone) x.person += 0.2f
+        if (lone) { x.person += 0.2f; x.lone++ }
         weigh(x, w, from, end)
     }
 
@@ -162,6 +176,7 @@ class PlaceFinder(private val texts: List<String>) {
         private val FROM = Regex("[dt][ae]n.*")
         private val TO = Regex("y?[ae]")
         private val OF_PLACE = Regex("l[iuü](y?d.*|lar.*|ler.*|k.*)?")
+        private val FROM_THERE = Regex("^(.+)l[iuü](y[iuü]?[dms].*|d[iuü]r.*|lar.*|ler.*|s[iuü]n.*)?$")
         private val WITH = Regex("(y?l[ae]|gil.*)")
         private val OF = Regex("n?[iuü]n")
         private val GO = stems("git gid dön var ulaş taşın uğra gel in çık yolculuk yolla götür sefer giden kadar doğru")

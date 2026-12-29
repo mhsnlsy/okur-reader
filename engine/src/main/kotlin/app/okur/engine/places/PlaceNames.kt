@@ -26,7 +26,7 @@ object PlaceNames {
     fun key(s: String): String {
         val a = fold(s).replace("ş", "sh").replace("ç", "ch").replace("ğ", "g")
         val plain = Normalizer.normalize(a, Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
-        return plain.replace(Regex("c(?!h)"), "j").replace("ou", "o").replace("oo", "o").replace("oh", "o").replace("uu", "u")
+        return plain.replace(Regex("c(?!h)"), "j").replace("ou", "o").replace("oo", "o").replace("oh", "o").replace("uu", "u").replace("w", "v")
             .replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
     }
 
@@ -41,6 +41,19 @@ object PlaceNames {
             else -> ch
         })
         return sb.toString().takeIf { it != s }
+    }
+
+    /**
+     * Other international spellings a Turkish translation may stand for, likeliest first. Turkish writes w as v ("Koişikava" is Koishikawa), and
+     * translations made by way of French have ş where the English spelling has ch ("Oşanomizu" is Ochanomizu).
+     */
+    fun variants(s: String): List<String> {
+        val r = romanize(s) ?: s
+        val out = LinkedHashSet<String>()
+        val w = r.replace('v', 'w').replace('V', 'W')
+        if (w != r) out += w
+        if (s.any { it in "şŞ" }) romanize(s.replace('ş', 'ç').replace('Ş', 'Ç'))?.let { out += it.replace('v', 'w').replace('V', 'W') }
+        return out.filter { it != s && it != r }
     }
 
     /** Words that follow a name and say what it is, as Turkish writes them in a compound ("Şinjuku istasyonu"). */

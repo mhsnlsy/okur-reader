@@ -44,6 +44,25 @@ class PlacesTest {
         assertEquals(listOf("Arthur's Seat", "King's Cross Station"), wanted(find("He climbed Arthur's Seat in March. We met near King's Cross Station. Take me home.")))
     }
 
+    /** Turkish translations write w as v, and those made from French have ş for ch. */
+    @Test fun spellingsOfTranslations() {
+        assertEquals(PlaceNames.key("Kawagoe"), PlaceNames.key("Kavagoe"))
+        assertTrue("Ochiai" in PlaceNames.variants("Oşiai")); assertTrue("Kawagoe" in PlaceNames.variants("Kavagoe")); assertTrue(PlaceNames.variants("Ginza").isEmpty())
+        fun o(id: String, name: String, lat: Double, lon: Double, fame: Int, k: PlaceKind = PlaceKind.CITY) = Option(id, name, listOf(name), lat, lon, "", fame, k)
+        val world = listOf(o("1", "Tokyo", 35.7, 139.7, 300), o("2", "Ochiai", 35.71, 139.69, 8), o("3", "Shinagawa", 35.62, 139.74, 60), o("4", "Racine", 42.7, -87.8, 80), o("5", "Racine", Option.NOWHERE, Option.NOWHERE, 120, PlaceKind.PLACE))
+        val source = object : PlaceSource { override fun search(name: String, language: String, near: Pair<Double, Double>?) = world.filter { it.name == name } }
+        val t = "Tokyo'da yaşardık. Oşiai'de indik. Şinagava'da oturduk, Şinagava'yı severdik. Bir gün Şinagaba'da kaldık. O yıl Racine okudum."
+        val found = PlaceResolver(source, source, true, starts(listOf(t))).resolve(find(t)).associateBy { it.name }
+        assertEquals(35.71, found["Oşiai"]!!.lat!!, 0.001); assertEquals("the misprint is the same place", 3, found["Şinagava"]!!.mentions.size)
+        assertNull("the poet, not the town", found["Racine"])
+    }
+
+    @Test fun peopleFromPlaces() {
+        val c = find("Nagasakiliydi ve resim yapardı. O gün Güçlü bir rüzgâr vardı. Kocası, Şikokulu bir aileden gelirdi. Orada güçlü ağaçlar vardı.")
+        assertTrue(wanted(c).toString(), wanted(c).containsAll(listOf("Nagasaki", "Şikoku")))
+        assertTrue("ordinary words are not looked up", find("Taştan bir duvar. Kancayı çekti. Baksana buraya.").all { it.isWord })
+    }
+
     /** A little world: two towns share a name, and the one near the others is meant. */
     @Test fun surroundingsDecide() {
         fun o(id: String, name: String, lat: Double, lon: Double, fame: Int, k: PlaceKind = PlaceKind.CITY) = Option(id, name, listOf(name), lat, lon, "", fame, k)
