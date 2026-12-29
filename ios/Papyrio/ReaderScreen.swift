@@ -249,7 +249,7 @@ private struct SelectionBar: View {
     private func b(_ i: String, _ l: String, _ a: @escaping () -> Void) -> some View { Button(action: a) { Image(systemName: i).font(.system(size: 17, weight: .medium)).frame(width: 42, height: 44).contentShape(Rectangle()) }.accessibilityLabel(l) }
     var body: some View {
         VStack(spacing: 0) {
-            if let m = meaning { Button(action: translate) { Text(m).font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.center).padding(.horizontal, 14).padding(.top, 10) } }
+            if let m = meaning { Button(action: translate) { Text(m).font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.center).frame(idealWidth: 290, maxWidth: 290).padding(.horizontal, 14).padding(.top, 10) } }
             HStack(spacing: 2) {
                 ForEach(Array(zip(highlightColors, [L("Sarı", "Yellow"), L("Yeşil", "Green"), L("Mavi", "Blue"), L("Pembe", "Pink")])), id: \.0) { c, n in
                     Button { color(c) } label: { Circle().fill(Color(hex: c)).frame(width: 26, height: 26).frame(width: 38, height: 44) }.accessibilityLabel(L("\(n) vurgula", "Highlight in \(n.lowercased())"))

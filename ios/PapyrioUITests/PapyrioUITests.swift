@@ -144,7 +144,14 @@ final class PapyrioUITests: XCTestCase {
         press("Ayarlar"); wait(1.5); shot("30-ayarlar")
         app.staticTexts["Google Drive eşitlemesi"].tap(); wait(1.5); shot("31-esitleme")
         // asks Google for a sign-in code: the network and the key of this build work
-        press("Google ile giriş yap"); XCTAssertTrue(app.buttons["Kodu kopyala ve Google’ı aç"].waitForExistence(timeout: 20), "Google kod vermedi")
+        let code = app.buttons["Kodu kopyala ve Google’ı aç"]; var reasons: [String] = []
+        for _ in 0..<2 where !code.exists {
+            press("Google ile giriş yap"); if code.waitForExistence(timeout: 70) { break }
+            let alert = app.alerts.firstMatch; reasons.append(alert.exists ? alert.staticTexts.allElementsBoundByIndex.map { $0.label }.joined(separator: " / ") : "yanıt yok")
+            if alert.exists { alert.buttons.firstMatch.tap(); wait(5) }
+        }
+        print("GOOGLE-REASON \(reasons)")
+        XCTAssertTrue(code.exists, "Google kod vermedi: \(reasons)")
         app.navigationBars.buttons.firstMatch.tap(); wait(1)
         app.staticTexts["Okuma görünümü"].firstMatch.tap(); wait(1.5); shot("32-gelismis")
         app.navigationBars.buttons.firstMatch.tap(); wait(1)
@@ -184,7 +191,9 @@ final class PapyrioUITests: XCTestCase {
             start(language: lang, samples: env[folder])
             XCTAssertTrue(book(title).waitForExistence(timeout: 60)); wait(4); shot("store-\(lang)-1")
             book(title).tap(); waitIndicator(); wait(2.5); touch(0.5); wait(1)
-            press(contents); wait(1.5); app.cells.firstMatch.tap(); wait(3); shot("store-\(lang)-2")
+            press(contents); wait(1.5); app.cells.firstMatch.tap(); wait(3)
+            if app.buttons[close].firstMatch.exists { press(close); wait(1) }   // the page alone, without the way back
+            shot("store-\(lang)-2")
             let link = app.webViews.firstMatch.links["1"].firstMatch
             if link.waitForExistence(timeout: 8) { link.tap(); wait(1.5); shot("store-\(lang)-3"); XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", note)).firstMatch.exists); press(close); wait(1) } else { XCTFail("no note link") }
             touch(0.5, 0.6); wait(1); press(look); wait(1.5); press(night); wait(1.5); shot("store-\(lang)-4"); press(done); wait(1.5)
@@ -193,7 +202,7 @@ final class PapyrioUITests: XCTestCase {
                 app.terminate(); start(language: lang, samples: env["STORE_EN"]); XCTAssertTrue(book("Harrow Point").waitForExistence(timeout: 60)); wait(4)
                 book("Harrow Point").tap(); waitIndicator(); wait(2.5); touch(0.5); wait(1); press(contents); wait(1.5); app.cells.firstMatch.tap(); wait(3)
             }
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5)).press(forDuration: 1.1); wait(2.5); shot("store-\(lang)-5")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.79, dy: 0.778)).press(forDuration: 1.1); wait(2.5); shot("store-\(lang)-5")
             app.terminate()
         }
     }
