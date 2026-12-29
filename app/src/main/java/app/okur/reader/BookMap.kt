@@ -68,6 +68,9 @@ class MapPage(context: Context, private val setup: JSONObject, private val onEve
         addJavascriptInterface(object {
             @JavascriptInterface fun onEvent(json: String) { main.post { runCatching { event(JSONObject(json)) } } }
         }, "OkurBridge")
+        webChromeClient = object : WebChromeClient() {
+            override fun onConsoleMessage(m: ConsoleMessage): Boolean { if (app.okur.BuildConfig.DEBUG) android.util.Log.i("PLACES", "page: ${m.message().take(300)} (${m.sourceId()?.takeLast(30)}:${m.lineNumber()})"); return true }
+        }
         webViewClient = object : WebViewClient() {
             // the credits under the map are links
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {

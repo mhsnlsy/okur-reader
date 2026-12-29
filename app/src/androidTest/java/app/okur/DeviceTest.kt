@@ -634,6 +634,7 @@ class DeviceTest {
         waitFor("arama bitti", 300_000) { runBlocking { app.db.dao().placeScanNow(book.id) }?.state.let { it == "done" || it == "offline" } && app.places.running.value == null }
         android.util.Log.i("PLACES", "scan=" + runBlocking { app.db.dao().placeScanNow(book.id) }?.state)
         places().forEach { android.util.Log.i("PLACES", "${it.name} | ${it.status} | ${it.lat},${it.lon} | ${it.mentions} | ${it.about}") }
+        android.util.Log.i("PLACES", "state " + mapJs("JSON.stringify([navigator.userAgent, typeof maplibregl, typeof PM, !!document.createElement('canvas').getContext('webgl2'), document.querySelectorAll('canvas').length, document.getElementById('map').offsetHeight, window.innerHeight, performance.getEntriesByType('resource').map(function(r){return r.name.slice(-50)+' '+Math.round(r.duration)})])"))
         waitFor("harita çizildi") { mapJs("window.PM && PM.drawn().length > 4") == "true" }
         screenshot("29-map-read")
         val before = Regex("\\d+").find(status())!!.value.toInt()

@@ -70,7 +70,9 @@
       } catch (e) { emit('failed', { why: String(e) }); return; }
       map.touchZoomRotate.disableRotation();
       map.on('style.load', function () { ready = true; failed = false; draw(); if (wantFit) { wantFit = false; fit(true); } emit('ready'); });
-      map.on('error', function (e) { if (!ready && !failed) { failed = true; emit('failed', { why: String(e && e.error && e.error.message) }); } });
+      map.on('error', function (e) { console.log('map: ' + (e && e.error && e.error.message)); if (!ready && !failed) { failed = true; emit('failed', { why: String(e && e.error && e.error.message) }); } });
+      // neither a map nor an error after a while: say so
+      setTimeout(function () { if (!ready && !failed) { failed = true; emit('failed', { why: 'timeout' }); } }, 25000);
       map.on('click', function (e) {
         if (!ready || document.body.classList.contains('pick')) return;
         var f = near(e.point);
