@@ -67,7 +67,7 @@ fun SyncControls(app: OkurApp) {
                     OutlinedButton({ pick.launch(null) }) { Text(tr("Ortak klasör seç", "Choose a shared folder")) }
                 }
                 if (!app.sync.googleReady) Text(tr("Bu sürümde Google anahtarı tanımlı değil; ortak klasörü kullan.", "This version has no Google key; use a shared folder."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                Text(tr("Google: veriler Drive'ında \"Okur Sync\" klasöründe durur; uygulama yalnızca kendi oluşturduğu dosyalara erişir. Ortak klasör: Syncthing, iCloud Drive gibi bir araç taşır; internet kullanılmaz.", "Google: your data stays in the \"Okur Sync\" folder of your Drive; the app can only reach files it created itself. Shared folder: a tool such as Syncthing moves the files; the app itself doesn't use the internet."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr("Google: veriler Drive'ında \"Papyrio Sync\" klasöründe durur; uygulama yalnızca kendi oluşturduğu dosyalara erişir. Ortak klasör: Syncthing, iCloud Drive gibi bir araç taşır; internet kullanılmaz.", "Google: your data stays in the \"Papyrio Sync\" folder of your Drive; the app can only reach files it created itself. Shared folder: a tool such as Syncthing moves the files; the app itself doesn't use the internet."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (login.error.isNotEmpty()) Text(login.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         } else {

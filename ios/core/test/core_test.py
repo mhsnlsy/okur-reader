@@ -33,6 +33,7 @@ def native(m):
     if op == 'download': i = m['url'].split('/files/')[1].split('?')[0]; open(p, 'wb').write(drive[i][1]); return
     raise Exception('unknown op ' + op)
 
+folder = dict(name='Okur Sync')   # left by an older version
 def http(m):
     """A tiny Google Drive."""
     u, body = m['url'], m['body']; requests.append(m['method'] + ' ' + u.split('?')[0])
@@ -41,11 +42,12 @@ def http(m):
     if 'userinfo' in u: return ok(dict(email='a@b.c'))
     q = urllib.parse.unquote_plus(u)
     if 'alt=media' in u: return dict(status=200, headers={}, text=drive[u.split('/files/')[1].split('?')[0]][1].decode())
-    if m['method'] == 'GET' and "mimeType='application/vnd" in q: return ok(dict(files=[dict(id='folder', name='Okur Sync')]))
+    if m['method'] == 'GET' and "mimeType='application/vnd" in q: return ok(dict(files=[dict(id='folder', name=folder['name'])]))
     if m['method'] == 'GET': return ok(dict(files=[dict(id=k, name=v[0]) for k, v in drive.items()]))
     if 'uploadType=resumable' in u: return ok({}, {'Location': 'https://up.load/#' + json.loads(body)['name']})
     if 'uploadType=multipart' in u:
         parts = body.split('\r\n\r\n'); name = json.loads(parts[1].split('\r\n')[0])['name']; i = 'f%d' % len(drive); drive[i] = [name, parts[2].split('\r\n--')[0].encode()]; return ok(dict(id=i, name=name))
+    if m['method'] == 'PATCH' and '/files/folder?' in u and '/upload/' not in u: folder.update(json.loads(body)); return ok({})
     if m['method'] == 'PATCH': drive[u.split('/files/')[1].split('?')[0]][1] = body.encode(); return ok({})
     raise Exception('http ' + u)
 
@@ -124,6 +126,7 @@ with sync_playwright() as pw:
     page.close(); shutil.rmtree(DATA); os.makedirs(DATA); page = start()
     call('googlePoll', dict(deviceCode='d', expiresAt=time.time() * 1000 + 1e6, interval=5000)); print('  ', call('syncRun')); s = call('snapshot')
     check('a new phone downloads the library', len(s['books']) == 6 and not any(len(x['title']) == 40 for x in s['books']), [x['title'] for x in s['books']])
+    check('old Drive folder renamed, content kept', folder['name'] == 'Papyrio Sync' and len(drive) > 0, folder)
     # on a phone in another language than Turkish every text of the core is English
     call('syncRun'); page.close(); page = start('en'); s = call('snapshot'); turkish = re.compile('[çğışöüÇĞİŞÖÜ]')
     check('dictionary names in English', s['dicts'][0]['label'] == 'English → Turkish' and not any(turkish.search(x['label']) for x in s['dicts']), s['dicts'])

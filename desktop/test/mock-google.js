@@ -59,6 +59,7 @@ function start(port) {
       }
       if (req.method === 'POST' && url.pathname === '/drive/v3/files') { const meta = JSON.parse(body.toString()); const f = { id: 'd' + nextId++, name: meta.name, folder: meta.mimeType === 'application/vnd.google-apps.folder', data: Buffer.alloc(0) }; files.set(f.id, f); return json(200, { id: f.id }); }
       let m = /^\/drive\/v3\/files\/([^/]+)$/.exec(url.pathname);
+      if (m && (req.method === 'PATCH' || req.headers['x-http-method-override'] === 'PATCH')) { const f = files.get(m[1]); f.name = JSON.parse(body.toString()).name; return json(200, { id: f.id }); }
       if (m && req.method === 'GET') { const f = files.get(m[1]); if (!f) return json(404, { error: { message: 'nf' } }); res.writeHead(200, { 'content-type': 'application/octet-stream' }); return res.end(f.data); }
       if (url.pathname === '/upload/drive/v3/files' && req.method === 'POST') {
         if (url.searchParams.get('uploadType') === 'resumable') {

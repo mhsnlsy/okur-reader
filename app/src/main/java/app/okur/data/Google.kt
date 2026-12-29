@@ -9,7 +9,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-/** Google sign-in by device code and the Drive folder "Okur Sync" as a [Sync.Store]. */
+/** Google sign-in by device code and the Drive folder "Papyrio Sync" as a [Sync.Store]. */
 internal class Google(private val state: JSONObject, private val save: () -> Unit) {
     class Device(val deviceCode: String, val userCode: String, val url: String, var interval: Long, val expiresAt: Long)
     class Http(val code: Int, val body: ByteArray, val headers: Map<String, String>) {
@@ -175,14 +175,21 @@ internal class DriveStore(private val g: Google, private val cache: File) : Sync
     private val names = HashMap<String, String>()
     private var folder: String? = null
 
-    /** The "Okur Sync" folder in My Drive (with the drive.file scope the app only sees files it created itself). */
+    /** The "Papyrio Sync" folder in My Drive (with the drive.file scope the app only sees files it created itself). */
     private fun folderId(): String = folder ?: run {
-        val q = g.form("pageSize" to "10", "orderBy" to "createdTime", "fields" to "files(id,name)", "q" to "mimeType='application/vnd.google-apps.folder' and name='Okur Sync' and trashed=false")
+        val q = g.form("pageSize" to "10", "orderBy" to "createdTime", "fields" to "files(id,name)", "q" to "mimeType='application/vnd.google-apps.folder' and (name='Papyrio Sync' or name='Okur Sync') and trashed=false")
         val r = g.http("GET", "${g.api}/drive/v3/files?$q", auth = true)
         check(r.code == 200) { "Drive ${r.code}: " + r.json().optJSONObject("error")?.optString("message").orEmpty() }
         val a = r.json().optJSONArray("files")
-        val id = if (a != null && a.length() > 0) a.getJSONObject(0).getString("id") else {
-            val c = g.http("POST", "${g.api}/drive/v3/files?fields=id", JSONObject().put("name", "Okur Sync").put("mimeType", "application/vnd.google-apps.folder").toString().toByteArray(), mapOf("Content-Type" to "application/json"), auth = true)
+        val found = (0 until (a?.length() ?: 0)).map { a!!.getJSONObject(it) }
+        val old = found.firstOrNull()?.getString("id")
+        val id = found.firstOrNull { it.optString("name") == "Papyrio Sync" }?.getString("id") ?: if (old != null) {
+            // the folder of versions before 1.19: renamed, so that everything in it stays
+            val c = g.http("PATCH", "${g.api}/drive/v3/files/$old?fields=id", JSONObject().put("name", "Papyrio Sync").toString().toByteArray(), mapOf("Content-Type" to "application/json"), auth = true)
+            check(c.code in 200..299) { "Drive ${c.code}: " + c.json().optJSONObject("error")?.optString("message").orEmpty() }
+            old
+        } else {
+            val c = g.http("POST", "${g.api}/drive/v3/files?fields=id", JSONObject().put("name", "Papyrio Sync").put("mimeType", "application/vnd.google-apps.folder").toString().toByteArray(), mapOf("Content-Type" to "application/json"), auth = true)
             check(c.code in 200..299) { tr("Drive ${c.code} (klasör oluşturma)", "Drive ${c.code} (creating folder)") }
             c.json().getString("id")
         }

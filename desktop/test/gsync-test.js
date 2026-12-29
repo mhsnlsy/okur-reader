@@ -27,7 +27,7 @@ module.exports = async ({ lib: A, app }) => {
     await sa.run();
     ok([...mock.files.values()].some((f) => f.name === `books__${a.fingerprint}.pdf`), 'book file uploaded to Drive app folder');
     ok([...mock.files.values()].some((f) => /^devices__mac-/.test(f.name)), 'device file uploaded');
-    { const fo = [...mock.files.values()].filter((f) => f.folder); ok(fo.length === 1 && fo[0].name === 'Okur Sync' && [...mock.files.values()].filter((f) => !f.folder).every((f) => f.parent === fo[0].id), 'single Okur Sync folder holds every file'); }
+    { const fo = [...mock.files.values()].filter((f) => f.folder); ok(fo.length === 1 && fo[0].name === 'Papyrio Sync' && [...mock.files.values()].filter((f) => !f.folder).every((f) => f.parent === fo[0].id), 'single Papyrio Sync folder holds every file'); }
     const bookFile = [...mock.files.values()].find((f) => f.name.startsWith('books__'));
     ok(bookFile.data.length === fs.statSync(A.bookFile(a)).size, 'uploaded size matches');
     const res = await sb.run();

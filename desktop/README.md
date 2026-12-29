@@ -34,7 +34,7 @@ Belgeler "kitap" gibi içe aktarılıp uygulamanın kendi kopyasında saklanır;
 2. Telefon: Papyrio → Ayarlar → Cihazlar arası eşitleme → **Google ile giriş**; aynı adımlar.
 3. İki cihazda da **aynı Google hesabı** olmalı. "Şimdi eşitle"ye bas; sonrası otomatik (açılışta ve belirli aralıklarla).
 
-Veriler Google Drive'ında **"Okur Sync"** adlı tek bir klasörde durur. İstenen izin `drive.file`: uygulama yalnızca kendi oluşturduğu dosyalara erişir, Drive'ındaki diğer dosyaları göremez. (Google, cihaz koduyla girişte gizli klasör iznini kabul etmediği için bu izin seçildi.) Ayrıca e-posta adresi istenir (hangi hesabın bağlı olduğunu göstermek için). Klasörü Drive'dan silersen bir sonraki eşitlemede yeniden oluşturulur.
+Veriler Google Drive'ında **"Papyrio Sync"** adlı tek bir klasörde durur. İstenen izin `drive.file`: uygulama yalnızca kendi oluşturduğu dosyalara erişir, Drive'ındaki diğer dosyaları göremez. (Google, cihaz koduyla girişte gizli klasör iznini kabul etmediği için bu izin seçildi.) Ayrıca e-posta adresi istenir (hangi hesabın bağlı olduğunu göstermek için). Klasörü Drive'dan silersen bir sonraki eşitlemede yeniden oluşturulur.
 Not: Google'daki uygulama kaydı "In production" durumunda (ana sayfa: mhsnlsy.github.io/okur, gizlilik politikası: mhsnlsy.github.io/okur/gizlilik). `drive.file` izni hassas sayılmadığı için Google doğrulaması gerekmez ve giriş anahtarı 7 günde sona ermez. Google Cloud projesi: `okur-reader` (Auth Platform).
 
 ### 2) Ortak klasör

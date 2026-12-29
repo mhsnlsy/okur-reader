@@ -1,5 +1,5 @@
 'use strict';
-// Google sign-in (device flow) and a Drive folder "Okur Sync" store with the same layout as the shared folder:
+// Google sign-in (device flow) and a Drive folder "Papyrio Sync" store with the same layout as the shared folder:
 //   devices/<id>.json  →  Drive file "devices__<id>.json"
 //   books/<name>       →  Drive file "books__<name>"
 const { T } = require('../engine/lang');
@@ -72,13 +72,18 @@ class Google {
 
 class DriveStore {
   constructor(google) { this.g = google; this.files = null; this.folder = null; }
-  /** The "Okur Sync" folder in My Drive (with the drive.file scope the app only sees files it created itself). */
+  /** The "Papyrio Sync" folder in My Drive (with the drive.file scope the app only sees files it created itself). */
   async folderId() {
     if (this.folder) return this.folder;
-    const q = form({ pageSize: '10', orderBy: 'createdTime', fields: 'files(id,name)', q: "mimeType='application/vnd.google-apps.folder' and name='Okur Sync' and trashed=false" });
+    const q = form({ pageSize: '10', orderBy: 'createdTime', fields: 'files(id,name)', q: "mimeType='application/vnd.google-apps.folder' and (name='Papyrio Sync' or name='Okur Sync') and trashed=false" });
     const j = await (await this.req(`${bases().api}/drive/v3/files?${q}`)).json();
-    if (j.files && j.files.length) return (this.folder = j.files[0].id);
-    const c = await (await this.req(`${bases().api}/drive/v3/files?fields=id`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Okur Sync', mimeType: 'application/vnd.google-apps.folder' }) })).json();
+    const found = j.files || [], current = found.find((f) => f.name === 'Papyrio Sync');
+    if (current) return (this.folder = current.id);
+    if (found.length) {   // the folder of versions before 1.19: renamed, so that everything in it stays
+      await this.req(`${bases().api}/drive/v3/files/${found[0].id}?fields=id`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Papyrio Sync' }) });
+      return (this.folder = found[0].id);
+    }
+    const c = await (await this.req(`${bases().api}/drive/v3/files?fields=id`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Papyrio Sync', mimeType: 'application/vnd.google-apps.folder' }) })).json();
     return (this.folder = c.id);
   }
   async req(url, opt = {}) {

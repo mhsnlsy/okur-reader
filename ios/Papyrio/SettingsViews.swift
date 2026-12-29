@@ -87,7 +87,7 @@ struct SyncView: View {
                 } footer: { Text(L("Onayladıktan sonra Papyrio’ya dön.", "Come back to Papyrio after approving.")) }
                 Section { Button(L("Vazgeç", "Cancel")) { poll?.cancel(); device = nil } }
             } else {
-                Section { Button { Task { await begin() } } label: { HStack { Text(L("Google ile giriş yap", "Sign in with Google")); Spacer(); if busy { ProgressView() } } }.disabled(busy) } footer: { Text(L("Papyrio yalnızca Drive’ındaki kendi “Okur Sync” klasörünü görür. Android ve Mac’te kullandığın hesapla giriş yap.", "Papyrio only sees its own “Okur Sync” folder in your Drive. Sign in with the account you use on Android and Mac.")) }
+                Section { Button { Task { await begin() } } label: { HStack { Text(L("Google ile giriş yap", "Sign in with Google")); Spacer(); if busy { ProgressView() } } }.disabled(busy) } footer: { Text(L("Papyrio yalnızca Drive’ındaki kendi “Papyrio Sync” klasörünü görür. Android ve Mac’te kullandığın hesapla giriş yap.", "Papyrio only sees its own “Papyrio Sync” folder in your Drive. Sign in with the account you use on Android and Mac.")) }
             }
         }.modifier(PaperList()).navigationTitle(L("Eşitleme", "Sync")).navigationBarTitleDisplayMode(.inline).onDisappear { if store.snap?.sync.signedIn == true { poll?.cancel() } }
     }
