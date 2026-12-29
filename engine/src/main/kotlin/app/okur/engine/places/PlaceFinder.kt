@@ -9,7 +9,7 @@ class Candidate(val key: String, val base: String, val name: String, val kind: P
     /** Mentions that only begin a sentence, where every word has a capital. */
     var lone = 0
     /** Nothing but the beginnings of sentences speaks for it: an ordinary word, which is never looked up. */
-    val isWord get() = kind == null && place == 0f && lone == mentions.size
+    val isWord get() = kind == null && place == 0f && lone == mentions.size && !KnownPlaces.has(base)
     var place = 0f
     var person = 0f
     /** Somebody rather than somewhere. */

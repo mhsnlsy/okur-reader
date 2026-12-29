@@ -60,6 +60,7 @@ class PlacesTest {
     @Test fun peopleFromPlaces() {
         val c = find("Nagasakiliydi ve resim yapardı. O gün Güçlü bir rüzgâr vardı. Kocası, Şikokulu bir aileden gelirdi. Orada güçlü ağaçlar vardı.")
         assertTrue(wanted(c).toString(), wanted(c).containsAll(listOf("Nagasaki", "Şikoku")))
+        assertEquals(listOf("Londra"), find("Londra uzaktı. Kancayı çekti.").filter { !it.isWord }.map { it.name })
         assertTrue("ordinary words are not looked up", find("Taştan bir duvar. Kancayı çekti. Baksana buraya.").all { it.isWord })
     }
 
