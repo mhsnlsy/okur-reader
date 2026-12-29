@@ -137,6 +137,8 @@ class PlaceResolver(
         // a word with a capital that merely happens to be a village somewhere
         if (!cued && evidence < 1f && best.fame < 15 && near < 2) return null
         if (!cued && evidence < 0.5f && best.fame < 40 && near < 1) return null
+        // without a word in the text that speaks for a place, a by-name is not enough
+        if (!cued && evidence < 0.5f && PlaceNames.key(best.name) != PlaceNames.key(c.base) && PlaceNames.key(best.names.firstOrNull().orEmpty()) != PlaceNames.key(c.base)) return null
         val clear = rival == null || score - rival.second >= 1.2
         val trusted = near >= 1 || best.fame >= 25
         val sure = clear && trusted && (cued || evidence >= 0.4f || best.fame >= 60 || near >= 2)
@@ -160,7 +162,7 @@ class PlaceResolver(
             fun whole(o: Option) = o.names.any { n -> PlaceNames.key(n).let { it == words || it == PlaceNames.key(q) || it == PlaceNames.key(c.name) } }
             val best = list.filter { o ->
                 val part = c.kind != null && o.names.any { (" ${PlaceNames.key(it)} ").contains(" $words ") }
-                (whole(o) || part) && (c.kind == null || fits(c.kind, o.kind) || whole(o) && o.kind == PlaceKind.PLACE)
+                (whole(o) || part) && (c.kind == null || fits(c.kind, o.kind) || c.cueWord.isEmpty() && whole(o) && o.kind == PlaceKind.PLACE)
             }.minByOrNull { km(it.lat, it.lon, beside.lat, beside.lon) } ?: continue
             val d = km(best.lat, best.lon, beside.lat, beside.lon)
             if (d < 25 && whole(best) && c.kind != null) return place(c, best, PlaceStatus.SURE)

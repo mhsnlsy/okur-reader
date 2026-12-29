@@ -41,6 +41,7 @@ class PlacesTest {
     @Test fun english() {
         val c = find("We lived in Boston. Mr. Harris smiled. Near Kenmore Square we met Anna. Anna said nothing. She walked to the University of Tokyo.")
         assertTrue(wanted(c).containsAll(listOf("Boston", "Kenmore Square", "University of Tokyo"))); assertFalse("Harris" in wanted(c)); assertFalse("Anna" in wanted(c))
+        assertEquals(listOf("Arthur's Seat", "King's Cross Station"), wanted(find("He climbed Arthur's Seat in March. We met near King's Cross Station. Take me home.")))
     }
 
     /** A little world: two towns share a name, and the one near the others is meant. */

@@ -20,6 +20,8 @@ class PlaceFinder(private val texts: List<String>) {
     private class Word(val start: Int, val end: Int, val base: String, val suffix: String, val first: Boolean, val gap: String) {
         val capital get() = base[0].isUpperCase()
         val folded = PlaceNames.fold(base)
+        /** "Arthur's Seat", "King's Cross": the ending belongs to the name when another capital follows. */
+        val possessive get() = suffix == "s"
     }
     private val capitalInside = HashSet<String>()
     /** Words the book also writes small, on top of the usual beginnings of sentences. */
@@ -54,7 +56,7 @@ class PlaceFinder(private val texts: List<String>) {
             if (!w[i].capital || w[i].base.length < 2) { i++; continue }
             // the longest run of capitals, over small joining words ("Place de la Concorde")
             var j = i
-            while (j + 1 < w.size && w[j].suffix.isEmpty()) {
+            while (j + 1 < w.size && (w[j].suffix.isEmpty() || w[j].possessive && w[j + 1].capital)) {
                 val n = w[j + 1]
                 if (n.gap != " " && n.gap != "-" && n.gap != "\u00A0") break
                 if (n.capital) { j++; continue }
@@ -99,8 +101,9 @@ class PlaceFinder(private val texts: List<String>) {
     }
 
     private fun join(w: List<Word>, from: Int, to: Int): String {
-        val sb = StringBuilder(w[from].base)
-        for (k in from + 1..to) sb.append(if (w[k].gap == "-") "-" else " ").append(w[k].base)
+        fun word(k: Int) = if (k < to && w[k].possessive) w[k].base + "'s" else w[k].base
+        val sb = StringBuilder(word(from))
+        for (k in from + 1..to) sb.append(if (w[k].gap == "-") "-" else " ").append(word(k))
         return sb.toString()
     }
 
@@ -156,11 +159,11 @@ class PlaceFinder(private val texts: List<String>) {
             "hiç her bütün tüm bazı birkaç biraz çok az daha en böyle şöyle öyle böylece ancak yalnız sadece zaten demek yani hem ya da ki için gibi kadar göre doğru karşı bana sana ona bize size onu beni seni bunu şunu onun benim senin bunun " +
             "bizim sizin kendi içimden birden birdenbire derken oysa üstelik ayrıca hatta gerçekten elbette tabii galiba herhalde sabah akşam gece öğle öğleden gün günler hafta ay yıl yıllar iki üç dört beş altı yedi sekiz dokuz on ilk son eski yeni büyük küçük " +
             "uzun kısa güzel iyi kötü geç erken yağmur kar rüzgâr rüzgar hava güneş kapı oda ev kahve çay bira işte ayrı arada aradan ardından bir var yok kuzey güney doğu batı tren otobüs taksi hayali eğer her hangi hangi boğaz " +
-            "this that these those there here where why how who which while after before until since because if as so or for with without by into over under when once still even just only now today yesterday tomorrow one two three our your their its me him us them " +
+            "take come go let look see tell give get make keep put leave stay wait listen please don didn wasn couldn wouldn isn thank thanks good hello well oh ah this that these those there here where why how who which while after before until since because if as so or for with without by into over under when once still even just only now today yesterday tomorrow one two three our your their its me him us them " +
             "every each some any all most many few much more old new big small long little good bad nothing something everything someone everyone nobody maybe perhaps suddenly finally later again also have has had was were is are be been did do does near inside outside")
         /** Capitalised words that are never a place. */
         private val STOP = set("ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık pazartesi salı çarşamba perşembe cuma cumartesi pazar bölüm kısım tanrı allah " +
-            "ben sen biz siz onlar bir bu şu ve ama fakat ancak çünkü evet hayır peki tamam bay bayan bey hanım january february april june july august september october november december " +
+            "ben sen biz siz onlar bir bu şu ve ama fakat ancak çünkü evet hayır peki tamam bay bayan bey hanım january february march april may june july august september october november december " +
             "monday tuesday wednesday thursday friday saturday sunday chapter part god mr mrs miss dr the and but he she it they we you in on at to of from his her my i yes no then when what " +
             "ingilizce türkçe almanca fransızca japonca ispanyolca italyanca rusça english french german japanese spanish turkish")
     }
