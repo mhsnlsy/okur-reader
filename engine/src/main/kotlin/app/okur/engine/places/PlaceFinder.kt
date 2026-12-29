@@ -40,7 +40,8 @@ class PlaceFinder(private val texts: List<String>) {
         for (x in found.values.toList()) {
             if (' ' !in x.base) continue
             val first = x.base.substringBefore(' ')
-            val rest = x.base.substringAfter(' ')
+            val rest = x.base.split(' ').drop(1).dropWhile { !it[0].isUpperCase() }.joinToString(" ")
+            if (rest.isEmpty()) continue
             val alone = found[PlaceNames.key(first)]
             val named = found[PlaceNames.key(rest) + (if (x.cueWord.isNotEmpty()) "|" + x.kind else "")] ?: found[PlaceNames.key(rest)]
             val someone = PlaceNames.key(first) in people || alone != null && alone.place == 0f && named != null && !named.isPerson
@@ -49,8 +50,8 @@ class PlaceFinder(private val texts: List<String>) {
             if (x.cueWord.isNotEmpty() || x.place >= 1f || named != null && !named.isPerson) {
                 found.remove(x.key)
                 val key = PlaceNames.key(rest) + (if (x.cueWord.isNotEmpty()) "|" + x.kind else "")
-                val y = found.getOrPut(key) { Candidate(key, rest, if (x.cueWord.isNotEmpty()) x.name.substringAfter(' ') else rest, x.kind, x.cueWord) }
-                y.mentions += x.mentions.map { it.copy(start = it.start + first.length + 1) }; y.mentions.sortWith(compareBy({ it.chapter }, { it.start }))
+                val y = found.getOrPut(key) { Candidate(key, rest, if (x.cueWord.isNotEmpty()) rest + " " + x.cueWord else rest, x.kind, x.cueWord) }
+                y.mentions += x.mentions.map { it.copy(start = it.start + x.base.length - rest.length) }; y.mentions.sortWith(compareBy({ it.chapter }, { it.start }))
                 y.place += x.place; y.person += x.person; y.lone += x.lone
             } else x.person += 3f
         }
@@ -152,10 +153,11 @@ class PlaceFinder(private val texts: List<String>) {
             s.isEmpty() && sameSentence && after.take(2).any { it.starts(SPEAK) } -> x.person += 1.5f
             s == "s" -> if (after[0] in BODY) x.person += 1.5f
         }
+        if (after[0].starts(BESIDE)) x.place += 2f
         if (after[0] in TITLES_AFTER) x.person += 3f
         val before = near(from - 1)
         if (before in TITLES) x.person += 3f
-        if (before.starts(SAID) && w[from].gap.trim().isEmpty()) x.person += 1.5f
+        if (before.starts(SAID) && w[from].gap.trim().isEmpty() && !after[0].starts(BESIDE)) x.person += 1.5f
         if (w[from].gap == " ") when (before) {
             "in" -> x.place += 2f
             "near", "around", "through", "toward", "towards", "outside", "across" -> x.place += 1f
@@ -181,6 +183,7 @@ class PlaceFinder(private val texts: List<String>) {
         private val OF = Regex("n?[iuü]n")
         private val GO = stems("git gid dön var ulaş taşın uğra gel in çık yolculuk yolla götür sefer giden kadar doğru")
         private val LEAVE = stems("gel ayrıl dön geç kalk çık uzak bin taşın kaç")
+        private val BESIDE = stems("yakın civar çevre kıyı sahil dolay")
         private val SPEAK = stems("dedi diye sordu güldü gülümse söyle anlat başını cevap yanıt ekledi fısılda bağır omuz iç said asked laughed smiled nodded replied sigara")
         private val SAID = stems("dedi sordu güldü söyledi yanıtladı cevapladı ekledi fısıldadı said asked replied")
         private val BODY = set("eli elleri elini gözleri gözlerini yüzü yüzünü yüzüne saçı saçları sesi annesi babası odası omzu omzuna kolu kolunu yanına yanında mektubu ablası kardeşi sevgilisi face hand hands eyes voice mother father room hair letter")

@@ -94,6 +94,10 @@ object PlaceNames {
         "otel" to PlaceKind.HOTEL, "mount" to PlaceKind.MOUNTAIN, "mt" to PlaceKind.MOUNTAIN, "lake" to PlaceKind.WATER, "rue" to PlaceKind.STREET, "calle" to PlaceKind.STREET, "via" to PlaceKind.STREET,
         "place" to PlaceKind.LANDMARK, "piazza" to PlaceKind.LANDMARK, "plaza" to PlaceKind.LANDMARK, "gare" to PlaceKind.STATION)
 
+    private val general = (turkish.keys + english.keys + "ward metro prefecture region area rayonu ku cho machi shi shima jima misaki zaki".split(' ')).map(::key).toSet()
+    /** True when [name] is [base] with one general word: "Shimokita Peninsula" for "Şimokita", "Myōgadani Station" for "Myogadani". Both are keys. */
+    fun extends(name: String, base: String) = name.length > base.length + 1 && name.startsWith("$base ") && name.substring(base.length + 1) in general
+
     class Cue(val kind: PlaceKind, /** The word without its case ending. */ val word: String)
 
     private val caseEnding = Regex("^(n(in|un|ün|da|de|dan|den|a|e|i|u|ü|daki|deki|ca|ce)|yla|yle|ydi|ydu|ydü|dir|dur|dür|y?s[ae])?$")
@@ -101,8 +105,9 @@ object PlaceNames {
     /** The kind that [word], standing after a name, gives to it. */
     fun cueAfter(word: String, suffix: String): Cue? {
         val f = fold(word)
-        english[f]?.let { return Cue(it, word) }
         val capital = word.first().isUpperCase()
+        // "park", "bar" and "otel" are everyday words in Turkish as well, so the English ones count only as part of a name
+        english[f]?.let { if (capital) return Cue(it, word) }
         turkish[f]?.let { if (capital || f !in doubtful) return Cue(it, word) }
         if (suffix.isNotEmpty()) return null
         // "istasyonunda", "caddesinden"

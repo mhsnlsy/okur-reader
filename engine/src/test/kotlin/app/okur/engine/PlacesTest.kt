@@ -54,7 +54,19 @@ class PlacesTest {
         val t = "Tokyo'da yaşardık. Oşiai'de indik. Şinagava'da oturduk, Şinagava'yı severdik. Bir gün Şinagaba'da kaldık. O yıl Racine okudum."
         val found = PlaceResolver(source, source, true, starts(listOf(t))).resolve(find(t)).associateBy { it.name }
         assertEquals(35.71, found["Oşiai"]!!.lat!!, 0.001); assertEquals("the misprint is the same place", 3, found["Şinagava"]!!.mentions.size)
-        assertNull("the poet, not the town", found["Racine"])
+        assertNull("the poet, not the town: " + found["Racine"]?.let { "${it.lat} ${it.status} ${it.sourceId}" }, found["Racine"])
+    }
+
+    /** A far namesake is no answer, and what the world knows as something else is no place. */
+    @Test fun ratherUnknownThanWrong() {
+        fun o(id: String, name: String, lat: Double, lon: Double, fame: Int, k: PlaceKind = PlaceKind.CITY) = Option(id, name, listOf(name), lat, lon, "", fame, k)
+        val no = Option.NOWHERE
+        val world = listOf(o("1", "Tokyo", 35.7, 139.7, 300), o("2", "Yokohama", 35.44, 139.64, 150), o("3", "Velvet Palace", 41.0, 14.3, 40, PlaceKind.LANDMARK), o("4", "Mozart", no, no, 250, PlaceKind.PLACE), o("5", "Mozart", 45.0, -90.0, 4), o("6", "Lark Station", 35.71, 139.72, 9, PlaceKind.STATION))
+        val source = object : PlaceSource { override fun search(name: String, language: String, near: Pair<Double, Double>?) = world.filter { it.name.startsWith(name) } }
+        val t = "Tokyo'da yaşardık, Yokohama'ya giderdik. Bir gün Velvet Palace önünde durduk. Akşam Mozart'tan bir parça çaldı. Sonra Lark'ta indik. Tokyo'da kar vardı."
+        val f = PlaceResolver(source, source, true, starts(listOf(t))).resolve(find(t)).associateBy { it.name }
+        assertNull(f["Velvet Palace"]!!.lat); assertNull(f["Mozart"])
+        assertEquals("known only by a longer name", 35.71, f["Lark"]!!.lat!!, 0.001); assertEquals(PlaceStatus.APPROX, f["Lark"]!!.status)
     }
 
     @Test fun peopleFromPlaces() {
