@@ -1,6 +1,6 @@
 name: Android
 on:
-  push: { branches: [main, test], tags: ['v*'] }
+  push: { branches: [main, test, book-map-device], tags: ['v*'] }
   pull_request:
   workflow_dispatch:
 jobs:
