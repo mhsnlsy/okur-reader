@@ -10,7 +10,7 @@ import java.net.URL
 
 class PlacesTest {
     private val dir = File(System.getProperty("samples"), "places")
-    private fun chapters(f: File) = f.readText().split(Regex("(?=(?:Birinci|İkinci|Üçüncü) Bölüm\n)")).filter { it.isNotBlank() }
+    private fun chapters(f: File) = f.readText().split(Regex("(?=(?:Birinci|İkinci|Üçüncü|First|Second) (?:Bölüm|Part)\n)")).filter { it.isNotBlank() }
     private fun starts(t: List<String>) = IntArray(t.size + 1).also { s -> t.forEachIndexed { i, x -> s[i + 1] = s[i] + x.length } }
     private fun find(vararg t: String) = PlaceFinder(t.toList()).find()
     private fun wanted(c: List<Candidate>) = c.filter { !it.isPerson }.map { it.name }
@@ -77,13 +77,13 @@ class PlacesTest {
     }
 
     /** With PLACES_LIVE=1: the sample story against the real services. The numbers go to the log. */
-    @Test fun live() {
-        assumeTrue(System.getenv("PLACES_LIVE") == "1")
-        val texts = chapters(File(dir, "tr.txt"))
-        val r = PlaceResolver(Wikidata(fetch(340)), Fallback(Photon(fetch(600)), Nominatim(fetch(1200))), true, starts(texts))
+    @Test fun live() { assumeTrue(System.getenv("PLACES_LIVE") == "1"); live("tr"); live("en") }
+    private fun live(language: String) {
+        val texts = chapters(File(dir, "$language.txt"))
+        val r = PlaceResolver(Wikidata(fetch(340)), Fallback(Photon(fetch(600)), Nominatim(fetch(1200))), language == "tr", starts(texts))
         val found = r.resolve(PlaceFinder(texts).find())
         var right = 0; var wrong = 0; var missed = 0; val used = HashSet<String>()
-        for (line in File(dir, "tr.gold.tsv").readLines()) {
+        for (line in File(dir, "$language.gold.tsv").readLines()) {
             val (name, lat, lon, km) = line.split('\t')
             val k = PlaceNames.key(name)
             val p = found.firstOrNull { PlaceNames.key(it.name) == k || it.mentions.any { m -> PlaceNames.key(texts[m.chapter].substring(m.start, m.end)) == k } }
@@ -93,7 +93,7 @@ class PlacesTest {
             println("PLACE $state\t$name\t${p?.status}\t${p?.lat},${p?.lon}\t${d?.let { "%.1f km".format(it) }}\t${p?.sourceId} ${p?.about}")
         }
         found.filter { it.key !in used }.forEach { println("PLACE EXTRA\t${it.name}\t${it.status}\t${it.lat},${it.lon}\t${it.sourceId} ${it.about}") }
-        println("PLACE TOTAL right=$right wrong=$wrong missed=$missed unanswered=${r.unanswered}")
+        println("PLACE TOTAL $language right=$right wrong=$wrong missed=$missed unanswered=${r.unanswered}")
     }
     private fun fetch(pause: Long) = Fetch { url ->
         Thread.sleep(pause)

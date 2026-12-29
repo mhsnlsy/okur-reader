@@ -1,7 +1,9 @@
 package app.okur.data
 
+import app.okur.BuildConfig
 import app.okur.OkurApp
 import app.okur.engine.TextIndex
+import app.okur.engine.turkish
 import app.okur.engine.places.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -112,7 +114,7 @@ class BookPlaces(private val app: OkurApp) {
 
     /** Looks a name up for the reader, who then picks the right one. */
     suspend fun lookUp(name: String, near: Pair<Double, Double>?): List<Option> = withContext(Dispatchers.IO) {
-        val wiki = runCatching { Wikidata(http(0)).search(name, if (app.okur.engine.turkish) "tr" else "en") }
+        val wiki = runCatching { Wikidata(http(0)).search(name, if (turkish) "tr" else "en") }
         val osm = runCatching { Fallback(Photon(http(0)), Nominatim(http(0))).search(name, "en", near) }
         if (wiki.isFailure && osm.isFailure) throw IOException()
         (wiki.getOrDefault(emptyList()).sortedByDescending { it.fame }.take(6) + osm.getOrDefault(emptyList()).take(6)).distinctBy { "%.3f,%.3f".format(it.lat, it.lon) }
@@ -159,6 +161,6 @@ class BookPlaces(private val app: OkurApp) {
     companion object {
         /** Raised when the finder improves enough to search every book again; the reader's own changes stay. */
         const val VERSION = 1
-        private val AGENT = "PapyrioReader/${app.okur.BuildConfig.VERSION_NAME} (Android; https://github.com/mhsnlsy/okur-reader)"
+        private val AGENT = "PapyrioReader/${BuildConfig.VERSION_NAME} (Android; https://github.com/mhsnlsy/okur-reader)"
     }
 }

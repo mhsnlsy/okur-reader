@@ -52,6 +52,7 @@ import app.okur.KeyRouter
 import app.okur.OkurApp
 import app.okur.data.*
 import app.okur.engine.*
+import app.okur.engine.places.Reach
 import app.okur.engine.speech.SpeechState
 import app.okur.ui.*
 import kotlinx.coroutines.Dispatchers
@@ -181,7 +182,7 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                 val status = if (p.progress >= 0.999f || old.readingStatus == ReadingStatus.FINISHED) ReadingStatus.FINISHED else ReadingStatus.READING
                 dao.savePosition(book.id, p.location, p.progress, p.page, p.pages, System.currentTimeMillis(), status)
                 if (controller is ReflowController && p.end.isNotEmpty()) {
-                    val reach = app.okur.engine.places.Reach.next(controller.index.starts, old.reach, p.location, p.end, controller.turnsSinceJump)
+                    val reach = Reach.next(controller.index.starts, old.reach, p.location, p.end, controller.turnsSinceJump)
                     if (reach != old.reach) dao.setReach(book.id, reach)
                 }
             }

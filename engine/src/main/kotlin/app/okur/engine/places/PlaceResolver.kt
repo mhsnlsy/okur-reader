@@ -147,24 +147,26 @@ class PlaceResolver(
     private fun onStreet(c: Candidate, anchors: List<Anchor>, homes: List<Anchor>): FoundPlace {
         val unknown = FoundPlace(c.key, c.name, c.kind ?: PlaceKind.PLACE, null, null, PlaceStatus.UNKNOWN, "", "", c.mentions)
         val here = c.mentions.map(::at)
-        val beside = anchors.filter { a -> a.at.any { x -> here.any { abs(it - x) in 1..3000 } } }.minByOrNull { a -> a.at.minOf { x -> here.minOf { abs(it - x) } } } ?: homes.maxByOrNull { it.weight } ?: return unknown
+        // up to three different neighbourhoods named around it, the closest in the text first
+        val around = ArrayList<Anchor>()
+        for (a in anchors.filter { a -> a.at.any { x -> here.any { abs(it - x) in 1..3000 } } }.sortedBy { a -> a.at.minOf { x -> here.minOf { abs(it - x) } } } + homes.sortedByDescending { it.weight })
+            if (around.size < 3 && around.none { km(it.lat, it.lon, a.lat, a.lon) < 60 }) around += a
         val roman = PlaceNames.romanize(c.base) ?: c.base
         val asks = listOf(if (c.cueWord.isNotEmpty() && turkishBook && c.kind!!.english.isNotEmpty() && c.kind != PlaceKind.CAFE) "$roman ${c.kind.english}" else c.name, roman).distinct()
         val words = PlaceNames.key(c.base)
-        for (q in asks) {
+        var fair: Option? = null
+        for (beside in around) for (q in asks) {
             val list = try { street.search(q, "en", beside.lat to beside.lon) } catch (e: IOException) { unanswered++; return unknown }
+            fun whole(o: Option) = o.names.any { n -> PlaceNames.key(n).let { it == words || it == PlaceNames.key(q) || it == PlaceNames.key(c.name) } }
             val best = list.filter { o ->
-                val names = o.names.map(PlaceNames::key)
-                val whole = names.any { it == words || it == PlaceNames.key(q) || it == PlaceNames.key(c.name) }
-                val part = c.kind != null && names.any { (" $it ").contains(" $words ") }
-                (whole || part) && (c.kind == null || fits(c.kind, o.kind) || whole && o.kind == PlaceKind.PLACE)
+                val part = c.kind != null && o.names.any { (" ${PlaceNames.key(it)} ").contains(" $words ") }
+                (whole(o) || part) && (c.kind == null || fits(c.kind, o.kind) || whole(o) && o.kind == PlaceKind.PLACE)
             }.minByOrNull { km(it.lat, it.lon, beside.lat, beside.lon) } ?: continue
             val d = km(best.lat, best.lon, beside.lat, beside.lon)
-            val whole = best.names.any { PlaceNames.key(it).let { k -> k == words || k == PlaceNames.key(q) } }
-            if (d < 25 && whole && c.kind != null) return place(c, best, PlaceStatus.SURE)
-            if (d < 60 || d < 300 && whole && c.kind != null) return place(c, best, PlaceStatus.APPROX)
+            if (d < 25 && whole(best) && c.kind != null) return place(c, best, PlaceStatus.SURE)
+            if (d < 60 && fair == null) fair = best
         }
-        return unknown
+        return fair?.let { place(c, it, PlaceStatus.APPROX) } ?: unknown
     }
 
     private fun place(c: Candidate, o: Option, s: PlaceStatus) = FoundPlace(c.key, c.name, if (c.cueWord.isNotEmpty()) c.kind!! else if (o.kind == PlaceKind.PLACE) c.kind ?: o.kind else o.kind, o.lat, o.lon, s, o.about, o.id, c.mentions)
