@@ -32,9 +32,24 @@ class PlaceFinder(private val texts: List<String>) {
         for (list in chapters) for (w in list) if (!w.capital) small += w.folded else if (!w.first) capitalInside += w.folded
         val found = LinkedHashMap<String, Candidate>()
         chapters.forEachIndexed { c, list -> scan(c, list, found) }
-        // what is said about "Şinjuku" also helps "Şinjuku istasyonu", and a full name tells who its parts are
         val people = found.values.filter { it.isPerson }.flatMap { it.key.split(' ') }.toSet()
-        for (x in found.values) if (x.kind == null && ' ' in x.key && x.place < 1f && x.key.split(' ').any { it in people }) x.person += 3f
+        for (x in found.values.toList()) {
+            if (' ' !in x.base) continue
+            val first = x.base.substringBefore(' ')
+            val rest = x.base.substringAfter(' ')
+            val alone = found[PlaceNames.key(first)]
+            val named = found[PlaceNames.key(rest) + (if (x.cueWord.isNotEmpty()) "|" + x.kind else "")] ?: found[PlaceNames.key(rest)]
+            val someone = PlaceNames.key(first) in people || alone != null && alone.place == 0f && named != null && !named.isPerson
+            if (!someone) continue
+            // "Mina Kyoto'ya taşındı": who and where stand side by side, and only the second is the place
+            if (x.cueWord.isNotEmpty() || x.place >= 1f || named != null && !named.isPerson) {
+                found.remove(x.key)
+                val key = PlaceNames.key(rest) + (if (x.cueWord.isNotEmpty()) "|" + x.kind else "")
+                val y = found.getOrPut(key) { Candidate(key, rest, if (x.cueWord.isNotEmpty()) x.name.substringAfter(' ') else rest, x.kind, x.cueWord) }
+                y.mentions += x.mentions.map { it.copy(start = it.start + first.length + 1) }; y.mentions.sortWith(compareBy({ it.chapter }, { it.start }))
+                y.place += x.place; y.person += x.person
+            } else x.person += 3f
+        }
         return found.values.toList()
     }
 
@@ -163,9 +178,9 @@ class PlaceFinder(private val texts: List<String>) {
             "take come go let look see tell give get make keep put leave stay wait listen please don didn wasn couldn wouldn isn thank thanks good hello well oh ah this that these those there here where why how who which while after before until since because if as so or for with without by into over under when once still even just only now today yesterday tomorrow one two three our your their its me him us them " +
             "every each some any all most many few much more old new big small long little good bad nothing something everything someone everyone nobody maybe perhaps suddenly finally later again also have has had was were is are be been did do does near inside outside")
         /** Capitalised words that are never a place. */
-        private val STOP = set("ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık pazartesi salı çarşamba perşembe cuma cumartesi pazar bölüm kısım tanrı allah " +
+        private val STOP = set("birinci ikinci üçüncü dördüncü beşinci altıncı yedinci sekizinci dokuzuncu onuncu ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık pazartesi salı çarşamba perşembe cuma cumartesi pazar bölüm kısım tanrı allah " +
             "ben sen biz siz onlar bir bu şu ve ama fakat ancak çünkü evet hayır peki tamam bay bayan bey hanım january february march april may june july august september october november december " +
-            "monday tuesday wednesday thursday friday saturday sunday chapter part god mr mrs miss dr the and but he she it they we you in on at to of from his her my i yes no then when what " +
+            "monday tuesday wednesday thursday friday saturday sunday chapter part first second third god mr mrs miss dr the and but he she it they we you in on at to of from his her my i yes no then when what " +
             "ingilizce türkçe almanca fransızca japonca ispanyolca italyanca rusça english french german japanese spanish turkish")
     }
 }

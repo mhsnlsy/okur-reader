@@ -2,7 +2,7 @@
    Map: MapLibre; background: OpenFreeMap (OpenStreetMap data). Events go to OkurBridge.onEvent as JSON. */
 (function () {
   'use strict';
-  var map = null, ready = false, places = [], selected = null, wantFit = false, colors = {}, failed = false, style = null;
+  var map = null, ready = false, places = [], selected = null, wantFit = false, colors = {}, failed = false, style = null, whole = false;
 
   function emit(type, data) {
     var m = data || {}; m.type = type;
@@ -26,14 +26,18 @@
       'circle-stroke-color': ['case', ['==', ['get', 'sure'], 1], colors.paper, colors.accent], 'circle-stroke-width': 2 } });
     // names step aside, and the less important ones wait for a closer look, so they never lie over each other
     map.addLayer({ id: 'book-names', type: 'symbol', source: 'book', layout: {
-      'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 13, 'text-max-width': 9, 'text-padding': 4,
+      'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-size': 14, 'text-max-width': 9, 'text-padding': 4,
       'text-variable-anchor': ['top', 'bottom', 'left', 'right', 'top-left', 'top-right', 'bottom-left', 'bottom-right'], 'text-radial-offset': 0.8, 'text-justify': 'auto',
       'symbol-sort-key': ['case', ['==', ['get', 'on'], 1], -100000, ['get', 'rank']] },
       paint: { 'text-color': colors.ink, 'text-halo-color': colors.paper, 'text-halo-width': 1.8 } });
   }
+  /** The names of the map itself step back, so that the names of the book are read first. */
+  function quiet() {
+    map.getStyle().layers.forEach(function (l) { if (l.type === 'symbol') { map.setPaintProperty(l.id, 'text-opacity', 0.5); map.setPaintProperty(l.id, 'icon-opacity', 0.5); } });
+  }
   function fit(quick) {
     if (!places.length) return;
-    // a few far away places must not make the rest unreadable: the view holds the middle nine tenths by weight
+    // a few far away places must not make the rest unreadable: the view keeps to the region that holds nearly all, unless the whole book is asked for
     var b = new maplibregl.LngLatBounds();
     focus().forEach(function (p) { b.extend([p.lon, p.lat]); });
     map.fitBounds(b, { padding: { top: 60, bottom: 60, left: 50, right: 50 }, maxZoom: 14, duration: quick ? 0 : 500 });
@@ -45,7 +49,7 @@
       var near = places.filter(function (p) { return Math.abs(p.lat - c.lat) < 6 && Math.abs(p.lon - c.lon) < 8; });
       if (near.length > most) { most = near.length; best = near; }
     });
-    return most >= places.length * 0.5 ? best : places;
+    return !whole && most >= places.length * 0.8 ? best : places;
   }
   function near(point) {
     var r = 18, f = map.queryRenderedFeatures([[point.x - r, point.y - r], [point.x + r, point.y + r]], { layers: ['book-dots', 'book-names'] });
@@ -69,7 +73,7 @@
           center: [20, 30], zoom: 1, attributionControl: { compact: true }, dragRotate: false, pitchWithRotate: false, fadeDuration: 100 });
       } catch (e) { emit('failed', { why: String(e) }); return; }
       map.touchZoomRotate.disableRotation();
-      map.on('style.load', function () { ready = true; failed = false; draw(); if (wantFit) { wantFit = false; fit(true); } emit('ready'); });
+      map.on('style.load', function () { ready = true; failed = false; quiet(); draw(); if (wantFit) { wantFit = false; fit(true); } emit('ready'); });
       map.on('error', function (e) { console.log('map: ' + (e && e.error && e.error.message)); if (!ready && !failed) { failed = true; emit('failed', { why: String(e && e.error && e.error.message) }); } });
       // neither a map nor an error after a while: say so
       setTimeout(function () { if (!ready && !failed) { failed = true; emit('failed', { why: 'timeout' }); } }, 25000);
@@ -79,7 +83,7 @@
         emit('place', { id: f ? f.properties.id : 0 });
       });
     },
-    places: function (list, refit) { places = list; draw(); if (refit) { if (ready) fit(false); else wantFit = true; } },
+    places: function (list, refit, all) { places = list; whole = !!all; draw(); if (refit) { if (ready) fit(false); else wantFit = true; } },
     select: function (id, go) {
       selected = id || null; draw();
       var p = go && places.filter(function (x) { return x.id === id; })[0];

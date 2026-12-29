@@ -156,7 +156,7 @@ fun BookMapScreen(app: OkurApp, book: Book, controller: ReflowController, dark: 
         val list = JSONArray(points.map { JSONObject().put("id", it.id).put("name", it.name).put("lat", it.lat).put("lon", it.lon).put("sure", it.status == PlaceStatus.SURE.name).put("count", count(it)) })
         // the view moves only when places come or the choice between read and whole book changes, never because one was corrected
         val refit = points.isNotEmpty() && (fitted < 0 || kotlin.math.abs(points.size - fitted) > 1)
-        page.run("PM.places($list, $refit)")
+        page.run("PM.places($list, $refit, $everything)")
         if (points.isNotEmpty()) fitted = points.size
     }
     val place = shown.firstOrNull { it.id == chosen }
