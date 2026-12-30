@@ -65,6 +65,8 @@ data class BookPlace(
     @PrimaryKey(autoGenerate = true) val id: Long = 0, val bookId: Long, val key: String, val name: String, val kind: String,
     val lat: Double?, val lon: Double?, val status: String, val about: String, val mentions: String, val sentence: String,
     val user: Boolean = false, val hidden: Boolean = false,
+    /** When the reader last changed, removed or put it back; the newest change wins between devices. */
+    @ColumnInfo(defaultValue = "0") val at: Long = 0,
 )
 
 /** How far the search for the places of a book has come. [state]: "running", "done", or "offline" when names are still waiting for a connection. */
@@ -115,7 +117,12 @@ interface LibraryDao {
     @Insert suspend fun insert(p: BookPlace): Long
     @Update suspend fun update(p: BookPlace)
     @Query("DELETE FROM places WHERE bookId = :id AND user = 0 AND hidden = 0") suspend fun clearFoundPlaces(id: Long)
-    @Transaction suspend fun replaceFoundPlaces(id: Long, list: List<BookPlace>) { clearFoundPlaces(id); list.forEach { insert(it) } }
+    /** New results of a search; what the reader changed or removed stays as it is. */
+    @Transaction suspend fun replaceFoundPlaces(id: Long, list: List<BookPlace>) {
+        val old = placesNow(id); val mine = old.filter { it.user || it.hidden }.map { it.key }.toSet(); val at = old.associate { it.key to it.at }
+        clearFoundPlaces(id)
+        list.filter { it.key !in mine }.forEach { insert(it.copy(at = at[it.key] ?: 0)) }
+    }
     @Query("SELECT * FROM place_scans WHERE bookId = :id") fun placeScan(id: Long): Flow<PlaceScan?>
     @Query("SELECT * FROM place_scans WHERE bookId = :id") suspend fun placeScanNow(id: Long): PlaceScan?
     @Upsert suspend fun setPlaceScan(s: PlaceScan)
@@ -189,7 +196,7 @@ fun app.okur.engine.GoodreadsRss.Stored.entity(now: Long) = item.let {
 /** Schema changes need a Migration here; exported schemas are kept in app/schemas. */
 @Database(
     entities = [Book::class, Bookmark::class, Highlight::class, ReadingHistory::class, BookSettings::class, ThemeProfile::class, Shelf::class, BookShelf::class, GoodreadsBook::class, VocabEntry::class, BookPlace::class, PlaceScan::class],
-    version = 4, exportSchema = true, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4)],
+    version = 5, exportSchema = true, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): LibraryDao

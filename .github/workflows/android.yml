@@ -49,6 +49,8 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - name: The exported database schema is in the repository
+        run: '[ -z "$(git status --porcelain app/schemas)" ] || { echo "SCHEMA-BEGIN"; git add -A app/schemas; git diff --cached app/schemas; echo "SCHEMA-END"; }'
       - name: Notes in the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

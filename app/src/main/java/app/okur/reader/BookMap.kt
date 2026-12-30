@@ -8,6 +8,8 @@ import android.webkit.*
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -109,9 +111,29 @@ class MapPage(context: Context, private val setup: JSONObject, private val onEve
 /** What the edit sheet works on: a place that is being moved, or a new one. */
 private data class Edit(val place: BookPlace?, val name: String)
 
-/** The places of the book on a map, as far as it has been read. */
+/** Before the first map: what is sent where. Nothing is asked and no map is loaded until the reader agrees. */
 @Composable
 fun BookMapScreen(app: OkurApp, book: Book, controller: ReflowController, dark: Boolean, onClose: () -> Unit, onGo: (String) -> Unit) {
+    val scope = rememberCoroutineScope()
+    val allowed by remember { app.prefs.mapAllowed }.collectAsState(initial = null)
+    if (allowed == true) { BookMap(app, book, controller, dark, onClose, onGo); return }
+    BackHandler(onBack = onClose)
+    Surface(Modifier.fillMaxSize().testTag("bookMap"), color = MaterialTheme.colorScheme.surface) {
+        if (allowed == false) Column(Modifier.windowInsetsPadding(topInsets()).windowInsetsPadding(bottomInsets()).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp).testTag("mapNote"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(tr("Kitabın haritası", "Map of the book"), style = MaterialTheme.typography.headlineSmall)
+            Text(tr("Papyrio kitapta geçen yer adlarını bu telefonda bulur. Nerede olduklarını öğrenmek için yalnızca bu adları internette Wikidata ve OpenStreetMap'e sorar.",
+                "Papyrio finds the place names in the book on this phone. To learn where they are, it looks up only these names on the internet, at Wikidata and OpenStreetMap."), style = MaterialTheme.typography.bodyLarge)
+            Text(tr("Kitabın metni telefondan çıkmaz.", "The text of the book never leaves the phone."), style = MaterialTheme.typography.bodyLarge)
+            Text(tr("Arama birkaç dakika sürer, bu sırada okumaya devam edebilirsin. Harita görüntüsü OpenFreeMap'ten gelir.", "The search takes a few minutes; you can keep reading meanwhile. The map itself comes from OpenFreeMap."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button({ scope.launch { app.prefs.setMapAllowed(true) } }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("mapAllow")) { Text(tr("Yerleri ara", "Find the places")) }
+            TextButton(onClose, Modifier.fillMaxWidth()) { Text(tr("Vazgeç", "Cancel")) }
+        }
+    }
+}
+
+/** The places of the book on a map, as far as it has been read. */
+@Composable
+private fun BookMap(app: OkurApp, book: Book, controller: ReflowController, dark: Boolean, onClose: () -> Unit, onGo: (String) -> Unit) {
     val context = LocalContext.current
     val dao = app.db.dao()
     val scope = rememberCoroutineScope()
@@ -269,7 +291,9 @@ private fun PlaceCard(controller: ReflowController, p: BookPlace, count: Int, mo
                 IconButton(onClose) { Icon(Icons.Default.Close, tr("Kapat", "Close"), Modifier.size(20.dp)) }
             }
             chapterOf(controller, p).takeIf { it.isNotEmpty() }?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            if (p.sentence.isNotBlank()) Text(p.sentence, Modifier.padding(top = 4.dp, end = 12.dp).testTag("placeSentence"), style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            // a place that came from another device has no sentence yet
+            val sentence = remember(p) { p.sentence.ifBlank { p.first.split(':').map { it.toInt() }.let { (c, o) -> Sentences.around(controller.index.texts[c], o, o + p.name.length) } } }
+            if (sentence.isNotBlank()) Text(sentence, Modifier.padding(top = 4.dp, end = 12.dp).testTag("placeSentence"), style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, maxLines = 5, overflow = TextOverflow.Ellipsis)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onGo, Modifier.testTag("placeGo"), contentPadding = PaddingValues(horizontal = 0.dp)) { Text(tr("Sayfaya git", "Go to the page")) }
                 Spacer(Modifier.weight(1f))

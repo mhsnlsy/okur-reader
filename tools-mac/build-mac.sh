@@ -22,7 +22,9 @@ for d in "$C"/Frameworks/Electron\ Framework.framework/Versions/A/Resources/*.lp
 done
 rm -rf "$C/Resources/default_app.asar"
 mkdir -p "$C/Resources/app"
-cp -R src assets package.json node_modules "$C/Resources/app/"
+cp -R src package.json node_modules "$C/Resources/app/"
+cp -RL assets "$C/Resources/app/"      # assets/map is a link to the map page of the Android app
+test -s "$C/Resources/app/assets/map/map.js"
 if [ -n "${OKUR_GOOGLE_CLIENT_SECRET:-}" ]; then
   printf "'use strict';\nmodule.exports = %s;\n" "$(node -p "JSON.stringify(process.env.OKUR_GOOGLE_CLIENT_SECRET)")" > "$C/Resources/app/src/main/google-secret.js"
 fi

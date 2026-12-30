@@ -216,6 +216,7 @@ class Library {
     delete s.bookConfigs[id];
     if (!opts.keepFile) try { fs.unlinkSync(this.bookFile(b)); } catch (e) { /* ignore */ }
     try { fs.unlinkSync(this.coverFile(b.fingerprint)); } catch (e) { /* ignore */ }
+    if (this.onRemove) this.onRemove(b);
     this.changed('books');
   }
 

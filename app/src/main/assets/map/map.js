@@ -6,7 +6,9 @@
 
   function emit(type, data) {
     var m = data || {}; m.type = type;
-    if (window.OkurBridge) window.OkurBridge.onEvent(JSON.stringify(m)); else (window.__events = window.__events || []).push(m);
+    if (window.OkurBridge) window.OkurBridge.onEvent(JSON.stringify(m));
+    else if (window.parent !== window && window.parent.__okurMap) window.parent.__okurMap(m);   // the Mac app shows the page in a frame
+    else (window.__events = window.__events || []).push(m);
   }
   function features() {
     return { type: 'FeatureCollection', features: places.map(function (p) {

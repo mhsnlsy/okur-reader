@@ -3,7 +3,7 @@
 // devices/<id>.json and reads the files of all others, so the sync tool never has two writers for one file.
 // The same format and merge rules are implemented by the Android app (app/okur/data/Sync.kt).
 //
-//   devices/<id>.json   state of one device (positions, status, bookmarks, notes, collections, look)
+//   devices/<id>.json   state of one device (positions, status, bookmarks, notes, places and their corrections, collections, look)
 //   books/<sha1>.<ext>  the book files, when "sync book files" is on
 const { T, plural } = require('../engine/lang');
 const fs = require('fs');
@@ -57,7 +57,9 @@ function applyLook(settings, json) {
 }
 
 class Sync {
-  constructor(lib, platformName) {
+  /** places: the BookPlaces of the app; without it the map is left out. */
+  constructor(lib, platformName, places) {
+    this.places = places;
     this.lib = lib;
     this.platformName = platformName;
   }
@@ -86,7 +88,7 @@ class Sync {
     const now = Date.now();
     const store = this.store();
     const others = (await store.devices(cfg.deviceId)).filter((j) => j && j.version <= VERSION && j.books);
-    const sum = { positions: 0, books: 0, notes: 0, removed: 0 };
+    const sum = { positions: 0, books: 0, notes: 0, removed: 0, places: 0 };
     const tombFp = (fp) => st.tomb.books[fp] || 0;
 
     // ---- 1. books: removals, new books ----
@@ -159,6 +161,8 @@ class Sync {
         else if (h.rects && !x.rects && !String(x.location).includes('@')) x.rects = h.rects;
         if (x && (h.modified || 0) > (x.modifiedAt || 0)) { Object.assign(x, { color: h.color, note: h.note || '', modifiedAt: h.modified }); sum.notes++; }
       }
+      // the map: what was found once need not be searched for again, and the newest change of the reader wins
+      if (this.places) sum.places += this.places.merge(b, list);
     }
 
     // ---- reading time: sessions are only ever added, so they are merged by (book, time, length) ----
@@ -233,6 +237,7 @@ class Sync {
         title: b.title, author: b.author, type: b.fileType, fileName: b.fileName, fileSize: b.fileSize, added: b.addedAt,
         location: b.location, progress: b.progress, page: b.currentPage, pages: b.totalPages, posAt: b.lastOpenedAt || 0,
         status: b.readingStatus, statusAt: bs.at, removed: 0, bookmarks: marks, highlights: hls,
+        reach: b.reach || '', places: this.places ? this.places.share(fp) : undefined,
       };
     }
     for (const [fp, at] of Object.entries(st.tomb.books)) if (!books[fp]) books[fp] = { removed: at };
@@ -261,6 +266,7 @@ class Sync {
     if (sum.books) parts.push(T(`${sum.books} yeni kitap`, `${plural(sum.books, 'new book')}`));
     if (sum.positions) parts.push(`${sum.positions} konum`);
     if (sum.notes) parts.push(T(`${sum.notes} yer imi/not`, `${plural(sum.notes, 'bookmark/note', 'bookmarks/notes')}`));
+    if (sum.places) parts.push(T(`${sum.places} harita düzeltmesi`, `${plural(sum.places, 'map correction')}`));
     if (sum.removed) parts.push(T(`${sum.removed} kitap silindi`, `${plural(sum.removed, 'book')} removed`));
     if (copied) parts.push(T(`${copied} kitap dosyası kopyalandı`, `${plural(copied, 'book file')} copied`));
     cfg.lastResult = (others.length ? T(`${others.length} cihazla eşitlendi`, `synced with ${plural(others.length, 'device')}`) : T('Başka cihaz dosyası henüz yok', 'No other device has synced yet')) + (parts.length ? ': ' + parts.join(', ') : '');

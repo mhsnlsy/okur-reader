@@ -1,6 +1,10 @@
 package app.okur.engine
 
 import app.okur.engine.places.*
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -128,6 +132,36 @@ class PlacesTest {
         val long = "kelime ".repeat(80) + "Nara " + "sözcük ".repeat(80)
         val j = long.indexOf("Nara"); val cut = Sentences.around(long, j, j + 4)
         assertTrue(cut.length < 190 && "Nara" in cut && cut.startsWith("…") && cut.endsWith("…"))
+    }
+
+    /** What the JavaScript port in desktop/ must arrive at as well, with recorded answers of the services. PLACES_RECORD=1 asks for them anew. */
+    @Test fun reference() {
+        val file = File(dir, "answers.json"); val record = System.getenv("PLACES_RECORD") == "1"
+        val type = MapSerializer(String.serializer(), ListSerializer(Option.serializer()))
+        val answers = (if (file.exists()) Json.decodeFromString(type, file.readText()) else emptyMap()).toMutableMap()
+        assumeTrue(record || answers.isNotEmpty())
+        fun over(tag: String, live: PlaceSource) = object : PlaceSource {
+            override fun search(name: String, language: String, near: Pair<Double, Double>?): List<Option> {
+                val k = "$tag|$language|$name|${near?.let { "%.1f,%.1f".format(java.util.Locale.US, it.first, it.second) }.orEmpty()}"
+                return answers[k] ?: if (record) live.search(name, language, near).also { answers[k] = it } else error("not recorded: $k")
+            }
+        }
+        val out = File("build/ref").apply { mkdirs() }
+        fun Float.s() = "%.3f".format(java.util.Locale.US, this)
+        fun Double?.s() = if (this == null) "" else "%.5f".format(java.util.Locale.US, this)
+        fun where(m: List<Mention>) = m.joinToString(";") { "${it.chapter}:${it.start}:${it.end}" }
+        for (l in listOf("tr", "en")) {
+            val texts = chapters(File(dir, "$l.txt")); val names = PlaceFinder(texts).find()
+            val r = PlaceResolver(over("wd", Wikidata(fetch(400))), over("osm", Nominatim(fetch(1200))), l == "tr", starts(texts))
+            val places = r.resolve(names)
+            if (record) file.writeText(Json.encodeToString(type, answers.toSortedMap()))
+            assertEquals("run it again to ask for the rest", 0, r.unanswered)
+            fun rows(x: List<List<String>>) = JsonArray(x.map { row -> JsonArray(row.map(::JsonPrimitive)) })
+            File(out, "places-$l.json").writeText(buildJsonObject {
+                put("candidates", rows(names.map { c -> val m = c.mentions[0]; listOf(c.key, c.name, c.kind?.name.orEmpty(), c.cueWord, c.place.s(), c.person.s(), c.isPerson.toString(), where(c.mentions), Sentences.around(texts[m.chapter], m.start, m.end)) }))
+                put("places", rows(places.map { listOf(it.key, it.name, it.kind.name, it.lat.s(), it.lon.s(), it.status.name, where(it.mentions)) }))
+            }.toString())
+        }
     }
 
     /** With PLACES_LIVE=1: the sample story against the real services. The numbers go to the log. */

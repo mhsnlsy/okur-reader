@@ -13,7 +13,9 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
+import app.okur.data.BookPlace
 import app.okur.data.ReadingStatus
+import app.okur.engine.places.PlaceNames
 import app.okur.engine.*
 import app.okur.reader.PdfColors
 import app.okur.reader.PdfPageView
@@ -630,7 +632,12 @@ class DeviceTest {
         fun places() = runBlocking { app.db.dao().placesNow(book.id) }
         fun status() = compose.onNodeWithTag("mapStatus").fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.Text].joinToString()
         fun openMap() { if (!exists("map")) showToolbar(); tag("map").performClick(); waitFor("harita") { exists("bookMap") } }
-        openMap(); SystemClock.sleep(9000); screenshot("29-map-searching")
+        // the first time it says what goes out, and waits
+        runBlocking { app.prefs.setMapAllowed(false) }
+        openMap(); waitFor("not") { exists("mapNote") }; screenshot("29-map-note")
+        assertNull("sorulmadan arama başladı", runBlocking { app.db.dao().placeScanNow(book.id) })
+        tag("mapAllow").performScrollTo().performClick(); waitFor("harita ekranı") { exists("mapStatus") }
+        SystemClock.sleep(9000); screenshot("29-map-searching")
         waitFor("arama bitti", 300_000) { runBlocking { app.db.dao().placeScanNow(book.id) }?.state.let { it == "done" || it == "offline" } && app.places.running.value == null }
         android.util.Log.i("PLACES", "scan=" + runBlocking { app.db.dao().placeScanNow(book.id) }?.state)
         places().forEach { android.util.Log.i("PLACES", "${it.name} | ${it.status} | ${it.lat},${it.lon} | ${it.mentions} | ${it.about}") }
@@ -661,6 +668,19 @@ class DeviceTest {
         waitFor("artı") { exists("mapHere") }; SystemClock.sleep(1500); screenshot("29-map-pick"); tag("mapHere").performClick()
         waitFor("eklendi") { places().any { it.name == "Kadife Balık" && it.user && it.sentence.contains("Selim") } }
         SystemClock.sleep(1500); screenshot("29-map-added")
+        // another device took Tokyo back in, moved Ginza later than we did, and has read further
+        val dir = File(app.filesDir, "map-shared").apply { deleteRecursively(); resolve("devices").mkdirs(); resolve("books").mkdirs() }
+        val g = places().single { it.name == "Ginza" }; val now = System.currentTimeMillis()
+        fun edit(p: BookPlace, lat: Double) = org.json.JSONObject().put("name", p.name).put("kind", p.kind).put("lat", lat).put("lon", 21.0).put("status", "SURE").put("about", "").put("mentions", p.mentions).put("user", true).put("hidden", false).put("at", now)
+        val other = org.json.JSONObject().put("version", 1).put("books", org.json.JSONObject().put(book.fingerprint, org.json.JSONObject().put("type", "EPUB").put("added", book.addedAt).put("reach", "1:200")
+            .put("places", org.json.JSONObject().put("edits", org.json.JSONObject().put(tokyo.key, edit(tokyo, 35.7)).put(g.key, edit(g, 11.0))))))
+        File(dir, "devices/mac-test.json").writeText(other.toString())
+        app.sync.setFolder(android.net.Uri.fromFile(dir)); runBlocking { app.sync.run() }
+        assertFalse(places().single { it.name == "Tokyo" }.hidden); assertEquals(11.0, places().single { it.name == "Ginza" }.lat!!, 0.001)
+        assertTrue(runBlocking { app.db.dao().book(book.id)!!.reach }.startsWith("1:"))
+        val mine = org.json.JSONObject(File(dir, "devices").listFiles()!!.single { it.name.startsWith("android-") }.readText()).getJSONObject("books").getJSONObject(book.fingerprint).getJSONObject("places")
+        assertTrue(mine.getJSONArray("found").length() > 5 && mine.getJSONObject("edits").has(PlaceNames.key("Kadife Balık")))
+        app.sync.clearFolder()
     }
 
     private companion object { const val TITLE = "Test Kitabı: Şehir ve Işık" }

@@ -35,6 +35,7 @@ import java.util.UUID
  * in the Mac app (desktop/src/main/sync.js):
  *   position, reading status, look : the newest change wins
  *   bookmarks, notes               : union by id (createdAt + hash of the location); deletions are kept as tombstones
+ *   places of the map              : a finished search is shared; of the reader's changes the newest wins
  *   books                          : a removal wins over an older add; book files live in `books/<sha1>.<ext>`
  * Deletions are noticed by comparing with what the previous run saw, so no other code has to report them.
  */
@@ -249,7 +250,7 @@ class Sync(private val app: OkurApp) {
             val j = tree.read(e.id)?.let { runCatching { JSONObject(String(it, Charsets.UTF_8)) }.getOrNull() } ?: continue
             if (j.optInt("version") in 1..1 && j.has("books")) others += j
         }
-        var newBooks = 0; var positions = 0; var notes = 0; var removed = 0
+        var newBooks = 0; var positions = 0; var notes = 0; var removed = 0; var corrections = 0
         val bookFiles = tree.list(bookDirId).associateBy { it.name }
 
         // ---- 3. books: removals and new ones ----
@@ -318,6 +319,8 @@ class Sync(private val app: OkurApp) {
                     hmod.o(fp).put(id, h.optLong("modified")); notes++
                 }
             }
+            // the map: what was found once need not be searched for again, and the newest change of the reader wins
+            corrections += app.places.merge(b, list)
         }
 
         // ---- reading time: sessions are only ever added, so they are merged by (book, time, length) ----
@@ -415,7 +418,8 @@ class Sync(private val app: OkurApp) {
                 pdfText?.close()
                 tHl.optJSONObject(fp)?.let { t -> t.keyList().forEach { id -> h.put(id, JSONObject().put("deleted", t.getLong(id))) } }
             }
-            e.put("highlights", h)
+            e.put("highlights", h).put("reach", b.reach)
+            app.places.share(b.id)?.let { e.put("places", it) }
             ob.put(fp, e)
         }
         for (fp in tBooks.keyList()) if (!ob.has(fp)) ob.put(fp, JSONObject().put("removed", tBooks.getLong(fp)))
@@ -461,6 +465,7 @@ class Sync(private val app: OkurApp) {
         if (newBooks > 0) parts += tr("$newBooks yeni kitap", "${plural(newBooks, "new book")}")
         if (positions > 0) parts += tr("$positions konum", plural(positions, "position"))
         if (notes > 0) parts += tr("$notes yer imi/not", plural(notes, "bookmark/note", "bookmarks/notes"))
+        if (corrections > 0) parts += tr("$corrections harita düzeltmesi", plural(corrections, "map correction"))
         if (removed > 0) parts += tr("$removed kitap silindi", "${plural(removed, "book")} removed")
         if (copied > 0) parts += tr("$copied kitap dosyası kopyalandı", "${plural(copied, "book file")} copied")
         return (if (others.isNotEmpty()) tr("${others.size} cihazla eşitlendi", "synced with ${plural(others.size, "device")}") else tr("Başka cihaz dosyası henüz yok", "No other device has synced yet")) + if (parts.isNotEmpty()) ": " + parts.joinToString(", ") else ""

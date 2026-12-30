@@ -50,6 +50,7 @@ class Prefs(private val context: Context) {
         val pdfFit = stringPreferencesKey("pdf_fit")
         val pdfTheme = booleanPreferencesKey("pdf_theme")
         val pdfDim = floatPreferencesKey("pdf_dim")
+        val mapAllowed = booleanPreferencesKey("map_allowed")
         val grId = stringPreferencesKey("gr_user_id")
         val grKey = stringPreferencesKey("gr_key")
         val grLast = longPreferencesKey("gr_last_at")
@@ -85,6 +86,10 @@ class Prefs(private val context: Context) {
     suspend fun setPdf(p: PdfSettings) {
         context.store.edit { it[Keys.pdfFit] = p.fit.name; it[Keys.pdfTheme] = p.applyTheme; it[Keys.pdfDim] = p.dim }
     }
+
+    /** The reader has been told, and agreed, that the map looks place names up on the internet. */
+    val mapAllowed: Flow<Boolean> = context.store.data.map { it[Keys.mapAllowed] ?: false }.distinctUntilChanged()
+    suspend fun setMapAllowed(on: Boolean) { context.store.edit { it[Keys.mapAllowed] = on } }
 
     /** The Goodreads profile this app reads (the user's own profile is the default until it is changed). */
     val goodreads: Flow<GoodreadsConnection> = context.store.data.map {

@@ -14,6 +14,7 @@ const Rtf = require('./rtf');
 const Docx = require('./docx');
 const MsDoc = require('./msdoc');
 const Notes = require('./notes');
+const Places = require('./places');
 
 const OPENERS = { EPUB: Epub.open, MOBI: Mobi.open, TXT: Txt.open, HTML: HtmlFile.open, RTF: Rtf.open, DOCX: Docx.open, DOC: MsDoc.open };
 function openReflow(file, type) {
@@ -21,4 +22,4 @@ function openReflow(file, type) {
   if (!open) throw new Paths.BadBookError(T('Bu dosya türü okunamıyor', 'This file type can\'t be read'));
   return open(file);
 }
-module.exports = { MsDoc, Notes, openReflow, TextIndex, Html, Css, Settings, Paths, Hyphenator, Epub, Mobi };
+module.exports = { Places, MsDoc, Notes, openReflow, TextIndex, Html, Css, Settings, Paths, Hyphenator, Epub, Mobi };

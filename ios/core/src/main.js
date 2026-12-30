@@ -8,6 +8,7 @@ const N = require('../shims/native');
 const E = require('../../../desktop/src/engine');
 const { Library } = require('../../../desktop/src/main/library');
 const { Sync } = require('../../../desktop/src/main/sync');
+const { BookPlaces, mapApi } = require('../../../desktop/src/main/places');
 const { DriveStore } = require('../../../desktop/src/main/google');
 const GCFG = require('../../../desktop/src/main/google-config');
 const { Goodreads } = require('../../../desktop/src/main/goodreads');
@@ -77,7 +78,9 @@ Goodreads.prototype.signOut = async function () {
 
 // ---------- state ----------
 const lib = new Library(ENV.data);
-const sync = new Sync(lib, 'ios');
+const places = new BookPlaces(lib, 'PapyrioReader/iOS (https://github.com/mhsnlsy/okur-reader)');
+lib.onRemove = (b) => places.forget(b.fingerprint);
+const sync = new Sync(lib, 'ios', places);
 if (!lib.state.sync.deviceId) lib.state.sync.deviceId = 'ios-' + require('crypto').randomBytes(4).toString('hex');
 sync.ensureDevice(ENV.device || 'iPhone');
 if (!lib.state.sync.mode) lib.state.sync.mode = 'google';
@@ -155,6 +158,7 @@ const api = {
     let book;
     try { book = E.openReflow(file, b.fileType); } finally { fs.release(file); }
     const index = E.TextIndex.build(book);
+    if (b.fileType === 'EPUB') places.resume(b, index);
     const token = String(tokenSeq++);
     sessions.set(token, { id, book, index, config: E.Settings.normalize(lib.state.settings.reader), visited: new Set(base.visited), chapterSet: new Set(book.chapters) });
     return Object.assign(base, {
@@ -231,6 +235,7 @@ const api = {
     const t = s.index.texts[chapter] || '';
     return t.slice(Math.min(Math.max(offset, 0), t.length), offset + 90).replace(/\s+/g, ' ').trim();
   },
+  ...mapApi(places, lib, sessions),
   savePosition(id, location, progress, page, pages) { lib.savePosition(id, location, progress, page, pages); },
   bookData(id) { const d = lib.bookData(id); return { bookmarks: d.bookmarks, highlights: d.highlights }; },
   addBookmark(bookId, location, title) { lib.addBookmark(bookId, location, title); },

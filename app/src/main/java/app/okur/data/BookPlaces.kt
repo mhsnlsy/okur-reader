@@ -18,6 +18,9 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.coroutines.flow.first
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -25,7 +28,8 @@ import java.net.URL
 
 /**
  * The places of a book: finds them once, in the background, and keeps them with the book. The text is read on the phone; only the names that look
- * like places are sent, one by one, to Wikidata and OpenStreetMap. A search starts when the map of a book is opened for the first time.
+ * like places are sent, one by one, to Wikidata and OpenStreetMap. A search starts when the map of a book is opened for the first time, after the
+ * reader has agreed to that (Prefs.mapAllowed). The Mac and iPhone apps do the same in desktop/src/main/places.js.
  */
 class BookPlaces(private val app: OkurApp) {
     private val dao get() = app.db.dao()
@@ -57,12 +61,12 @@ class BookPlaces(private val app: OkurApp) {
     /** Goes on with a search that was begun and not finished; never begins one. */
     suspend fun resume(book: Book, index: TextIndex) {
         val s = dao.placeScanNow(book.id) ?: return
-        if (s.state != "done" || s.version != VERSION) start(book, index)
+        if ((s.state != "done" || s.version < VERSION) && app.prefs.mapAllowed.first()) start(book, index)
     }
 
     /** The first look at the map: begins the search unless there is a finished one. */
     suspend fun open(book: Book, index: TextIndex) {
-        if (dao.placeScanNow(book.id) == null) start(book, index) else resume(book, index)
+        if (dao.placeScanNow(book.id) == null) { if (app.prefs.mapAllowed.first()) start(book, index) } else resume(book, index)
     }
 
     private suspend fun scan(book: Book, index: TextIndex): String {
@@ -79,8 +83,7 @@ class BookPlaces(private val app: OkurApp) {
             )
             val found = try { runInterruptible { resolver.resolve(PlaceFinder(index.texts).find()) } } catch (e: InterruptedException) { throw CancellationException() }
             val offline = resolver.unanswered > 0
-            val mine = dao.placesNow(book.id).filter { it.user || it.hidden }.map { it.key }.toSet()
-            dao.replaceFoundPlaces(book.id, found.filter { it.key !in mine }.map { p ->
+            dao.replaceFoundPlaces(book.id, found.map { p ->
                 val m = p.mentions[0]
                 BookPlace(bookId = book.id, key = p.key, name = p.name, kind = p.kind.name, lat = p.lat, lon = p.lon, status = p.status.name, about = p.about,
                     mentions = p.mentions.joinToString(";") { "${it.chapter}:${it.start}" }, sentence = Sentences.around(index.texts[m.chapter], m.start, m.end))
@@ -117,20 +120,70 @@ class BookPlaces(private val app: OkurApp) {
         val wiki = runCatching { Wikidata(http(0)).search(name, if (turkish) "tr" else "en") }
         val osm = runCatching { Fallback(Photon(http(0)), Nominatim(http(0))).search(name, "en", near) }
         if (wiki.isFailure && osm.isFailure) throw IOException()
-        (wiki.getOrDefault(emptyList()).sortedByDescending { it.fame }.take(6) + osm.getOrDefault(emptyList()).take(6)).distinctBy { "%.3f,%.3f".format(it.lat, it.lon) }
+        (wiki.getOrDefault(emptyList()).filter { it.placed }.sortedByDescending { it.fame }.take(6) + osm.getOrDefault(emptyList()).take(6)).distinctBy { "%.3f,%.3f".format(it.lat, it.lon) }
     }
 
-    fun hide(p: BookPlace) = app.scope.launch { dao.update(p.copy(hidden = true)) }
-    fun restore(p: BookPlace) = app.scope.launch { dao.update(p.copy(hidden = false)) }
+    fun hide(p: BookPlace) = app.scope.launch { dao.update(p.copy(hidden = true, at = System.currentTimeMillis())) }
+    fun restore(p: BookPlace) = app.scope.launch { dao.update(p.copy(hidden = false, at = System.currentTimeMillis())) }
     fun move(p: BookPlace, name: String, lat: Double, lon: Double, about: String, kind: PlaceKind?) = app.scope.launch {
-        dao.update(p.copy(name = name, lat = lat, lon = lon, about = about, kind = kind?.name ?: p.kind, status = PlaceStatus.SURE.name, user = true))
+        dao.update(p.copy(name = name, lat = lat, lon = lon, about = about, kind = kind?.name ?: p.kind, status = PlaceStatus.SURE.name, user = true, hidden = false, at = System.currentTimeMillis()))
     }
     /** Adds a place where the book first names it, or at [here] when it never does. */
     suspend fun add(book: Book, index: TextIndex, name: String, lat: Double, lon: Double, about: String, kind: PlaceKind?, here: String): Long {
+        // a name that is already there, or was removed, is put right rather than added twice
+        dao.placesNow(book.id).firstOrNull { it.key == PlaceNames.key(name) }?.let { move(it, name, lat, lon, about, kind).join(); return it.id }
         val hits = withContext(Dispatchers.Default) { index.search(name).filter { h -> h.start == 0 || !index.texts[h.chapter][h.start - 1].isLetter() } }
         val at = hits.firstOrNull()?.let { Mention(it.chapter, it.start, it.end) } ?: here.split(':').let { Mention(it[0].toInt(), it.getOrNull(1)?.toIntOrNull() ?: 0, it.getOrNull(1)?.toIntOrNull() ?: 0) }
         return dao.insert(BookPlace(bookId = book.id, key = PlaceNames.key(name), name = name, kind = (kind ?: PlaceKind.PLACE).name, lat = lat, lon = lon, status = PlaceStatus.SURE.name, about = about,
-            mentions = if (hits.isEmpty()) "${at.chapter}:${at.start}" else hits.joinToString(";") { "${it.chapter}:${it.start}" }, sentence = Sentences.around(index.texts[at.chapter], at.start, at.end), user = true))
+            mentions = if (hits.isEmpty()) "${at.chapter}:${at.start}" else hits.joinToString(";") { "${it.chapter}:${it.start}" }, sentence = Sentences.around(index.texts[at.chapter], at.start, at.end), user = true, at = System.currentTimeMillis()))
+    }
+
+    // ---------- sync: the same fields as in desktop/src/main/places.js ----------
+
+    private val BookPlace.edited get() = if (at > 0) at else if (user || hidden) 1L else 0L
+
+    /** What this phone tells the other devices about a book. Positions and names only; the sentences stay here. */
+    suspend fun share(bookId: Long): JSONObject? {
+        val list = dao.placesNow(bookId); val scan = dao.placeScanNow(bookId)
+        if (list.isEmpty() && scan == null) return null
+        val edits = JSONObject()
+        for (p in list) if (p.edited > 0) edits.put(p.key, JSONObject().put("name", p.name).put("kind", p.kind).put("lat", p.lat ?: JSONObject.NULL).put("lon", p.lon ?: JSONObject.NULL).put("status", p.status)
+            .put("about", p.about).put("mentions", p.mentions).put("user", p.user).put("hidden", p.hidden).put("at", p.edited))
+        val out = JSONObject().put("edits", edits)
+        if (scan?.state == "done") out.put("v", scan.version).put("found", JSONArray(list.filter { !it.user && !it.hidden }.map { p ->
+            JSONArray(listOf(p.key, p.name, p.kind, p.lat ?: JSONObject.NULL, p.lon ?: JSONObject.NULL, p.status, p.about, p.mentions)) }))
+        return out
+    }
+
+    /** Takes over what other devices found and changed; returns how many of the reader's changes were new here. */
+    suspend fun merge(book: Book, entries: List<JSONObject>): Int {
+        fun order(l: String) = l.split(':').let { (it[0].toLongOrNull() ?: 0L) * 10_000_000_000L + (it.getOrNull(1)?.toLongOrNull() ?: 0L) }
+        entries.map { it.optString("reach") }.filter { it.isNotEmpty() }.maxByOrNull(::order)?.let { far -> if (book.reach.isEmpty() || order(far) > order(book.reach)) dao.setReach(book.id, far) }
+        val list = entries.mapNotNull { it.optJSONObject("places") }
+        if (list.isEmpty() || _running.value?.bookId == book.id) return 0
+        fun JSONArray.number(i: Int) = if (isNull(i)) null else getDouble(i)
+        fun JSONObject.number(k: String) = if (isNull(k)) null else getDouble(k)
+        val own = dao.placeScanNow(book.id)
+        list.filter { it.has("found") }.maxByOrNull { it.optInt("v") }?.let { best ->
+            if (own != null && own.state == "done" && best.optInt("v") <= own.version) return@let
+            val a = best.getJSONArray("found")
+            dao.replaceFoundPlaces(book.id, (0 until a.length()).map { i -> a.getJSONArray(i).let { p ->
+                BookPlace(bookId = book.id, key = p.getString(0), name = p.getString(1), kind = p.getString(2), lat = p.number(3), lon = p.number(4), status = p.getString(5), about = p.getString(6), mentions = p.getString(7), sentence = "") } })
+            dao.setPlaceScan(PlaceScan(book.id, best.optInt("v"), "done", System.currentTimeMillis()))
+            File(app.filesDir, "places/${book.fingerprint}.json").delete()
+        }
+        val newest = HashMap<String, JSONObject>()
+        for (p in list) { val e = p.optJSONObject("edits") ?: continue; for (k in e.keys()) { val x = e.getJSONObject(k); if (k !in newest || x.optLong("at") > newest.getValue(k).optLong("at")) newest[k] = x } }
+        val here = dao.placesNow(book.id).associateBy { it.key }; var n = 0
+        for ((k, x) in newest) {
+            val old = here[k]
+            if (x.optLong("at") <= (old?.edited ?: 0L)) continue
+            val p = BookPlace(old?.id ?: 0, book.id, k, x.getString("name"), x.getString("kind"), x.number("lat"), x.number("lon"), x.getString("status"), x.optString("about"), x.getString("mentions"), old?.sentence.orEmpty(),
+                x.optBoolean("user"), x.optBoolean("hidden"), x.getLong("at"))
+            if (old == null) dao.insert(p) else dao.update(p)
+            n++
+        }
+        return n
     }
 
     private fun http(pause: Long): Fetch {

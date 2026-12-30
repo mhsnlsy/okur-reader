@@ -8,6 +8,7 @@ const { Library } = require('./library');
 const { Sync } = require('./sync');
 const Kindle = require('./kindle');
 const HText = require('./highlightstext');
+const { BookPlaces, mapApi } = require('./places');
 const { Goodreads } = require('./goodreads');
 const { Dictionary } = require('./dictionary');
 const PdfExport = require('./pdfexport');
@@ -20,7 +21,7 @@ const UI = path.join(__dirname, '..', 'renderer');
 const ASSETS = path.join(ROOT, 'assets');
 const PDFJS = path.join(ROOT, 'node_modules', 'pdfjs-dist');
 
-let lib, sync, win;
+let lib, sync, places, win;
 const sessions = new Map(); // token -> reading session of an open reflowable book
 let tokenSeq = 1;
 
@@ -52,6 +53,7 @@ async function handle(request) {
   try {
     if (pathname.startsWith('ui/')) return respond(mimeFor(pathname), readIf(inside(UI, pathname.slice(3))));
     if (pathname.startsWith('_reader/')) return respond(mimeFor(pathname), readIf(inside(path.join(ASSETS, 'reader'), pathname.slice(8))));
+    if (pathname.startsWith('map/')) return respond(mimeFor(pathname), readIf(inside(path.join(ASSETS, 'map'), pathname.slice(4))));
     if (pathname.startsWith('_fonts/')) return respond(mimeFor(pathname), readIf(inside(path.join(ASSETS, 'fonts'), pathname.slice(7))));
     if (pathname.startsWith('_userfont/')) return respond(mimeFor(pathname), readIf(inside(lib.fontDir, pathname.slice(10))));
     if (pathname.startsWith('_bg/')) return respond(mimeFor(pathname), readIf(inside(lib.bgDir, pathname.slice(4))));
@@ -145,6 +147,8 @@ const api = {
     const token = String(tokenSeq++);
     const config = lib.state.settings.reader;
     sessions.set(token, { token, id, book, index, config: E.Settings.normalize(config), visited: new Set(b.visited.split('\n').filter((x) => x.trim())), chapterSet: new Set(book.chapters) });
+    // a search for places that was cut short goes on as soon as the book is open again
+    if (b.fileType === 'EPUB') places.resume(b, index);
     const anchors = index.anchors.map((m) => Object.fromEntries(m));
     return Object.assign(base, {
       token, chapters: book.chapters, toc: book.toc.map((e) => { const r = index.resolve(e.href); return r ? { title: e.title, depth: e.depth, location: `${r[0]}:${r[1]}` } : null; }).filter(Boolean),
@@ -296,7 +300,10 @@ openFiles(process.argv.slice(app.isPackaged ? 1 : 2));
 app.whenReady().then(() => {
   protocol.handle('okur', handle);
   lib = new Library(app.getPath('userData'));
-  sync = new Sync(lib, process.platform === 'darwin' ? 'mac' : process.platform);
+  places = new BookPlaces(lib, `PapyrioReader/${app.getVersion()} (Mac; https://github.com/mhsnlsy/okur-reader)`);
+  lib.onRemove = (b) => places.forget(b.fingerprint);
+  Object.assign(api, mapApi(places, lib, sessions));
+  sync = new Sync(lib, process.platform === 'darwin' ? 'mac' : process.platform, places);
   sync.ensureDevice(os.hostname().replace(/\.local$/, '') || 'Mac');
   api.sync = sync;
   const gr = new Goodreads(app.getPath('userData'), () => win);
