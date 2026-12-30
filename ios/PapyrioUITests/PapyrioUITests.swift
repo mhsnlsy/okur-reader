@@ -249,6 +249,7 @@ final class PapyrioUITests: XCTestCase {
             start(language: lang, samples: env[folder])
             XCTAssertTrue(book(title).waitForExistence(timeout: 60)); wait(4); shot("store-\(lang)-1")
             book(title).tap(); waitIndicator(); wait(2.5); touch(0.5); wait(1)
+            if !app.buttons[contents].exists { shot("menu-\(lang)"); wait(8); touch(0.5); wait(1.5); shot("menu-\(lang)-2") }   // a slow machine: the page was not ready for the first touch
             press(contents); wait(1.5); app.cells.firstMatch.tap(); wait(3)
             if app.buttons[close].firstMatch.exists { press(close); wait(1) }   // the page alone, without the way back
             shot("store-\(lang)-2")
