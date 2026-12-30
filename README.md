@@ -23,9 +23,13 @@ Depo → Settings → Secrets and variables → Actions içine: `OKUR_KEYSTORE_B
 ## Çevrimdışı sözlükler (1.14.0)
 İngilizce→Türkçe/İngilizce/İspanyolca/Çince/Fransızca/Almanca ve İspanyolca→İngilizce sözlükleri uygulamanın içinde. Android: Ayarlar ▸ Çevrimdışı sözlük (ve Çevir penceresinde); Mac: Ayarlar ▸ Çevrimdışı sözlük. Kaynaklar ve lisanslar `assets/dict/LICENSE-*.txt`; dosyalar `tools/make_dicts.py` ile üretilir (Wiktionary verisi CC BY-SA 4.0, WordNet, FreeDict GPL).
 
-## Kitabın haritası (1.20.0, Android, EPUB)
+## Kitabın haritası (Android, Mac, iPhone; EPUB)
 Kitapta geçen yerler `engine/.../places` içinde bulunur ve ekrana bağlı değildir. `PlaceFinder` adları metinden telefonda ayıklar, `PlaceResolver` konumları seçer, `PlaceSources` yalnızca yer adını Wikidata'ya, orada yoksa OpenStreetMap'e (Photon, yanıt vermezse Nominatim) sorar. Harita sayfası `app/src/main/assets/map` (MapLibre, OpenFreeMap) `reader.js` gibi ortaktır; Mac ve iPhone aynı sayfayı kullanabilir. Kurallar iki dilde yazılacaksa `samples/places` ortak sınama verisidir.
 - Harita şehir, semt, mahalle, sokak, istasyon, park ve doğal yerleri gösterir. Kafe, otel, mağaza, okul, hastane, müze ve ibadet yeri aranmaz (`PlaceKind.isVenue`).
-- Arama, bir kitabın haritası ilk açıldığında başlar. `Reach` okunan yeri izler: ileri atlamak yer göstermez, oradan 5 sayfa okumak gösterir.
+- Mac ve iPhone aynı kuralları `desktop/src/engine/places.js` ile çalıştırır. Sözcük listeleri Kotlin dosyalarından `tools/make_places_words.py` ile üretilir. Kotlin tarafında bir liste değişirse bu betik yeniden çalıştırılır. `desktop/test/places.test.js` iki motorun örnek öykülerde aynı sonucu verdiğini denetler (kayıtlı yanıtlar `samples/places/answers.json`, yenilemek için `PLACES_RECORD=1`).
+- Harita sayfası tektir: `app/src/main/assets/map`. `desktop/assets/map` ona bağdır, iPhone aynı klasörü pakete alır. Saklama ve eşitleme Android'de `BookPlaces.kt`, Mac ve iPhone'da `desktop/src/main/places.js` içindedir.
+- İlk açılışta neyin internete sorulduğu anlatılır, kullanıcı onaylamadan ne arama ne harita yüklenir.
+- Eşitleme: cihaz dosyasındaki `reach` ve `places` alanları. Bir cihazda biten arama ötekinde yeniden yapılmaz. Kullanıcının düzeltmelerinden en yenisi geçerlidir. Cümleler eşitlenmez, her cihaz kitaptan kendisi çıkarır.
+- Arama, onaydan sonra kitabın haritası ilk açıldığında başlar. `Reach` okunan yeri izler: ileri atlamak yer göstermez, oradan 5 sayfa okumak gösterir.
 - Kullanıcının düzelttiği, eklediği veya sildiği yere yeniden arama dokunmaz.
 - Gerçek servislerle ölçüm: `.github/workflows/places.yml`. Nominatim saniyede en çok 1 istek kabul eder ve bu sınır bütün kullanıcıların toplamı içindir; uygulama yaygınlaşırsa kendi arama sunucusu gerekir.
