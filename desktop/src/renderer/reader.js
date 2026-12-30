@@ -575,7 +575,7 @@ function quick(anchor) {
   if (R.panel === 'quick') { closePanel(); return; }
   closePanel();
   R.panel = 'quick';
-  const pop = quickPanel({ R, config: () => R.config, apply: applyConfig, advanced: () => { closePanel(); advancedDialog({ R, config: () => R.config, apply: applyConfig, pdf: R.pdf }); }, close: closePanel, snap: state.snap });
+  const pop = quickPanel({ R, config: () => R.config, apply: applyConfig, advanced: () => { closePanel(); advancedDialog({ R, config: () => R.config, apply: applyConfig, pdf: R.pdf }); }, close: closePanel, snap: state.snap, pdf: R.pdf ? { mode: pdfMode, set: pdfSetMode } : null });
   root.append(pop);
   R.panelEl = pop;
 }

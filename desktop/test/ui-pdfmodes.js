@@ -8,7 +8,7 @@ module.exports = async ({ win, api }) => {
   const ok = (c, m) => { out.push((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
   try {
     win.setSize(1180, 820);
-    await api.importPaths(['/home/claude/ereader/samples/test.pdf']);
+    await api.importPaths([require('path').join(__dirname, '../../app/src/androidTest/assets/test.pdf')]);
     await ev('location.reload()'); await sleep(1200);
     await ev(`document.querySelector('.card').click()`); await sleep(3000);
     const id = await ev(`window.okur.call('snapshot').then((s) => s.books[0].id)`);
@@ -16,6 +16,14 @@ module.exports = async ({ win, api }) => {
     const pages = () => ev(`[...document.querySelectorAll('.pdfpage')].map((p) => +p.dataset.pg)`);
     const status = () => ev(`document.querySelector('.rbar.bottom').innerText.replace(/\\s+/g, ' ')`);
     ok((await pages()).length === 1, 'başlangıç: tek sayfa');
+    // the same choice in the reading settings
+    win.webContents.send('command', 'quick'); await sleep(500);
+    const labels = await ev(`[...document.querySelectorAll('.pop.right button')].map((b) => b.textContent)`);
+    ok(['Sürekli', 'Tek sayfa', 'İki sayfa'].every((x) => labels.includes(x)) && !(await ev(`document.querySelector('.pop.right').textContent`)).includes('Yazı'), 'ayarlarda üç görünüm');
+    fs.writeFileSync('/tmp/pdf-quick.png', (await win.webContents.capturePage()).toPNG());
+    await ev(`[...document.querySelectorAll('.pop.right button')].find((b) => b.textContent === 'Sürekli').click()`); await sleep(1500); ok((await pages()).length === 12, 'ayardan sürekli');
+    await ev(`[...document.querySelectorAll('.pop.right button')].find((b) => b.textContent === 'Tek sayfa').click()`); await sleep(1500);
+    await ev(`[...document.querySelectorAll('.pop.right button')].find((b) => b.textContent === 'Kapat').click()`); await sleep(300); ok((await pages()).length === 1, 'ayardan tek sayfa');
     await mode('two'); await sleep(2500);
     let p = await pages();
     ok(p.length === 2 && p[0] === 0 && p[1] === 1, 'iki sayfa: 0 ve 1 yan yana ' + JSON.stringify(p));

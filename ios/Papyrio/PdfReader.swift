@@ -20,10 +20,12 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
     private let tint = UIView()
     private var drawn: [PDFAnnotation] = []
     private var restored = false
+    private var swipes: [UISwipeGestureRecognizer] = []
     private(set) var toc: [TocItem] = []
     var view: UIView { host }
     var units: Int { doc.pageCount }
-    var unit: Int { pdf.currentPage.map { doc.index(for: $0) } ?? 0 }
+    /// The page in view; with two pages side by side the left one.
+    var unit: Int { let p = pdf.currentPage.map { doc.index(for: $0) } ?? 0; return mode == "two" ? p - p % 2 : p }
     var offset: Int { 0 }
     private(set) var mode: String
 
@@ -39,6 +41,8 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
         pdf.document = doc
         pdf.delegate = self
         pdf.pageShadowsEnabled = false
+        // the system turns single pages by itself; for two pages the swipe is ours
+        for d: UISwipeGestureRecognizer.Direction in [.left, .right] { let s = UISwipeGestureRecognizer(target: self, action: #selector(swiped)); s.direction = d; s.delegate = self; pdf.addGestureRecognizer(s); swipes.append(s) }
         setMode(mode)
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         tap.delegate = self
@@ -56,10 +60,12 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
         let here = pdf.currentPage
         mode = m
         pdf.usePageViewController(m == "single", withViewOptions: nil)
-        pdf.displayMode = m == "single" ? .singlePage : .singlePageContinuous
+        pdf.displayMode = m == "single" ? .singlePage : m == "two" ? .twoUp : .singlePageContinuous
+        pdf.displaysAsBook = false
         pdf.displayDirection = m == "single" ? .horizontal : .vertical
+        swipes.forEach { $0.isEnabled = m == "two" }
         pdf.autoScales = true
-        if let p = here { DispatchQueue.main.async { self.pdf.go(to: p) } }
+        if let p = here { DispatchQueue.main.async { self.pdf.go(to: p); self.pageChanged() } }
     }
 
     private func outline(_ o: PDFOutline, _ depth: Int) {
@@ -77,14 +83,18 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
         guard restored else { return }
         let p = unit
         let title = toc.last { Int($0.location.split(separator: ":")[0]) ?? 0 <= p }?.title ?? ""
-        reader.moved(Position(location: "\(p):0", progress: Double(p + 1) / Double(doc.pageCount), page: p + 1, total: doc.pageCount, approx: false, title: title, unit: p, units: doc.pageCount, end: "\(p + 1):0"))
+        let end = min(mode == "two" ? p + 2 : p + 1, doc.pageCount)
+        reader.moved(Position(location: "\(p):0", progress: Double(end) / Double(doc.pageCount), page: p + 1, total: doc.pageCount, approx: false, title: title, unit: p, units: doc.pageCount, end: "\(end):0"))
     }
     func go(_ location: String) {
         let p = Int(location.split(separator: ":").first ?? "0") ?? 0
         if let page = doc.page(at: min(max(p, 0), doc.pageCount - 1)) { pdf.go(to: page) }
     }
     func seek(_ f: Double) { go("\(min(Int(f * Double(doc.pageCount)), doc.pageCount - 1))") }
-    func turn(_ forward: Bool) { if forward { if pdf.canGoToNextPage { pdf.goToNextPage(nil) } } else if pdf.canGoToPreviousPage { pdf.goToPreviousPage(nil) } }
+    func turn(_ forward: Bool) {
+        if mode == "two" { let p = unit + (forward ? 2 : -2); if p >= 0, p < doc.pageCount { go("\(p)") }; return }
+        if forward { if pdf.canGoToNextPage { pdf.goToNextPage(nil) } } else if pdf.canGoToPreviousPage { pdf.goToPreviousPage(nil) }
+    }
 
     // MARK: look
 
@@ -154,6 +164,8 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
     // MARK: touch
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { true }
+    private var zoomed: Bool { pdf.scaleFactor > pdf.scaleFactorForSizeToFit * 1.05 }
+    @objc private func swiped(_ g: UISwipeGestureRecognizer) { if !zoomed, pdf.currentSelection == nil { turn(g.direction == .left) } }
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         let at = g.location(in: pdf)
         if let page = pdf.page(for: at, nearest: false) {
@@ -161,7 +173,6 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
             if let name = drawn.first(where: { $0.page === page && $0.bounds.contains(p) })?.userName, let id = Int(name.dropFirst(8)) { reader.editing = reader.highlights.first { $0.id == id }; return }
             if page.annotation(at: p)?.type == "Link" { return }
         }
-        let zoomed = pdf.scaleFactor > pdf.scaleFactorForSizeToFit * 1.05
         reader.tap(mode == "cont" || zoomed ? 0.5 : Double(at.x / max(pdf.bounds.width, 1)), Double(at.y / max(pdf.bounds.height, 1)))
     }
     nonisolated func pdfViewWillClick(onLink sender: PDFView, with url: URL) { Task { @MainActor in self.reader.link = url } }
@@ -210,7 +221,7 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
     func speak(_ s: Sentence?, unit u: Int) {
         guard let s = s, let page = doc.page(at: u), let sel = page.selection(for: NSRange(location: s.s, length: s.e - s.s)) else { pdf.highlightedSelections = nil; return }
         sel.color = UIColor(Color(hex: "#DDBB80"))
-        if u != unit { pdf.go(to: page) }
+        if u != unit && !(mode == "two" && u == unit + 1) { pdf.go(to: page) }
         pdf.highlightedSelections = [sel]
     }
 

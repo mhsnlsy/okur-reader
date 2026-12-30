@@ -71,7 +71,7 @@ abstract class ReaderController(context: Context) {
 
     /** x is the horizontal position of the tap as a fraction of the reading area. */
     /** [x] and [y] are fractions of the page. The top fifth never turns the page: it belongs to the menu, over its whole width. */
-    fun tap(x: Float, y: Float) {
+    open fun tap(x: Float, y: Float) {
         // a touch beside the note only closes it
         if (footnote != null) { footnote = null; return }
         if (selection != null) { clearSelection(); return }
@@ -88,10 +88,13 @@ abstract class ReaderController(context: Context) {
         if (config.reader.scrollType != ScrollType.TAP) turn(direction > 0)
     }
 
+    /** Another page was reached by scrolling. */
+    protected fun pageScrolled() { footnote = null; turnsSinceJump++ }
+
     private var turning = false
 
     /** Turns one page with the configured effect. */
-    fun turn(forward: Boolean) {
+    open fun turn(forward: Boolean) {
         if (turning) return
         turning = true
         footnote = null

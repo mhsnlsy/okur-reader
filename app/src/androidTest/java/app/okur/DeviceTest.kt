@@ -620,6 +620,39 @@ class DeviceTest {
     }
 
     /** The map of a book, against the real services: what is read shows, the rest waits, corrections stay. */
+    /** One page, two pages side by side, all pages below each other. */
+    @Test fun t31_pdfPageModes() {
+        val id = importSample("test.pdf"); openBook(runBlocking { app.db.dao().book(id)!!.title })
+        waitFor("pdf") { views().any { it is PdfPageView } }
+        fun page() = runBlocking { app.db.dao().book(id)!!.currentPage }
+        fun shown() = onMain { pdfView().shown }
+        fun ink(from: Float, to: Float): Int { val b = snapshot(pdfView()); var n = 0
+            for (x in (b.width * from).toInt() until (b.width * to).toInt() step 2) for (y in 0 until b.height step 2) if (Color.red(b.getPixel(x, y)) < 90 && Color.green(b.getPixel(x, y)) < 90) n++
+            return n }
+        fun mode(name: String) { showToolbar(); tag("quick").performClick(); waitFor("panel") { exists("chip:$name") }; tag("chip:$name").performScrollTo().performClick(); compose.waitForIdle(); device.pressBack(); waitFor("panel kapandı") { !exists("chip:$name") }; SystemClock.sleep(1200) }
+        val w = device.displayWidth; val h = device.displayHeight
+        try {
+            waitFor("tek sayfa çizildi") { ink(0f, 1f) > 50 }; assertEquals(listOf(0), shown())
+            mode("İki sayfa"); waitFor("iki sayfa") { shown() == listOf(0, 1) }
+            waitFor("ikisi de çizildi") { ink(0f, .48f) > 20 && ink(.52f, 1f) > 20 }; screenshot("31-pdf-iki")
+            onView(0.9f); waitFor("ileri") { shown() == listOf(2, 3) && page() == 3 }
+            // text of the right page is selected on the right page
+            SystemClock.sleep(1000); val v = pdfView(); val at = IntArray(2); onMain { v.getLocationOnScreen(at) }
+            val word = onMain { v.inView(3, android.graphics.RectF(60f, 100f, 360f, 500f))!! }; assertTrue("sağ sayfa sağda", word.left > v.width / 2)
+            onView(0.1f); waitFor("geri") { shown() == listOf(0, 1) && page() == 1 }
+            mode("Sürekli kaydırma"); waitFor("sürekli çizildi") { ink(0f, 1f) > 50 }; screenshot("31-pdf-surekli")
+            repeat(3) { device.swipe(w / 2, h * 3 / 4, w / 2, h / 4, 12); SystemClock.sleep(900) }
+            waitFor("kaydırınca sayfa ilerler") { page() >= 2 }; waitFor("kayan sayfa çizildi") { ink(0f, 1f) > 50 }; screenshot("31-pdf-kaydi")
+            val before = page(); onView(0.95f); SystemClock.sleep(900); assertEquals("kenara dokunmak sayfa çevirmez", before, page())
+            onView(0.5f); SystemClock.sleep(500)
+            repeat(14) { device.swipe(w / 2, h * 4 / 5, w / 2, h / 5, 5); SystemClock.sleep(350) }
+            waitFor("sona varır") { runBlocking { app.db.dao().book(id)!! }.let { it.currentPage == it.totalPages && it.progress == 1f } }; SystemClock.sleep(1200); assertTrue(ink(0f, 1f) > 20); screenshot("31-pdf-son")
+            onMain { pdfView().zoomBy(2.5f); pdfView().render() }; SystemClock.sleep(1200); screenshot("31-pdf-yakin")
+            onMain { pdfView().zoomTo(1f) }
+            mode("Tek sayfa"); waitFor("tek sayfa") { shown().size == 1 }; assertEquals(shown()[0] + 1, page())
+        } finally { runBlocking { app.prefs.setPdf(app.okur.data.PdfSettings()) } }
+    }
+
     /** Opening a book is no reading: a newer place from another device is kept and offered. */
     @Test fun t30_placeFromAnotherDevice() {
         openReflow("places.epub", "Haritalı Hikâye"); SystemClock.sleep(1500)

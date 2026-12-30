@@ -21,18 +21,21 @@ export function quickPanel(ctx) {
   const r = ctx.config().reader, st = settings();
   const live = throttle(() => ctx.apply());
   const pop = h('div', { class: 'pop right' });
-  pop.append(
+  // a PDF has fixed pages: how they are shown instead of how the text looks
+  const text = !ctx.pdf;
+  pop.append(...[
     swatches(ctx),
-    field('Yazı boyutu', h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
+    ctx.pdf ? field('Sayfa görünümü', segmented([['cont', 'Sürekli'], ['single', 'Tek sayfa'], ['two', 'İki sayfa']], ctx.pdf.mode(), ctx.pdf.set)) : null,
+    text && field('Yazı boyutu', h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
       h('button', { class: 'btn small', onClick: () => { r.fontSize = clamp(r.fontSize - 1, 10, 40); out.textContent = r.fontSize; ctx.apply(); } }, 'A−'),
       (() => { var out = h('span', { style: { minWidth: '26px', textAlign: 'center' } }, r.fontSize); pop._out = out; return out; })(),
       h('button', { class: 'btn small', onClick: () => { r.fontSize = clamp(r.fontSize + 1, 10, 40); pop._out.textContent = r.fontSize; ctx.apply(); } }, 'A+'))),
-    field('Satır aralığı', slider(1, 2.2, 0.05, r.lineSpacing, (v) => { r.lineSpacing = v; live(); })),
-    field('Yazı tipi', select(fontFamilies(), r.fontFamily, (v) => { r.fontFamily = v; ctx.apply(); })),
+    text && field('Satır aralığı', slider(1, 2.2, 0.05, r.lineSpacing, (v) => { r.lineSpacing = v; live(); })),
+    text && field('Yazı tipi', select(fontFamilies(), r.fontFamily, (v) => { r.fontFamily = v; ctx.apply(); })),
     field('Parlaklık', slider(0, 0.7, 0.01, st.dim || 0, (v) => setSettings({ dim: v }))),
     field('Göz konforu', segmented([['OFF', 'Kapalı'], ['ON', 'Açık'], ['EVENING', 'Akşam']], st.warmMode, (v) => setSettings({ warmMode: v }))),
     field('Yoğunluk', slider(0, 1, 0.01, st.warmth, (v) => setSettings({ warmth: v }))),
-    h('div', { style: { display: 'flex', justifyContent: 'space-between', paddingTop: '6px' } }, h('button', { class: 'btn small', onClick: ctx.close }, 'Kapat'), h('button', { class: 'btn small primary', onClick: ctx.advanced }, 'Gelişmiş ayarlar…')));
+    h('div', { style: { display: 'flex', justifyContent: 'space-between', paddingTop: '6px' } }, h('button', { class: 'btn small', onClick: ctx.close }, 'Kapat'), h('button', { class: 'btn small primary', onClick: ctx.advanced }, 'Gelişmiş ayarlar…'))].filter(Boolean));
   return pop;
 }
 

@@ -22,6 +22,13 @@ final class PapyrioUITests: XCTestCase {
     private func waitIndicator(_ not: String = "") { for _ in 0..<40 { if !indicator.isEmpty && indicator != not { return }; wait(0.25) } }
     private func press(_ label: String) { let b = app.buttons[label].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 8), "düğme yok: \(label)"); if b.exists { b.tap() } }
 
+    /// A row of a picker, whichever kind of element this system makes of it.
+    private func choose(_ label: String) {
+        let p = NSPredicate(format: "label == %@", label)
+        for q in [app.buttons, app.cells, app.staticTexts] { let e = q.matching(p).firstMatch; if e.waitForExistence(timeout: 2) { e.tap(); return } }
+        XCTFail("seçenek yok: \(label)")
+    }
+
     func test1Reading() {
         start()
         let b = book("Test Kitabı")
@@ -93,6 +100,16 @@ final class PapyrioUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).press(forDuration: 1.1); wait(2); shot("40-pdf-secim")
         if app.buttons["Yeşil vurgula"].waitForExistence(timeout: 4) { app.buttons["Yeşil vurgula"].tap(); wait(1.5); shot("41-pdf-vurgu") } else { XCTFail("PDF'te seçim çubuğu yok") }
         touch(0.5, 0.85); wait(1); press("Görünüm"); wait(1); press("Gece teması"); wait(1); press("Bitti"); wait(1.5); shot("42-pdf-gece")
+        // the three page views: the indicator counts the left page of a pair
+        for (name, picture) in [("İki sayfa", "44-pdf-iki"), ("Sürekli kaydırma", "46-pdf-surekli"), ("Tek sayfa", "48-pdf-tek")] {
+            if !app.buttons["Görünüm"].exists { touch(0.5, 0.85); wait(1) }
+            press("Görünüm"); wait(1); choose(name); wait(0.8); press("Bitti"); wait(1.5)
+            if app.buttons["Görünüm"].exists { touch(0.5, 0.5); wait(1) }
+            shot(picture); let before = indicator
+            if name == "Sürekli kaydırma" { app.swipeUp(); app.swipeUp(); wait(2) } else { touch(0.95, 0.6); wait(2) }
+            shot(picture + "-ileri"); XCTAssertNotEqual(before, indicator, "\(name): sayfa ilerlemedi")
+        }
+        if !app.buttons["Kitaplığa dön"].exists { touch(0.5, 0.85); wait(1) }
         press("Kitaplığa dön"); wait(1.5)
         book("Test Kitabı").tap(); waitIndicator(); wait(2); touch(0.9); wait(1.5); touch(0.5); wait(1)
         press("Sesli oku"); wait(4); shot("43-sesli")
@@ -129,7 +146,8 @@ final class PapyrioUITests: XCTestCase {
         if app.staticTexts["placeLater"].exists { press("Hepsini göster"); wait(3); press("Yer listesi"); wait(1.5); 
             let added = app.buttons["place-Kadife Balık"]
             for _ in 0..<8 where !(added.exists && added.isHittable) { app.swipeUp(); wait(0.5) }   // rows below the screen do not exist yet
-            XCTAssertTrue(added.exists, "eklenen yer listede yok"); if added.exists { added.tap(); wait(2) }
+            XCTAssertTrue(added.exists, "eklenen yer listede yok"); if added.exists { wait(1); added.tap(); wait(2); if added.exists && !app.staticTexts["placeName"].exists { added.tap(); wait(2) } }   // the first touch may only stop the list
+            shot("69-harita-sonra")
         }
         XCTAssertTrue(app.staticTexts["placeName"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["placeName"].label, "Kadife Balık")

@@ -9,7 +9,7 @@ APP=app.papyrio.reader; RUN="$APP.test/androidx.test.runner.AndroidJUnitRunner";
 pictures() { mkdir -p "shots/$1"; adb pull /sdcard/Android/data/$APP/files/. "shots/$1/" || true; adb shell rm -f "/sdcard/Android/data/$APP/files/*.png"; }
 # Turkish: the phone's per-app language setting; then English, the language of the emulator
 adb shell cmd locale set-app-locales $APP --locales tr
-timeout 900 adb shell am instrument -w -e class $T#t01_epubOpens,$T#t13_colors,$T#t25_notesOpenOverThePage,$T#t26_topOpensTheMenu,$T#t27_languageOfThePhone,$T#t28_storePictures,$T#t29_bookMap,$T#t30_placeFromAnotherDevice $RUN | tee result-tr.txt
+timeout 900 adb shell am instrument -w -e class $T#t01_epubOpens,$T#t13_colors,$T#t25_notesOpenOverThePage,$T#t26_topOpensTheMenu,$T#t27_languageOfThePhone,$T#t28_storePictures,$T#t29_bookMap,$T#t30_placeFromAnotherDevice,$T#t31_pdfPageModes $RUN | tee result-tr.txt
 adb logcat -d -s PLACES:I | tail -80
 pictures tr
 adb shell cmd locale set-app-locales $APP --locales en

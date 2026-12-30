@@ -13,6 +13,9 @@ import kotlinx.coroutines.flow.map
 
 enum class UiTheme(private val text: () -> String) { SYSTEM({ tr("Sistem", "System") }), LIGHT({ tr("Açık", "Light") }), DARK({ tr("Koyu", "Dark") }); val label get() = text() }
 enum class SortBy(private val text: () -> String) { RECENT({ tr("Son okunan", "Recently read") }), ADDED({ tr("Eklenme", "Date added") }), TITLE({ tr("Ad", "Title") }), AUTHOR({ tr("Yazar", "Author") }), PROGRESS({ tr("İlerleme", "Progress") }); val label get() = text() }
+/** How the pages of a PDF are shown; the names are those of the Mac and iPhone apps. */
+enum class PdfMode(private val text: () -> String) { CONT({ tr("Sürekli kaydırma", "Continuous scroll") }), SINGLE({ tr("Tek sayfa", "One page") }), TWO({ tr("İki sayfa", "Two pages") }); val label get() = text() }
+
 enum class PdfFit(private val text: () -> String) { PAGE({ tr("Sayfaya sığdır", "Fit page") }), WIDTH({ tr("Genişliğe sığdır", "Fit width") }); val label get() = text() }
 
 enum class WarmMode(private val text: () -> String) { OFF({ tr("Kapalı", "Off") }), ON({ tr("Açık", "On") }), EVENING({ tr("19.00–07.00", "7 pm – 7 am") }); val label get() = text() }
@@ -32,7 +35,7 @@ data class AppSettings(
 )
 
 /** PDF display settings, separate from the reflowable text settings. */
-data class PdfSettings(val fit: PdfFit = PdfFit.PAGE, val applyTheme: Boolean = true, val dim: Float = 0f)
+data class PdfSettings(val fit: PdfFit = PdfFit.PAGE, val applyTheme: Boolean = true, val dim: Float = 0f, val mode: PdfMode = PdfMode.SINGLE)
 
 private val Context.store by preferencesDataStore("okur")
 
@@ -48,6 +51,7 @@ class Prefs(private val context: Context) {
         val warmMode = stringPreferencesKey("warm_mode")
         val warmth = floatPreferencesKey("warmth")
         val pdfFit = stringPreferencesKey("pdf_fit")
+        val pdfMode = stringPreferencesKey("pdf_mode")
         val pdfTheme = booleanPreferencesKey("pdf_theme")
         val pdfDim = floatPreferencesKey("pdf_dim")
         val mapAllowed = booleanPreferencesKey("map_allowed")
@@ -80,11 +84,11 @@ class Prefs(private val context: Context) {
     }
 
     val pdf: Flow<PdfSettings> = context.store.data.map {
-        PdfSettings(enum(it[Keys.pdfFit], PdfFit.PAGE), it[Keys.pdfTheme] ?: true, it[Keys.pdfDim] ?: 0f)
+        PdfSettings(enum(it[Keys.pdfFit], PdfFit.PAGE), it[Keys.pdfTheme] ?: true, it[Keys.pdfDim] ?: 0f, enum(it[Keys.pdfMode], PdfMode.SINGLE))
     }.distinctUntilChanged()
 
     suspend fun setPdf(p: PdfSettings) {
-        context.store.edit { it[Keys.pdfFit] = p.fit.name; it[Keys.pdfTheme] = p.applyTheme; it[Keys.pdfDim] = p.dim }
+        context.store.edit { it[Keys.pdfFit] = p.fit.name; it[Keys.pdfTheme] = p.applyTheme; it[Keys.pdfDim] = p.dim; it[Keys.pdfMode] = p.mode.name }
     }
 
     /** The reader has been told, and agreed, that the map looks place names up on the internet. */
