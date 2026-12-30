@@ -253,7 +253,7 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
     private static let padPage: String = {
         let more = "max(0px, calc((100vw - 36em) / 2 - 24px))"
         let l = "calc(var(--mr-ml, 24px) + \(more))", r = "calc(var(--mr-mr, 24px) + \(more))"
-        let css = "#mr-view{top:calc(var(--mr-mt, 20px) + 30px);bottom:calc(var(--mr-mb, 16px) + 18px)}"
+        let css = "html #mr-view{top:calc(var(--mr-mt, 20px) + 30px);bottom:calc(var(--mr-mb, 16px) + 18px)}"
             + "#mr-view #mr-flow{margin-left:\(l) !important;width:calc(100vw - \(l) - \(r)) !important;column-width:calc(100vw - \(l) - \(r));column-gap:calc(\(l) + \(r))}"
             + "#mr-view #mr-flow img,#mr-view #mr-flow svg{max-height:calc(100vh - var(--mr-mt, 20px) - var(--mr-mb, 16px) - 52px) !important}"
         return "(function(){var s=document.createElement('style');s.textContent='\(css)';document.documentElement.appendChild(s)})()"
