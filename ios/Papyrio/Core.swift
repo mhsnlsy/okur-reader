@@ -275,6 +275,8 @@ final class AppScheme: NSObject, WKURLSchemeHandler {
             if path == "/" || path.isEmpty { return local(task, bundle + "/Web/core.html") }
             if path == "/core.js" { return local(task, bundle + "/Web/core.js") }
             if path.hasPrefix("/fs/") { return local(task, String(path.dropFirst(3))) }
+        } else if url.host == "map" {
+            return local(task, bundle + "/map" + path)
         } else if url.host == "book" {
             if path == "/_reader/bridge.js" { return local(task, bundle + "/Web/bridge.js") }
             if path.hasPrefix("/_reader/") { return local(task, bundle + "/reader/" + path.dropFirst(9)) }

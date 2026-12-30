@@ -64,6 +64,7 @@ private struct ReaderBody: View {
     @State private var word: Word?
     @State private var brightness: CGFloat?
     @State private var fresh = false
+    @State private var map = false
     enum Panel: String, Identifiable { case contents, search, look, speech; var id: String { rawValue } }
     struct Word: Identifiable { let text: String; let bookId: Int; var id: String { text } }
 
@@ -103,6 +104,7 @@ private struct ReaderBody: View {
         }
         .sheet(item: $reader.editing) { h in NotePanel(reader: reader, highlight: h).tint(Ink.accent).modifier(HalfSheet()) }
         .sheet(item: $word) { w in DictionaryPanel(text: w.text, bookId: w.bookId, language: reader.info.language).environmentObject(store).tint(Ink.accent).modifier(HalfSheet()) }
+        .fullScreenCover(isPresented: $map) { BookMapScreen(reader: reader) }
         .sheet(item: $share) { ShareSheet(items: $0.items) }
         .sheet(item: $reader.link) { u in if ["http", "https"].contains(u.scheme?.lowercased() ?? "") { SafariView(url: u).ignoresSafeArea() } else { Text(u.absoluteString).padding() } }
         .onAppear { UIApplication.shared.isIdleTimerDisabled = r.keepScreenOn }
@@ -163,6 +165,7 @@ private struct ReaderBody: View {
         HStack(spacing: 0) {
             icon("chevron.left", L("Kitaplığa dön", "Back to library"), false, close)
             Text(reader.info.title).font(Fonts.serif(16, .headline)).foregroundColor(Ink.text).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            if reader.info.type == "EPUB" { icon("map", L("Harita", "Map")) { speech.stop(); map = true } }
             icon("magnifyingglass", L("Kitapta ara", "Search in book")) { sheet = .search }
             icon(reader.currentBookmark == nil ? "bookmark" : "bookmark.fill", reader.currentBookmark == nil ? L("Yer imi ekle", "Add bookmark") : L("Yer imini kaldır", "Remove bookmark"), reader.currentBookmark != nil) { Task { await reader.toggleBookmark() } }
         }.padding(.horizontal, 6).padding(.vertical, 4).background(Ink.paper.ignoresSafeArea(edges: .top).shadow(color: .black.opacity(0.14), radius: 6))

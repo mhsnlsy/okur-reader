@@ -251,3 +251,34 @@ body.hastabs #app{top:34px}
 .pdfspread .pdfpage{margin:0}
 .pdfcol{display:flex;flex-direction:column;gap:12px;margin:0 auto;padding:12px 0;flex:none;align-self:flex-start}
 .pdfcol .pdfpage{margin:0}
+
+/* the map of a book */
+.mapview{position:absolute;inset:0;z-index:30;background:var(--bg);color:var(--text);display:flex;flex-direction:column}
+.mapview .rbar.top{flex:none}
+.maptitle{font-size:15px;margin:0 10px 0 4px}
+.mapstatus{color:var(--muted);font-size:12.5px;margin-right:8px}
+.mapbar{height:2px;flex:none}.mapbar i{display:block;height:100%;background:var(--accent);transition:width .4s}
+.mapbody{flex:1;position:relative;min-height:0}
+.mapframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.mapcard,.maplist,.mapmsg,.mapundo{position:absolute;background:var(--surface);border-radius:14px;box-shadow:var(--shadow);user-select:text}
+.mapcard{left:18px;bottom:18px;width:min(380px,calc(100% - 36px));padding:14px 16px}
+.mapcard h3{margin:0;flex:1;font-size:18px}
+.mapcard .row{display:flex;align-items:center;gap:8px}
+.mapcard small{color:var(--muted)}
+.mapcard .chapter{display:block;margin-top:10px;font-size:13px}
+.mapcard .said{font-family:Georgia,serif;font-style:italic;margin:6px 0 14px;line-height:1.5}
+.maplist{right:18px;top:18px;bottom:40px;width:300px;display:flex;flex-direction:column;overflow:hidden}
+.maplist header{display:flex;align-items:center;padding:10px 10px 6px 18px}.maplist header b{flex:1}
+.maplist .items{overflow:auto;padding:0 8px 10px}
+.maplist .item,.mapresults .item{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:9px}
+.maplist .item:hover,.mapresults .item:hover,.maplist .item.on{background:var(--surface2)}
+.maplist .item small,.mapresults .item small{display:block;color:var(--muted);font-size:12px}
+.maplist .note{padding:0 10px}
+.mapresults{max-height:300px;overflow:auto;margin-top:8px}
+.mapmsg{left:50%;top:40%;transform:translate(-50%,-50%);padding:14px 20px;max-width:360px;text-align:center}
+.mapundo{left:50%;bottom:24px;transform:translateX(-50%);padding:10px 16px;background:var(--text);color:var(--bg)}
+.mapundo button{border:0;background:none;color:inherit;font-weight:600;margin-left:12px}
+.mapnote{max-width:520px;margin:12vh auto 0;padding:0 28px;font-size:15.5px;line-height:1.55}
+.mapnote h2{font-family:Georgia,serif;font-size:26px;margin:0 0 14px}
+.mapnote .note{font-size:13.5px}
+.mapnote div{display:flex;gap:10px;margin-top:22px}

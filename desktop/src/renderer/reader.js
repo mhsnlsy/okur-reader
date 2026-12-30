@@ -1,5 +1,6 @@
 import { h, $, call, state, refresh, settings, setSettings, toast, menu, menuAt, dialog, confirmBox, field, toggle, segmented, slider, select, percent, clamp, durText, highlightsTextDialog } from './core.js';
 import { quickPanel, advancedDialog } from './advanced.js';
+import { openMap } from './map.js';
 
 const root = $('#reader');
 const SPEED = { SLOW: 600, NORMAL: 320, FAST: 160 };
@@ -30,7 +31,7 @@ export async function openReader(id) {
   R = {
     id, info, config, pdf: info.type === 'PDF', startedAt: Date.now(), origin: null, bars: true, serial: 0, ready: false, waiting: null,
     chapter: 0, offset: 0, page: 0, pages: 1, visibleEnd: 0, counts: [], countingKey: '', countingChapter: -1, visited: new Set(), highlights: info.highlights.slice(), bookmarks: info.bookmarks.slice(),
-    searchMark: null, spoken: null, speaking: false, panel: null, selection: null, lastSave: 0, wheel: { acc: 0, until: 0 }, position: null, lastLocation: info.location || '',
+    searchMark: null, spoken: null, speaking: false, turns: 0, map: null, panel: null, selection: null, lastSave: 0, wheel: { acc: 0, until: 0 }, position: null, lastLocation: info.location || '',
   };
   build();
   document.documentElement.requestFullscreen && null;
@@ -44,6 +45,7 @@ export async function openReader(id) {
 const viewState = new Map(); // per book, this session: PDF zoom and scroll survive tab switches
 export function closeReader(silent) {
   if (!R) return;
+  if (R.map) R.map.close();
   if (R.io) R.io.disconnect();
   if (R.pdf && R.wrap && R.holder) viewState.set(R.id, { zoom: R.zoom || 1, page: R.page, fx: R.wrap.scrollLeft / Math.max(1, R.wrap.scrollWidth), fy: R.wrap.scrollTop / Math.max(1, R.wrap.scrollHeight) });
   stopSpeaking();
@@ -90,6 +92,7 @@ function build() {
     h('button', { class: 'icon', title: 'Kütüphane (Esc)', onClick: () => closeReader() }, '‹'),
     h('div', { class: 'ttl' }, R.el.title, R.el.sub),
     h('button', { class: 'icon', title: 'Ara (⌘F)', onClick: () => panel('search') }, '⌕'),
+    i.type === 'EPUB' ? h('button', { class: 'icon', id: 'map', title: 'Kitabın haritası', onClick: showMap }, '🗺') : null,
     h('button', { class: 'icon', title: 'İçindekiler, yer imleri, notlar', onClick: () => panel('contents') }, '☰'),
     R.el.mark,
     h('button', { class: 'icon', title: 'Sesli oku', onClick: toggleSpeaking, id: 'tts' }, '🔊'),
@@ -108,6 +111,11 @@ function build() {
   window.__okur = (json, win) => { if (!R) return; try { const m = JSON.parse(json); if (win === (R.counter && R.counter.contentWindow)) counterEvent(m); else onEvent(m); } catch (err) { console.error(err); } };
 }
 
+function showMap() {
+  if (!R || R.pdf || R.map) return;
+  closePanel(); stopSpeaking();
+  R.map = openMap(root, { token: R.info.token, here: () => (R.position ? R.position.location : '0:0'), go: (l) => goLocation(l), closed: () => { if (R) R.map = null; } });
+}
 function flashBars() { setBars(true); clearTimeout(R.hideTimer); R.hideTimer = setTimeout(() => setBars(false), 2600); }
 function setBars(on) {
   if (!R) return;
@@ -193,6 +201,9 @@ function publish() {
   for (const t of toc) { const [c, o] = parseLoc(t.location, n - 1); if (c < R.chapter || (c === R.chapter && o < Math.max(R.visibleEnd, R.offset + 1))) title = t.title; }
   R.position = { location: `${R.chapter}:${R.offset}`, progress, page: before + R.page + 1, total, approx: !exact, title };
   R.lastLocation = R.position.location;
+  // the map shows the places of the pages that were really read
+  const seen = `${R.chapter}:${R.visibleEnd}`;
+  if (i.type === 'EPUB' && seen !== R.seen) { R.seen = seen; call('pageRead', i.token, R.position.location, seen, R.turns); }
   paintStatus();
   schedulePositionSave();
 }
@@ -324,6 +335,7 @@ export async function turn(forward) {
   if (!R) return;
   if (R.pdf) return pdfTurn(forward);
   if (!R.ready || curling) return;
+  R.turns++;
   if (R.config.reader.effect === 'CURL') {
     curling = true;
     let done = false;
@@ -344,6 +356,7 @@ function tap(x) {
 function onKey(e, fromFrame) {
   if (!R) return false;
   if (document.querySelector('#layer .scrim') && !fromFrame) return false;
+  if (R.map) { if (e.key === 'Escape') { R.map.back(); e.preventDefault(); return true; } return false; }
   const tag = (e.target && e.target.tagName) || '';
   if (/INPUT|TEXTAREA|SELECT/.test(tag) && e.key !== 'Escape') return false;
   const mod = e.metaKey || e.ctrlKey;
@@ -406,6 +419,7 @@ function changeFont(dir) {
 
 // ---------- navigation helpers and jump back ----------
 function markOrigin() {
+  R.turns = 0;
   if (R.origin || !R.position) return;
   R.origin = { location: R.position.location, page: R.position.page, pdf: R.pdf ? R.page : null };
   paintBack();
@@ -430,6 +444,7 @@ export function goLocation(loc, noMark) {
   jump(c, { offset: o });
 }
 function jump(c, start) {
+  R.turns = 0;
   if (c === R.chapter && R.ready) { if (start.anchor) MR().goAnchor(start.anchor); else MR().goOffset(start.offset || 0); }
   else loadChapter(c, start);
 }

@@ -2,7 +2,7 @@ name: Places
 # The place finder against the real Wikidata and OpenStreetMap services, with the sample story of samples/places. Run by hand, or when the finder changes on a branch.
 on:
   workflow_dispatch:
-  push: { branches: ['book-map*'], paths: ['engine/src/**/places/**', 'samples/places/**', 'engine/src/test/**/PlacesTest.kt', '.github/workflows/places.yml'] }
+  push: { branches: ['book-map*'], paths: ['engine/src/**/places/**', 'samples/places/**', 'desktop/src/**', 'desktop/test/ui-map.js', 'engine/src/test/**/PlacesTest.kt', '.github/workflows/places.yml'] }
 jobs:
   live:
     runs-on: ubuntu-latest
@@ -18,3 +18,19 @@ jobs:
           ./gradlew :engine:test --tests '*PlacesTest*' -i > out.txt 2>&1 || STATUS=1
           grep -E "PLACE |FAILED|BUILD|AssertionError|^e:" out.txt
           exit ${STATUS:-0}
+
+  mac-map:
+    # the map screen of the Mac app with the real map behind it, on Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: cd desktop && npm ci --no-audit --no-fund
+      - run: |
+          cd desktop && OKUR_DATA=/tmp/okurM OKUR_SCRIPT=$PWD/test/ui-map.js timeout 200 xvfb-run -a npx electron . --no-sandbox --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist > /tmp/ui.log 2>&1 || true
+          cat /tmp/ui-map.txt || tail -40 /tmp/ui.log
+          mkdir shots && for f in /tmp/shots-map/*.png; do convert "$f" -resize 1000x -quality 60 "shots/$(basename "${f%.png}").jpg"; done
+          tar czf shots.tgz shots && echo "SHOTS-BEGIN" && base64 -w 400 shots.tgz && echo "SHOTS-END"
+          ! grep -q "FAIL\|ERROR" /tmp/ui-map.txt

@@ -100,6 +100,35 @@ final class PapyrioUITests: XCTestCase {
         press("Duraklat"); XCTAssertTrue(app.buttons["Sürdür"].waitForExistence(timeout: 4)); press("Sesli okumayı bitir")
     }
 
+    /// The map: the note first, then the real search, a page further on and back, and a place added by hand.
+    func test6Map() {
+        start(samples: env["MAP"])
+        let b = book("Haritalı Hikâye")
+        XCTAssertTrue(b.waitForExistence(timeout: 60)); wait(2)
+        b.tap(); waitIndicator(); wait(2)
+        let before = indicator
+        touch(0.5); wait(1); press("Harita"); wait(1.5); shot("60-harita-not")
+        press("Yerleri ara"); wait(5); shot("61-harita-arama")
+        let status = app.staticTexts["mapStatus"]
+        for _ in 0..<300 where !status.label.hasPrefix("Okuduğun") && !status.label.hasPrefix("Bazı") { wait(1) }
+        NSLog("MAP status %@", status.label)
+        wait(6); shot("62-harita-okunan")
+        XCTAssertTrue(status.label.hasPrefix("Okuduğun") || status.label.hasPrefix("Bazı"), "arama bitmedi: \(status.label)")
+        press("Hepsini göster"); wait(4); shot("63-harita-hepsi")
+        press("Yer listesi"); wait(1.5); shot("64-harita-liste")
+        let kobe = app.buttons["place-Kobe"]
+        for _ in 0..<8 where !(kobe.exists && kobe.isHittable) { app.swipeUp(); wait(0.5) }
+        XCTAssertTrue(kobe.exists, "Kobe listede yok")
+        if kobe.exists { kobe.tap(); wait(3); shot("65-harita-kart"); press("Sayfaya git"); waitIndicator(before); wait(2); shot("66-harita-sayfa"); XCTAssertNotEqual(before, indicator, "sayfaya gidilmedi") }
+        touch(0.5); wait(1); press("Önceki yere dön"); wait(2); XCTAssertEqual(before, indicator, "eski yere dönülmedi")
+        if !app.buttons["Harita"].exists { touch(0.5); wait(1) }
+        press("Harita"); wait(3); press("Yer ekle"); wait(1)
+        let f = app.textFields["placeField"]; XCTAssertTrue(f.waitForExistence(timeout: 5)); f.tap(); f.typeText("Kadife Balık"); press("Haritadan seç"); wait(2); shot("67-harita-sec")
+        press("Buraya koy"); wait(2); shot("68-harita-eklendi")
+        XCTAssertEqual(app.staticTexts["placeName"].label, "Kadife Balık")
+        press("Yeri sil"); wait(1); XCTAssertTrue(app.buttons["Geri al"].exists); press("Kitaba dön"); wait(1)
+    }
+
     /// A note opens over the page and the book stays where it is.
     func test5Notes() {
         start()

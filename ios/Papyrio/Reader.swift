@@ -163,7 +163,7 @@ private final class PageHost: UIView {
     }
 }
 
-private final class WeakHandler: NSObject, WKScriptMessageHandler {
+final class WeakHandler: NSObject, WKScriptMessageHandler {
     let block: (String) -> Void
     init(_ block: @escaping (String) -> Void) { self.block = block }
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { if let s = m.body as? String { block(s) } }
@@ -199,6 +199,9 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
     private var pending = Start()
     private var ready = false, turning = false, closed = false
     private var waiting: (() -> Void)?
+    /// Pages turned since the last jump, and the last page told to the map.
+    private var turns = 0
+    private var seen = ""
     private var serial = 0
     private var counts: [Int]
     private var counting = -1
@@ -319,6 +322,8 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
         let before = (0..<unit).reduce(0) { $0 + estimate($1) }
         let after = ((unit + 1)..<max(chapters.count, unit + 1)).reduce(0) { $0 + estimate($1) }
         let end = unit == chapters.count - 1 && page == pages - 1
+        // the map shows the places of the pages that were really read
+        if reader.info.type == "EPUB", seen != "\(unit):\(visibleEnd)" { seen = "\(unit):\(visibleEnd)"; Core.shared.fire("pageRead", token, "\(unit):\(offset)", seen, turns) }
         let title = toc.last { let (c, o) = parse($0.location); return c < unit || (c == unit && o < max(visibleEnd, offset + 1)) }?.title ?? ""
         reader.moved(Position(location: "\(unit):\(offset)", progress: end ? 1 : progress(unit, offset), page: before + page + 1, total: before + pages + after,
                               approx: counts.contains { $0 <= 0 }, title: title, unit: unit, units: chapters.count))
@@ -381,6 +386,7 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
     func turn(_ forward: Bool) {
         guard ready, !turning, !closed else { return }
         turning = true
+        turns += 1
         reader.selection = nil
         reader.footnote = nil
         let effect = reader.config.reader.effect
@@ -420,6 +426,7 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
     }
 
     private func jump(_ c: Int, _ s: Start) {
+        turns = 0
         guard c == unit && ready else { return load(c, s) }
         if let a = s.anchor { run("if (!MR.goAnchor(a)) MR.goOffset(o)", ["a": a, "o": s.offset]) } else { run("MR.goOffset(o)", ["o": s.offset]) }
     }
