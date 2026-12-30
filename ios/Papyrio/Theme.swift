@@ -78,11 +78,14 @@ struct ShareSheet: UIViewControllerRepresentable {
 }
 struct SharedItem: Identifiable { let id = UUID(); let items: [Any] }
 
+/// The larger screen gets larger covers and a page no wider than a comfortable line.
+let onPad = UIDevice.current.userInterfaceIdiom == .pad
+
 /// Half-height sheets where the system has them (iOS 16); full sheets on iOS 15.
 struct HalfSheet: ViewModifier {
     var tall = false
     func body(content: Content) -> some View {
-        if #available(iOS 16.0, *) { content.presentationDetents(tall ? [.large] : [.medium, .large]).presentationDragIndicator(.visible) } else { content }
+        if #available(iOS 16.0, *) { content.presentationDetents(tall || onPad ? [.large] : [.medium, .large]).presentationDragIndicator(.visible) } else { content }
     }
 }
 

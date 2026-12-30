@@ -260,7 +260,7 @@ final class PapyrioUITests: XCTestCase {
                 app.terminate(); start(language: lang, samples: env["STORE_EN"]); XCTAssertTrue(book("Harrow Point").waitForExistence(timeout: 60)); wait(4)
                 book("Harrow Point").tap(); waitIndicator(); wait(2.5); touch(0.5); wait(1); press(contents); wait(1.5); app.cells.firstMatch.tap(); wait(3)
             }
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.79, dy: 0.778)).press(forDuration: 1.1); wait(2.5); shot("store-\(lang)-5")
+            app.coordinate(withNormalizedOffset: UIDevice.current.userInterfaceIdiom == .pad ? CGVector(dx: 0.5, dy: 0.3) : CGVector(dx: 0.79, dy: 0.778)).press(forDuration: 1.1); wait(2.5); shot("store-\(lang)-5")
             app.terminate()
         }
     }

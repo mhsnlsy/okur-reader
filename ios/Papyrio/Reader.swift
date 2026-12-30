@@ -249,12 +249,23 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
         host.resized = { [weak self] in self?.recountSoon() }
     }
 
+    /// On the large screen the lines stay about 36 letters-high wide: what is left over is added to the margins the reader chose.
+    private static let padPage: String = {
+        let more = "max(0px, calc((100vw - 36em) / 2 - 24px))"
+        let l = "calc(var(--mr-ml, 24px) + \(more))", r = "calc(var(--mr-mr, 24px) + \(more))"
+        let css = "#mr-view{top:calc(var(--mr-mt, 20px) + 30px);bottom:calc(var(--mr-mb, 16px) + 18px)}"
+            + "#mr-view #mr-flow{margin-left:\(l) !important;width:calc(100vw - \(l) - \(r)) !important;column-width:calc(100vw - \(l) - \(r));column-gap:calc(\(l) + \(r))}"
+            + "#mr-view #mr-flow img,#mr-view #mr-flow svg{max-height:calc(100vh - var(--mr-mt, 20px) - var(--mr-mb, 16px) - 52px) !important}"
+        return "(function(){var s=document.createElement('style');s.textContent='\(css)';document.documentElement.appendChild(s)})()"
+    }()
+
     private func make(_ handler: @escaping (Event) -> Void) -> WKWebView {
         let c = WKWebViewConfiguration()
         c.setURLSchemeHandler(AppScheme.shared, forURLScheme: AppScheme.name)
         c.suppressesIncrementalRendering = true
         c.dataDetectorTypes = []
         c.userContentController.add(WeakHandler { s in if let e = try? JSONDecoder().decode(Event.self, from: Data(s.utf8)) { handler(e) } }, name: "okur")
+        if onPad { c.userContentController.addUserScript(WKUserScript(source: Self.padPage, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         let w = BookWeb(frame: .zero, configuration: c)
         w.navigationDelegate = self
         w.isOpaque = false
