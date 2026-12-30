@@ -253,6 +253,7 @@ final class PapyrioUITests: XCTestCase {
             start(language: lang, samples: env[folder])
             XCTAssertTrue(book(title).waitForExistence(timeout: 60)); wait(4); shot("store-\(lang)-1")
             book(title).tap(); waitIndicator(); wait(2.5); touch(0.5); wait(1)
+            if !app.buttons[contents].exists { shot("menu-\(lang)"); wait(8); touch(0.5); wait(1.5); shot("menu-\(lang)-2") }   // a slow machine: the page was not ready for the first touch
             press(contents); wait(1.5); app.cells.firstMatch.tap(); wait(3)
             if app.buttons[close].firstMatch.exists { press(close); wait(1) }   // the page alone, without the way back
             shot("store-\(lang)-2")
@@ -264,7 +265,7 @@ final class PapyrioUITests: XCTestCase {
                 app.terminate(); start(language: lang, samples: env["STORE_EN"]); XCTAssertTrue(book("Harrow Point").waitForExistence(timeout: 60)); wait(4)
                 book("Harrow Point").tap(); waitIndicator(); wait(2.5); touch(0.5); wait(1); press(contents); wait(1.5); app.cells.firstMatch.tap(); wait(3)
             }
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.79, dy: 0.778)).press(forDuration: 1.1); wait(2.5); shot("store-\(lang)-5")
+            app.coordinate(withNormalizedOffset: UIDevice.current.userInterfaceIdiom == .pad ? CGVector(dx: 0.5, dy: 0.3) : CGVector(dx: 0.79, dy: 0.778)).press(forDuration: 1.1); wait(2.5); shot("store-\(lang)-5")
             app.terminate()
         }
     }

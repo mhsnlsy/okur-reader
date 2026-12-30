@@ -220,7 +220,7 @@ private struct ReaderBody: View {
             HStack { Text(L("Dipnot", "Footnote")).font(.headline); Spacer(); icon("xmark", L("Kapat", "Close")) { reader.footnote = nil } }
             NoteText(text: f.text, size: min(max(r.fontSize - 2, 14), 24))
             if let go = f.go { Button(L("Notun yerine git", "Go to the note"), action: go).font(.subheadline.weight(.medium)).foregroundColor(Ink.accent).frame(height: 44) }
-        }.foregroundColor(Ink.text).padding(16).background(RoundedRectangle(cornerRadius: 20).fill(Ink.card)).shadow(color: .black.opacity(0.18), radius: 8).padding(12).padding(.bottom, 20)
+        }.foregroundColor(Ink.text).padding(16).background(RoundedRectangle(cornerRadius: 20).fill(Ink.card)).shadow(color: .black.opacity(0.18), radius: 8).frame(maxWidth: 640).padding(12).padding(.bottom, 20)
             .transition(.move(edge: .bottom).combined(with: .opacity)).accessibilityElement(children: .contain).accessibilityIdentifier("footnote")
     }
 

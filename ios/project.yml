@@ -1,7 +1,8 @@
 name: Papyrio
 options: { bundleIdPrefix: app.papyrio, deploymentTarget: { iOS: "15.0" }, developmentLanguage: en, createIntermediateGroups: true }
+# iPhone only in the store for now; the iPad screens are built and photographed with TARGETED_DEVICE_FAMILY=1,2 (ios.yml, "ipad")
 settings:
-  base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.5.0", CURRENT_PROJECT_VERSION: "6", TARGETED_DEVICE_FAMILY: "1,2", ENABLE_USER_SCRIPT_SANDBOXING: YES }
+  base: { SWIFT_VERSION: "5.0", MARKETING_VERSION: "1.5.0", CURRENT_PROJECT_VERSION: "6", TARGETED_DEVICE_FAMILY: "1", ENABLE_USER_SCRIPT_SANDBOXING: YES }
 targets:
   Papyrio:
     type: application

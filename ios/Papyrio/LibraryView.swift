@@ -15,6 +15,7 @@ struct LibraryView: View {
     @State private var page: Page?
     enum Page: String, Identifiable { case settings, stats, goodreads; var id: String { rawValue } }
 
+    private let side: CGFloat = onPad ? 40 : 20
     private func fold(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "tr_TR")).replacingOccurrences(of: "ı", with: "i") }
 
     private var shown: [Book] {
@@ -40,21 +41,21 @@ struct LibraryView: View {
                     header(all)
                     if store.importing { ProgressView(L("Kitaplar ekleniyor…", "Adding books…")).frame(maxWidth: .infinity) }
                     if !all.isEmpty {
-                        search
+                        search.frame(maxWidth: onPad ? 520 : .infinity)
                         if !recent.isEmpty && status.isEmpty && shelf == 0 && query.isEmpty { continueCards(Array(recent)) }
                         chips
                         sortRow(grid)
                     }
                     if list.isEmpty { empty(all.isEmpty) }
                     else if grid {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96, maximum: 160), spacing: 16, alignment: .top)], spacing: 22) { ForEach(list) { b in cell(b) { GridCell(book: b) } } }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: onPad ? 150 : 96, maximum: onPad ? 210 : 160), spacing: onPad ? 28 : 16, alignment: .top)], spacing: onPad ? 34 : 22) { ForEach(list) { b in cell(b) { GridCell(book: b) } } }
                     } else { LazyVStack(spacing: 14) { ForEach(list) { b in cell(b) { RowCell(book: b) } } } }
-                }.padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 110)
+                }.padding(.horizontal, side).padding(.top, onPad ? 24 : 8).padding(.bottom, 110)
             }
             if !all.isEmpty {
                 Button { picking = true } label: {
                     Label(L("Kitap ekle", "Add books"), systemImage: "plus").font(.headline).foregroundColor(Ink.paper).padding(.horizontal, 22).frame(height: 54).background(Capsule().fill(Ink.accent)).shadow(color: .black.opacity(0.18), radius: 8, y: 3)
-                }.padding(20).accessibilityIdentifier("addBook")
+                }.padding(onPad ? 32 : 20).accessibilityIdentifier("addBook")
             }
         }
         .foregroundColor(Ink.text)
@@ -100,8 +101,8 @@ struct LibraryView: View {
                 Pill(label: L("Tümü", "All"), on: status.isEmpty && shelf == 0) { status = ""; shelf = 0 }
                 ForEach(ReadingStatus.allCases, id: \.self) { s in Pill(label: s.label, on: status == s.rawValue) { status = status == s.rawValue ? "" : s.rawValue } }
                 ForEach(store.snap?.shelves ?? []) { s in Pill(label: s.name, on: shelf == s.id) { shelf = shelf == s.id ? 0 : s.id } }
-            }.padding(.horizontal, 20)
-        }.padding(.horizontal, -20)
+            }.padding(.horizontal, side)
+        }.padding(.horizontal, -side)
     }
     private func sortRow(_ grid: Bool) -> some View {
         HStack {
@@ -140,8 +141,8 @@ struct LibraryView: View {
                         }.padding(16).frame(width: min(UIScreen.main.bounds.width - (books.count == 1 ? 40 : 72), 420)).background(RoundedRectangle(cornerRadius: 24).fill(Ink.accentCard))
                     }.buttonStyle(.plain)
                 }
-            }.padding(.horizontal, 20)
-        }.padding(.horizontal, -20)
+            }.padding(.horizontal, side)
+        }.padding(.horizontal, -side)
     }
 
     private func cell<V: View>(_ b: Book, @ViewBuilder _ content: () -> V) -> some View {
@@ -191,8 +192,8 @@ private struct GridCell: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             Cover(book: book).padding(.bottom, 6)
-            Text(book.title).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
-            Text(book.writer).font(.caption).foregroundColor(Ink.soft).lineLimit(1)
+            Text(book.title).font((onPad ? Font.body : .subheadline).weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading)
+            Text(book.writer).font(onPad ? .subheadline : .caption).foregroundColor(Ink.soft).lineLimit(1)
             if book.progress > 0 { Bar(value: book.progress).padding(.top, 4) }
         }
     }
