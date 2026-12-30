@@ -139,6 +139,7 @@ const api = {
   openBook(id) {
     const b = lib.book(id);
     if (!b) throw new Error('Kitap bulunamadı');
+    lib.opened(id);
     const data = lib.bookData(id);
     const base = { id: b.id, type: b.fileType, title: b.title, author: b.author, location: b.location, language: b.language, ...data };
     if (b.fileType === 'PDF') return Object.assign(base, { pdf: `okur://local/pdf/${b.id}.pdf` });
@@ -184,7 +185,8 @@ const api = {
     const t = s.index.texts[chapter] || '';
     return t.slice(Math.min(Math.max(offset, 0), t.length), Math.min(offset + 90, t.length)).replace(/\s+/g, ' ').trim();
   },
-  savePosition(id, location, progress, page, pages) { lib.savePosition(id, location, progress, page, pages); },
+  savePosition(id, location, progress, page, pages, end) { lib.savePosition(id, location, progress, page, pages, end); },
+  elsewhere(id) { return lib.elsewhere(id); },
   addBookmark(bookId, location, title) { return lib.addBookmark(bookId, location, title); },
   removeBookmark(id) { const m = lib.removeBookmark(id); const b = m && lib.book(m.bookId); if (m && b) sync.tombBookmark(b.fingerprint, m); },
   addHighlight(h) { return lib.addHighlight(h); },
@@ -248,7 +250,7 @@ function createWindow() {
   win.loadURL('okur://local/ui/index.html');
   win.webContents.setWindowOpenHandler(({ url }) => { api.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('okur://')) { e.preventDefault(); api.openExternal(url); } });
-  win.on('closed', () => { win = null; pageReady = false; });
+  win.on('closed', () => { win = null; pageReady = false; farewell(); });
   win.webContents.on('did-finish-load', () => setTimeout(() => { pageReady = true; flushOpen(); }, 400));
   win.on('enter-full-screen', () => win && win.webContents.send('fullscreen', true));
   win.on('leave-full-screen', () => win && win.webContents.send('fullscreen', false));
@@ -298,6 +300,7 @@ app.on('second-instance', (e, argv) => openFiles(argv.slice(1)));
 openFiles(process.argv.slice(app.isPackaged ? 1 : 2));
 
 app.whenReady().then(() => {
+  require('electron').powerMonitor.on('shutdown', () => { leaving = true; });   // the system goes down: no waiting
   protocol.handle('okur', handle);
   lib = new Library(app.getPath('userData'));
   places = new BookPlaces(lib, `PapyrioReader/${app.getVersion()} (Mac; https://github.com/mhsnlsy/okur-reader)`);
@@ -359,6 +362,24 @@ app.whenReady().then(() => {
   app.on('activate', () => { if (!BrowserWindow.getAllWindows().length) createWindow(); });
   if (process.env.OKUR_SCRIPT) win.webContents.once('did-finish-load', () => setTimeout(() => require(process.env.OKUR_SCRIPT)({ win, api, lib, sync, app }), 800));
 });
-app.on('before-quit', () => { if (lib) lib.flush(); });
+// Leaving with a book open: what was read since the last sync still goes out, but never keeps the app (or a shutdown) waiting for long.
+const unsent = () => !!sync && sync.configured() && lib.state.books.some((b) => (b.movedAt || 0) > (lib.state.sync.last || 0));
+async function farewell() {
+  try { if (unsent()) await sync.run(); } catch (e) { console.error('sync', e.message); }
+}
+let leaving = false;
+app.on('before-quit', (e) => {
+  if (!lib) return;
+  if (leaving) { lib.flush(); return; }
+  leaving = true;
+  e.preventDefault();
+  const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+  (async () => {
+    if (win && pageReady) await Promise.race([win.webContents.executeJavaScript('window.__flushPosition && window.__flushPosition()').catch(() => {}), pause(500)]);
+    if (win && unsent()) win.hide();
+    await Promise.race([farewell(), pause(6000)]);
+    app.quit();
+  })();
+});
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
 module.exports = { api };

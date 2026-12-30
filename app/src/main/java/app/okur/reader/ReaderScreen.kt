@@ -174,13 +174,28 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
     }
     val position = controller.position
 
+    /** The place this device last saved, the times it did so, and a newer place that a sync brought meanwhile. */
+    val saved = remember(controller) { arrayOf(book.location) }
+    val stamps = remember(controller) { java.util.Collections.synchronizedSet(HashSet<Long>()) }
+    var elsewhere by remember(controller) { mutableStateOf<Book?>(null) }
+    LaunchedEffect(controller) {
+        dao.bookFlow(book.id).collect { b ->
+            if (b != null && b.movedAt > maxOf(book.movedAt, book.lastOpenedAt) && b.movedAt !in stamps && b.location != saved[0] && controller.position?.shows(b.location) != true) elsewhere = b
+        }
+    }
+
     remember(controller) {
         controller.onCenterTap = { chrome = !chrome }
         controller.onPosition = { p ->
+            // opening a book or laying the page out anew is no reading, and must not win over what was read on another device (as in library.js)
+            val moved = saved[0].isNotEmpty() && !p.shows(saved[0]); val same = if (moved) p.location else saved[0].ifEmpty { p.location }
+            saved[0] = same
+            val at = System.currentTimeMillis(); if (moved) stamps += at
             app.scope.launch {
                 val old = dao.book(book.id) ?: return@launch
                 val status = if (p.progress >= 0.999f || old.readingStatus == ReadingStatus.FINISHED) ReadingStatus.FINISHED else ReadingStatus.READING
-                dao.savePosition(book.id, p.location, p.progress, p.page, p.pages, System.currentTimeMillis(), status)
+                if (moved) dao.savePosition(book.id, p.location, p.progress, p.page, p.pages, at, status)
+                else { dao.saveSamePlace(book.id, same, p.progress, p.page, p.pages); if (status != old.readingStatus) dao.setStatus(book.id, status) }
                 if (controller is ReflowController && p.end.isNotEmpty()) {
                     val reach = Reach.next(controller.index.starts, old.reach, p.location, p.end, controller.turnsSinceJump)
                     if (reach != old.reach) dao.setReach(book.id, reach)
@@ -355,6 +370,15 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
             }
             dictFor?.let { v -> DictionaryDialog(v, book.language, onDismiss = { dictFor = null }) }
             Column(Modifier.align(Alignment.BottomCenter).then(if (chrome && controller.selection == null) Modifier else Modifier.windowInsetsPadding(bottomInsets()))) {
+                elsewhere?.takeIf { controller.selection == null }?.let { e ->
+                    Surface(Modifier.align(Alignment.CenterHorizontally).padding(12.dp).testTag("elsewhere"), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val p = (e.progress * 100).toInt()
+                            TextButton({ elsewhere = null; controller.jumpTo(e.location) }) { Text(tr("Diğer cihazda kaldığın yer: %$p · git", "Your place on another device: $p% · go")) }
+                            IconButton({ elsewhere = null }) { Icon(Icons.Default.Close, tr("Burada kal", "Stay here"), Modifier.size(18.dp)) }
+                        }
+                    }
+                }
                 // offered with the panels, and for a few pages after a jump without them
                 controller.returnTo?.takeIf { controller.selection == null && (chrome || controller.turnsSinceJump < 3) }?.let { origin ->
                     val above = if (chrome) 0 else (if (r.showNavBar) r.navBarHeight else 0) + (if (r.showProgress) maxOf(r.progressHeight, 8) else 0)

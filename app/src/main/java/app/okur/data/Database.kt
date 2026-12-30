@@ -22,6 +22,8 @@ data class Book(
     val progress: Float = 0f,
     val addedAt: Long,
     val lastOpenedAt: Long = 0,
+    /** When the place in the book last changed by reading or jumping; opening a book does not count. Decides between devices. 0: before 1.22. */
+    @ColumnInfo(defaultValue = "0") val movedAt: Long = 0,
     val readingStatus: ReadingStatus = ReadingStatus.TO_READ,
     /** "chapter:offset" for EPUB and MOBI, page index for PDF. */
     val location: String = "",
@@ -105,9 +107,12 @@ interface LibraryDao {
     @Update suspend fun update(b: Book)
     @Query("DELETE FROM books WHERE id = :id") suspend fun delete(id: Long)
 
-    @Query("UPDATE books SET location = :location, progress = :progress, currentPage = :page, totalPages = :pages, lastOpenedAt = :at, readingStatus = :status WHERE id = :id")
+    @Query("UPDATE books SET location = :location, progress = :progress, currentPage = :page, totalPages = :pages, lastOpenedAt = MAX(lastOpenedAt, :at), movedAt = :at, readingStatus = :status WHERE id = :id")
     suspend fun savePosition(id: Long, location: String, progress: Float, page: Int, pages: Int, at: Long, status: ReadingStatus)
-    @Query("UPDATE books SET lastOpenedAt = :at WHERE id = :id") suspend fun touch(id: Long, at: Long)
+    /** The page count of a place that did not change, or the first place of a new book. */
+    @Query("UPDATE books SET location = :location, progress = :progress, currentPage = :page, totalPages = :pages WHERE id = :id AND location IN ('', :location)")
+    suspend fun saveSamePlace(id: Long, location: String, progress: Float, page: Int, pages: Int)
+    @Query("UPDATE books SET movedAt = CASE WHEN movedAt = 0 THEN MAX(lastOpenedAt, 1) ELSE movedAt END, lastOpenedAt = :at WHERE id = :id") suspend fun touch(id: Long, at: Long)
     @Query("UPDATE books SET readingStatus = :status WHERE id = :id") suspend fun setStatus(id: Long, status: ReadingStatus)
     @Query("UPDATE books SET visited = :visited WHERE id = :id") suspend fun setVisited(id: Long, visited: String)
 
@@ -196,7 +201,7 @@ fun app.okur.engine.GoodreadsRss.Stored.entity(now: Long) = item.let {
 /** Schema changes need a Migration here; exported schemas are kept in app/schemas. */
 @Database(
     entities = [Book::class, Bookmark::class, Highlight::class, ReadingHistory::class, BookSettings::class, ThemeProfile::class, Shelf::class, BookShelf::class, GoodreadsBook::class, VocabEntry::class, BookPlace::class, PlaceScan::class],
-    version = 5, exportSchema = true, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5)],
+    version = 6, exportSchema = true, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5), AutoMigration(5, 6)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): LibraryDao

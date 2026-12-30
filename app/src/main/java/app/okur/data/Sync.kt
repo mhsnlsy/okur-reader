@@ -139,6 +139,7 @@ class Sync(private val app: OkurApp) {
         fun f(v: Float) = "%.4f".format(java.util.Locale.US, v.coerceIn(0f, 1f))
         return r.joinToString(";") { "${f(it.left / size.first)},${f(it.top / size.second)},${f(it.right / size.first)},${f(it.bottom / size.second)}" }
     }
+    private val Book.placeAt get() = if (movedAt > 0) movedAt else lastOpenedAt
     private fun itemId(created: Long, location: String) = "$created-${fnv(location)}"
     private fun sha1(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
 
@@ -280,7 +281,7 @@ class Sync(private val app: OkurApp) {
             val list = (remote[fp] ?: continue).filter { it.optLong("removed") == 0L }
             if (list.isEmpty()) continue
             val best = list.maxBy { it.optLong("posAt") }
-            if (best.optLong("posAt") > b.lastOpenedAt && best.optString("location").isNotEmpty() && best.optString("location") != b.location) {
+            if (best.optLong("posAt") > b.placeAt && best.optString("location").isNotEmpty() && best.optString("location") != b.location) {
                 dao.savePosition(b.id, best.getString("location"), best.optDouble("progress", 0.0).toFloat(), best.optInt("page"), best.optInt("pages", b.totalPages), best.getLong("posAt"), b.readingStatus)
                 positions++
             }
@@ -400,7 +401,7 @@ class Sync(private val app: OkurApp) {
         for (b in books) {
             val fp = b.fingerprint
             val e = JSONObject().put("title", b.title).put("author", b.author).put("type", b.fileType.name).put("fileName", b.fileName).put("fileSize", b.fileSize).put("added", b.addedAt)
-                .put("location", b.location).put("progress", b.progress.toDouble()).put("page", b.currentPage).put("pages", b.totalPages).put("posAt", b.lastOpenedAt)
+                .put("location", b.location).put("progress", b.progress.toDouble()).put("page", b.currentPage).put("pages", b.totalPages).put("posAt", b.placeAt)
                 .put("status", b.readingStatus.name).put("statusAt", bStatus.optJSONObject(fp)?.optLong("at") ?: 0L).put("removed", 0L)
             val m = JSONObject()
             for (x in dao.bookmarks(b.id).first()) m.put(itemId(x.createdAt, x.location), JSONObject().put("location", x.location).put("title", x.title).put("created", x.createdAt))

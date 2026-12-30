@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
         } }
     }
 
+    override fun onStart() { super.onStart(); app.sync.auto() }
     override fun onStop() { super.onStop(); app.sync.auto(force = true) }
 
     private var savedOnce = false

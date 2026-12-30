@@ -138,6 +138,7 @@ button{cursor:pointer}
 .seekrow span{min-width:92px}
 .seekrow span:last-child{text-align:right}
 .back{position:absolute;left:50%;transform:translateX(-50%);bottom:84px;z-index:12;background:var(--text);color:var(--bg);border-radius:999px;padding:8px 8px 8px 16px;box-shadow:var(--shadow);display:flex;align-items:center;gap:8px}
+.back.elsewhere{bottom:132px}
 .back button{border:0;background:none;color:inherit;padding:0 6px}
 .selbar{flex-wrap:wrap;justify-content:center;max-width:min(440px,92vw);position:absolute;z-index:15;background:var(--surface);color:var(--text);border-radius:14px;box-shadow:var(--shadow);padding:6px;display:flex;align-items:center;gap:2px;transform:translateX(-50%)}
 .selbar .dot{width:24px;height:24px;border-radius:50%;border:2px solid var(--surface);outline:1px solid var(--line);margin:0 3px;cursor:pointer;padding:0}

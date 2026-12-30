@@ -258,6 +258,7 @@ async function openBook(b) {
     if (!tabs.list.some((t) => t.id === b.id)) tabs.list.push({ id: b.id, title: b.title || 'Kitap' });
     tabs.active = b.id; renderTabs();
     await openReader(b.id);
+    if (Date.now() - lastSync > 15000) runSync(false);
   } catch (e) {
     toast('Kitap açılamadı: ' + (e.message || e).toString().replace(/^Error invoking remote method 'api': Error: /, ''), 5000);
     tabs.list = tabs.list.filter((t) => t.id !== b.id); tabs.active = 'lib'; renderTabs();
@@ -268,24 +269,26 @@ export function showLibrary() {
   tabs.active = 'lib'; renderTabs();
   lib.classList.remove('hidden');
   document.getElementById('reader').classList.add('hidden');
-  refresh().then(renderLibrary);
+  // a book was closed: the other devices hear of it at once
+  refresh().then(() => { renderLibrary(); if (state.snap.sync) runSync(false); });
 }
 window.__showLibrary = showLibrary;
 
 // ---------- sync ----------
-let syncing = false;
+let syncing = false, syncAgain = false, lastSync = 0;
 export async function runSync(loud) {
   const s = state.snap.sync;
   if (s.mode !== 'google' && !s.folder) { if (loud) openSettings(); return; }
   if (s.mode === 'google' && !s.google.signedIn) { if (loud) openSettings(); return; }
-  if (syncing) return;
-  syncing = true;
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; lastSync = Date.now();
   const r = await call('syncRun');
   syncing = false;
   await refresh();
   if (r.error) { if (loud) toast('Eşitleme olmadı: ' + r.error, 5000); return; }
   if (loud || r.books || r.positions || r.notes || r.removed) toast(r.text, 4000);
   if (!readerOpen()) renderLibrary(); else readerCommand('synced', r);
+  if (syncAgain) { syncAgain = false; runSync(false); }
 }
 
 // ---------- Google sign-in (device flow) ----------
@@ -503,4 +506,5 @@ window.okur.on('changed', () => { /* main process changes arrive through refresh
   const syncOn = () => { const y = state.snap.sync; return y.mode === 'google' ? y.google.signedIn : !!y.folder; };
   if (syncOn()) runSync(false);
   setInterval(() => { if (syncOn() && !syncing) runSync(false); }, 120000);
+  window.addEventListener('focus', () => { if (syncOn() && !syncing && Date.now() - lastSync > 15000) runSync(false); });
 })();

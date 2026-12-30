@@ -17,7 +17,11 @@ data class Position(
     val approximate: Boolean, val chapter: String, val chapterIndex: Int, val chapterCount: Int,
     /** Where the visible page ends. */
     val end: String = "",
-)
+) {
+    /** Is a place in the book on this page? */
+    fun shows(l: String): Boolean = l == location || end.isNotEmpty() && order(l) >= order(location) && order(l) < order(end)
+    private fun order(l: String) = l.split(':').let { (it[0].toLongOrNull() ?: 0L) * 10_000_000_000L + (it.getOrNull(1)?.toLongOrNull() ?: 0L) }
+}
 data class TocItem(val title: String, val depth: Int, val location: String)
 data class SearchItem(val location: String, val before: String, val match: String, val after: String, val label: String)
 data class Selection(val text: String, val location: String, val top: Float, val bottom: Float)

@@ -150,6 +150,7 @@ const api = {
   async openBook(id) {
     const b = lib.book(id);
     if (!b) throw new Error(T('Kitap bulunamadı', 'Book not found'));
+    lib.opened(id);
     const data = lib.bookData(id);
     const file = lib.bookFile(b);
     const base = { id, type: b.fileType, title: b.title, author: b.author, location: b.location, language: b.language || '', file, bookmarks: data.bookmarks, highlights: data.highlights, visited: b.visited.split('\n').filter((x) => x.trim()) };
@@ -236,7 +237,8 @@ const api = {
     return t.slice(Math.min(Math.max(offset, 0), t.length), offset + 90).replace(/\s+/g, ' ').trim();
   },
   ...mapApi(places, lib, sessions),
-  savePosition(id, location, progress, page, pages) { lib.savePosition(id, location, progress, page, pages); },
+  savePosition(id, location, progress, page, pages, end) { lib.savePosition(id, location, progress, page, pages, end); },
+  elsewhere(id) { return lib.elsewhere(id); },
   bookData(id) { const d = lib.bookData(id); return { bookmarks: d.bookmarks, highlights: d.highlights }; },
   addBookmark(bookId, location, title) { lib.addBookmark(bookId, location, title); },
   removeBookmark(id) { const m = lib.removeBookmark(id); const b = m && lib.book(m.bookId); if (b) sync.tombBookmark(b.fingerprint, m); },

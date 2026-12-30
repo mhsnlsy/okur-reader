@@ -200,6 +200,7 @@ function publish() {
   let title = '';
   for (const t of toc) { const [c, o] = parseLoc(t.location, n - 1); if (c < R.chapter || (c === R.chapter && o < Math.max(R.visibleEnd, R.offset + 1))) title = t.title; }
   R.position = { location: `${R.chapter}:${R.offset}`, progress, page: before + R.page + 1, total, approx: !exact, title };
+  R.position.end = `${R.chapter}:${R.visibleEnd}`;
   R.lastLocation = R.position.location;
   // the map shows the places of the pages that were really read
   const seen = `${R.chapter}:${R.visibleEnd}`;
@@ -255,7 +256,19 @@ function flushPosition() {
   if (!R || !R.position) return;
   clearTimeout(R.saveTimer);
   const p = R.position;
-  call('savePosition', R.id, p.location, p.progress, p.page, p.total);
+  return call('savePosition', R.id, p.location, p.progress, p.page, p.total, p.end);
+}
+window.__flushPosition = flushPosition;
+/** After a sync: another device was read further on; the reader decides whether to go there. */
+async function offerElsewhere() {
+  const id = R.id; await flushPosition();
+  const e = await call('elsewhere', id);
+  if (!R || R.id !== id) return;
+  if (R.el.elsewhere) { R.el.elsewhere.remove(); R.el.elsewhere = null; }
+  if (!e || R.passed === e.location) return;
+  const away = () => { R.passed = e.location; if (R.el.elsewhere) R.el.elsewhere.remove(); R.el.elsewhere = null; };
+  R.el.elsewhere = h('div', { class: 'back elsewhere' }, h('button', { id: 'elsewhere', onClick: () => { away(); goLocation(e.location); } }, `Diğer cihazda kaldığın yer: %${Math.round(e.progress * 100)} · git`), h('button', { title: 'Burada kal', onClick: away }, '✕'));
+  root.append(R.el.elsewhere);
 }
 
 // ---------- page turning ----------
@@ -1035,7 +1048,7 @@ async function pdfPaint(holder) {
 function pdfRelease(holder) { holder._t = (holder._t || 0) + 1; holder.replaceChildren(); }
 function pdfPosition() {
   const n = R.pdfDoc.numPages, two = pdfMode() === 'two' && R.page + 1 < n;
-  R.position = { location: `${R.page}:0`, progress: (R.page + (two ? 2 : 1)) / n, page: R.page + 1, total: n, approx: false, title: '' };
+  R.position = { location: `${R.page}:0`, progress: (R.page + (two ? 2 : 1)) / n, page: R.page + 1, total: n, approx: false, title: '', end: `${R.page + (two ? 2 : 1)}:0` };
   R.lastLocation = R.position.location;
   paintStatus(); schedulePositionSave();
 }
@@ -1370,5 +1383,5 @@ export function readerCommand(c, arg) {
   else if (c === 'viewCont') { if (R.pdf) pdfSetMode('cont'); }
   else if (c === 'viewSingle') { if (R.pdf) pdfSetMode('single'); }
   else if (c === 'viewTwo') { if (R.pdf) pdfSetMode('two'); }
-  else if (c === 'synced') { /* positions of other devices apply the next time the book is opened */ }
+  else if (c === 'synced') offerElsewhere();
 }

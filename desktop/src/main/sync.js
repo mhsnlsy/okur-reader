@@ -82,7 +82,12 @@ class Sync {
   tombShelf(name) { this.state.tomb.shelves[name] = Date.now(); }
 
   /** One full round: read the others, merge into the library, write our file. Returns a short summary. */
-  async run() {
+  /** One round at a time; whoever asks meanwhile gets the result of the one after it, so nothing read in between is missed. */
+  run() {
+    if (!this.now) return (this.now = this.round().finally(() => { this.now = null; }));
+    return (this.next = this.next || this.now.catch(() => {}).then(() => { this.next = null; return this.run(); }));
+  }
+  async round() {
     if (!this.configured()) throw new Error(this.mode === 'google' ? T('Google hesabıyla giriş yapılmamış', 'Not signed in with Google') : T('Eşitleme klasörü seçilmemiş ya da bulunamıyor', 'No sync folder chosen, or it can\'t be found'));
     const lib = this.lib, s = lib.state, cfg = this.cfg, st = this.state;
     const now = Date.now();
@@ -123,8 +128,8 @@ class Sync {
       if (!list.length) continue;
       // reading position: the latest one wins
       const best = list.reduce((a, e) => ((e.posAt || 0) > (a.posAt || 0) ? e : a), list[0]);
-      if ((best.posAt || 0) > (b.lastOpenedAt || 0) && best.location && best.location !== b.location) {
-        Object.assign(b, { location: best.location, progress: best.progress || 0, currentPage: best.page || 0, totalPages: best.pages || b.totalPages, lastOpenedAt: best.posAt });
+      if ((best.posAt || 0) > (b.movedAt || b.lastOpenedAt || 0) && best.location && best.location !== b.location) {
+        Object.assign(b, { location: best.location, progress: best.progress || 0, currentPage: best.page || 0, totalPages: best.pages || b.totalPages, movedAt: best.posAt, lastOpenedAt: Math.max(b.lastOpenedAt || 0, best.posAt) });
         sum.positions++;
       }
       // status
@@ -235,7 +240,7 @@ class Sync {
       for (const [id, at] of Object.entries(st.tomb.highlights[fp] || {})) hls[id] = { deleted: at };
       books[fp] = {
         title: b.title, author: b.author, type: b.fileType, fileName: b.fileName, fileSize: b.fileSize, added: b.addedAt,
-        location: b.location, progress: b.progress, page: b.currentPage, pages: b.totalPages, posAt: b.lastOpenedAt || 0,
+        location: b.location, progress: b.progress, page: b.currentPage, pages: b.totalPages, posAt: b.movedAt || b.lastOpenedAt || 0,
         status: b.readingStatus, statusAt: bs.at, removed: 0, bookmarks: marks, highlights: hls,
         reach: b.reach || '', places: this.places ? this.places.share(fp) : undefined,
       };

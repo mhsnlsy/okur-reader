@@ -1,0 +1,2 @@
+• Just opening a book no longer overrides your place on another device
+• With a book open, go to your place on another device with one tap

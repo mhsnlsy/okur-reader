@@ -28,6 +28,7 @@ struct ReaderScreen: View {
         do {
             let info = try await Core.shared.get(OpenedBook.self, "openBook", bookId)
             reader = try Reader(info: info, store: store, config: config)
+            Task { await store.sync(quiet: true, atMostEvery: 15) }
             // the hidden back end was restarted by the system: open the book again where it was
             Core.shared.onReset = { reader?.save(); reader?.close(); reader = nil; Task { await store.refresh(); await open() } }
         } catch { self.error = error.localizedDescription }
@@ -86,6 +87,7 @@ private struct ReaderBody: View {
                     if reader.bars { top(g.safeAreaInsets.top).transition(.move(edge: .top).combined(with: .opacity)) }
                     Spacer()
                     if let o = reader.origin, reader.bars || fresh { back(o) }
+                    if let e = reader.elsewhere { elsewhere(e) }
                     if speech.state != .idle { speechBar }
                     if let f = reader.footnote { note(f) }
                     if reader.bars { bottom.transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -110,6 +112,7 @@ private struct ReaderBody: View {
         .onAppear { UIApplication.shared.isIdleTimerDisabled = r.keepScreenOn }
         .onChange(of: r.keepScreenOn) { UIApplication.shared.isIdleTimerDisabled = $0 }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onChange(of: store.syncing) { running in if !running { Task { await reader.lookElsewhere() } } }
         .onChange(of: phase) { p in if p == .active { reader.resume() } else if p == .background { reader.pause() } }
         // the way back is offered for a moment and afterwards only together with the bars
         .task(id: reader.origin) { fresh = reader.origin != nil; try? await Task.sleep(nanoseconds: 6_000_000_000); if !Task.isCancelled { withAnimation { fresh = false } } }
@@ -194,6 +197,13 @@ private struct ReaderBody: View {
         HStack(spacing: 0) {
             Button { reader.origin = nil; reader.engine.go(o) } label: { Label(L("Önceki yere dön", "Back to where I was"), systemImage: "arrow.uturn.left").font(.subheadline.weight(.medium)).padding(.leading, 16).frame(height: 44) }
             Button { reader.origin = nil } label: { Image(systemName: "xmark").font(.footnote).frame(width: 44, height: 44) }.accessibilityLabel(L("Kapat", "Close"))
+        }.foregroundColor(Ink.text).background(Capsule().fill(Ink.card)).shadow(color: .black.opacity(0.15), radius: 5).padding(.bottom, 30)
+    }
+    private func elsewhere(_ e: Elsewhere) -> some View {
+        let p = Int(e.progress * 100)
+        return HStack(spacing: 0) {
+            Button { reader.leaveElsewhere(go: true) } label: { Label(L("Diğer cihazda kaldığın yer: %\(p) · git", "Your place on another device: \(p)% · go"), systemImage: "arrow.triangle.2.circlepath").font(.subheadline.weight(.medium)).padding(.leading, 16).frame(height: 44) }
+            Button { reader.leaveElsewhere(go: false) } label: { Image(systemName: "xmark").font(.footnote).frame(width: 44, height: 44) }.accessibilityLabel(L("Burada kal", "Stay here"))
         }.foregroundColor(Ink.text).background(Capsule().fill(Ink.card)).shadow(color: .black.opacity(0.15), radius: 5).padding(.bottom, 30)
     }
     private var speechBar: some View {

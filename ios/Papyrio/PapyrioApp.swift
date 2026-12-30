@@ -19,7 +19,7 @@ struct PapyrioApp: App {
                 .onOpenURL { u in Task { await store.add([u], open: true) } }
                 .onChange(of: phase) { p in
                     if p == .background { flush() }
-                    if p == .active, store.openBook == nil { Task { await store.sync(quiet: true) } }
+                    if p == .active { Task { await store.sync(quiet: true, atMostEvery: 15) } }
                 }
         }
     }

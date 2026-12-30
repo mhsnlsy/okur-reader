@@ -1,7 +1,9 @@
 import SwiftUI
 import WebKit
 
-struct Position: Equatable { var location: String; var progress: Double; var page: Int; var total: Int; var approx: Bool; var title: String; var unit: Int; var units: Int }
+struct Position: Equatable { var location: String; var progress: Double; var page: Int; var total: Int; var approx: Bool; var title: String; var unit: Int; var units: Int; var end = "" }
+/// A newer place that a sync brought from another device.
+struct Elsewhere: Decodable, Equatable { let location: String; let progress: Double }
 /// A note shown over the page; `go` leads to its place in the book.
 struct Footnote { let text: String; let go: (() -> Void)? }
 /// Selected text; `top` and `bottom` are fractions of the page area.
@@ -45,6 +47,8 @@ final class Reader: ObservableObject {
     @Published var link: URL?
     @Published var bars = false
     @Published var origin: String?
+    @Published var elsewhere: Elsewhere?
+    private var passed = ""
     @Published var config: ReadingConfig { didSet { if config != oldValue { engine.apply(config) } } }
     private(set) var engine: PageEngine!
     private(set) lazy var speech = Speech(self)
@@ -71,7 +75,18 @@ final class Reader: ObservableObject {
     func save() {
         saving?.cancel(); saving = nil
         guard let p = position else { return }
-        Core.shared.fire("savePosition", id, p.location, p.progress, p.page, p.total)
+        Core.shared.fire("savePosition", id, p.location, p.progress, p.page, p.total, p.end)
+    }
+    /// After a sync: was another device read further on? The reader decides whether to go there.
+    func lookElsewhere() async {
+        save()
+        let e = try? await Core.shared.find(Elsewhere.self, "elsewhere", id)
+        elsewhere = e?.location == passed ? nil : e
+    }
+    func leaveElsewhere(go: Bool) {
+        guard let e = elsewhere else { return }
+        passed = e.location; elsewhere = nil
+        if go { jump(e.location) }
     }
 
     /// Fractions of the page. The top fifth never turns the page: it belongs to the menu, over its whole width.
@@ -326,7 +341,7 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
         if reader.info.type == "EPUB", seen != "\(unit):\(visibleEnd)" { seen = "\(unit):\(visibleEnd)"; Core.shared.fire("pageRead", token, "\(unit):\(offset)", seen, turns) }
         let title = toc.last { let (c, o) = parse($0.location); return c < unit || (c == unit && o < max(visibleEnd, offset + 1)) }?.title ?? ""
         reader.moved(Position(location: "\(unit):\(offset)", progress: end ? 1 : progress(unit, offset), page: before + page + 1, total: before + pages + after,
-                              approx: counts.contains { $0 <= 0 }, title: title, unit: unit, units: chapters.count))
+                              approx: counts.contains { $0 <= 0 }, title: title, unit: unit, units: chapters.count, end: "\(unit):\(max(visibleEnd, offset))"))
     }
 
     // MARK: page numbers, counted in a hidden second page

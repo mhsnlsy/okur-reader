@@ -620,6 +620,27 @@ class DeviceTest {
     }
 
     /** The map of a book, against the real services: what is read shows, the rest waits, corrections stay. */
+    /** Opening a book is no reading: a newer place from another device is kept and offered. */
+    @Test fun t30_placeFromAnotherDevice() {
+        openReflow("places.epub", "Haritalı Hikâye"); SystemClock.sleep(1500)
+        fun book() = runBlocking { app.db.dao().books().first().single() }
+        val opened = book(); assertTrue("açmak okuma sayıldı: ${opened.movedAt}", opened.movedAt <= 1)
+        val dir = File(app.filesDir, "place-shared").apply { deleteRecursively(); resolve("devices").mkdirs(); resolve("books").mkdirs() }
+        // read there before the book was opened here
+        fun other(location: String, at: Long) = File(dir, "devices/mac-test.json").writeText(org.json.JSONObject().put("version", 1).put("books", org.json.JSONObject().put(opened.fingerprint,
+            org.json.JSONObject().put("type", "EPUB").put("added", opened.addedAt).put("location", location).put("progress", 0.42).put("page", 5).put("pages", 9).put("posAt", at))).toString())
+        fun sent() = org.json.JSONObject(File(dir, "devices").listFiles()!!.single { it.name.startsWith("android-") }.readText()).getJSONObject("books").getJSONObject(opened.fingerprint).getString("location")
+        other("1:300", opened.lastOpenedAt - 60_000)
+        app.sync.setFolder(android.net.Uri.fromFile(dir)); runBlocking { app.sync.run() }
+        waitFor("öneri") { exists("elsewhere") }; screenshot("30-elsewhere")
+        assertEquals("1:300", book().location)
+        compose.onNodeWithText("%42", substring = true).performClick()
+        waitFor("öteki yer") { book().location.startsWith("1:") && book().movedAt > opened.lastOpenedAt }; assertFalse(exists("elsewhere"))
+        tag("return").assertExists()
+        runBlocking { app.sync.run() }; assertTrue(sent().startsWith("1:"))
+        app.sync.clearFolder()
+    }
+
     @Test fun t29_bookMap() {
         openReflow("places.epub", "Haritalı Hikâye")
         fun mapWeb() = views().filterIsInstance<WebView>().firstOrNull { onMain { it.url }?.contains("/map/") == true }

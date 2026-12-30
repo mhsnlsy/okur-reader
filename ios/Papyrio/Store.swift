@@ -70,11 +70,16 @@ final class Store: ObservableObject {
         for u in urls where u.path.contains("/Documents/Inbox/") { try? FileManager.default.removeItem(at: u) }
     }
 
-    func sync(quiet: Bool = false) async {
-        guard !syncing, snap?.sync.signedIn == true else { return }
+    private var lastSync = Date.distantPast
+    private var again = false
+    func sync(quiet: Bool = false, atMostEvery seconds: TimeInterval = 0) async {
+        guard snap?.sync.signedIn == true, Date().timeIntervalSince(lastSync) >= seconds else { return }
+        if syncing { again = true; return }   // what was read meanwhile goes out in one more round
         syncing = true
-        defer { syncing = false }
+        lastSync = Date()
         do { let t = try await Core.shared.get(String.self, "syncRun"); if !quiet { say(t) } } catch { if !quiet { errors = [error.localizedDescription] } }
         await refresh()
+        syncing = false
+        if again { again = false; await sync(quiet: true) }
     }
 }

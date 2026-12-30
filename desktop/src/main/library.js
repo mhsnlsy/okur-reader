@@ -23,6 +23,11 @@ function defaultSettings() {
   };
 }
 
+const pair = (l) => { const x = String(l || '').split(':').map(Number); return [x[0] || 0, x[1] || 0]; };
+const before = (a, b) => { const [c, o] = pair(a), [d, e] = pair(b); return c < d || (c === d && o < e); };
+/** Is location l on the page that starts at `start` and ends before `end`? */
+const onPage = (l, start, end) => { const [a, b] = pair(l), [c, d] = pair(start); return (a === c && b === d) || (!!end && !before(l, start) && before(l, end)); };
+
 class Library {
   constructor(dir) {
     this.dir = dir;
@@ -227,12 +232,37 @@ class Library {
     this.changed('books');
   }
 
-  savePosition(id, location, progress, page, pages) {
+  // Where the reader is, for all devices: movedAt says when the place last changed because somebody read or jumped. Opening a book, closing it or
+  // laying the page out anew is no reading and must not win over what was read on another device. (The same rule is in ReaderScreen.kt.)
+  opened(id) {
     const b = this.book(id);
     if (!b) return;
-    b.readingStatus = progress >= 0.999 || b.readingStatus === 'FINISHED' ? 'FINISHED' : 'READING';
-    Object.assign(b, { location, progress, currentPage: page, totalPages: pages, lastOpenedAt: Date.now() });
+    b.movedAt = b.movedAt || Math.max(1, b.lastOpenedAt || 0);
+    b.lastOpenedAt = Date.now();
+    (this.open = this.open || new Map()).set(id, { last: b.location });
     this.changed('position');
+  }
+  /** `end` is where the visible page ends. */
+  savePosition(id, location, progress, page, pages, end) {
+    const b = this.book(id), o = this.open && this.open.get(id);
+    if (!b) return;
+    b.readingStatus = progress >= 0.999 || b.readingStatus === 'FINISHED' ? 'FINISHED' : 'READING';
+    b.lastOpenedAt = Date.now();
+    const where = { location, progress, currentPage: page, totalPages: pages };
+    if (!o) Object.assign(b, where, { movedAt: b.lastOpenedAt });
+    else {
+      o.here = location; o.end = end;
+      if (!o.last) { if (!b.location) Object.assign(b, where); o.last = location; }
+      else if (!onPage(o.last, location, end)) { Object.assign(b, where, { movedAt: b.lastOpenedAt }); o.last = location; }
+      else if (b.location === o.last) Object.assign(b, { currentPage: page, totalPages: pages });
+    }
+    this.changed('position');
+  }
+  /** A newer place that a sync brought for an open book, unless it is on the page already; else null. */
+  elsewhere(id) {
+    const b = this.book(id), o = this.open && this.open.get(id);
+    if (!b || !o || !o.last || !b.location || b.location === o.last || onPage(b.location, o.here || o.last, o.end)) return null;
+    return { location: b.location, progress: b.progress || 0 };
   }
 
   // ---------- bookmarks, highlights ----------

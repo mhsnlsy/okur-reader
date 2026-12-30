@@ -77,7 +77,7 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
         guard restored else { return }
         let p = unit
         let title = toc.last { Int($0.location.split(separator: ":")[0]) ?? 0 <= p }?.title ?? ""
-        reader.moved(Position(location: "\(p):0", progress: Double(p + 1) / Double(doc.pageCount), page: p + 1, total: doc.pageCount, approx: false, title: title, unit: p, units: doc.pageCount))
+        reader.moved(Position(location: "\(p):0", progress: Double(p + 1) / Double(doc.pageCount), page: p + 1, total: doc.pageCount, approx: false, title: title, unit: p, units: doc.pageCount, end: "\(p + 1):0"))
     }
     func go(_ location: String) {
         let p = Int(location.split(separator: ":").first ?? "0") ?? 0
