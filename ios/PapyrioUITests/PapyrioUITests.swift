@@ -152,7 +152,8 @@ final class PapyrioUITests: XCTestCase {
         if app.staticTexts["placeLater"].exists { press("Hepsini göster"); wait(3); press("Yer listesi"); wait(1.5); 
             let added = app.buttons["place-Kadife Balık"]
             for _ in 0..<8 where !(added.exists && added.isHittable) { app.swipeUp(); wait(0.5) }   // rows below the screen do not exist yet
-            XCTAssertTrue(added.exists, "eklenen yer listede yok"); if added.exists { wait(1); added.tap(); wait(2); if added.exists && !app.staticTexts["placeName"].exists { added.tap(); wait(2) } }   // the first touch may only stop the list
+            XCTAssertTrue(added.exists, "eklenen yer listede yok"); if added.exists && added.frame.minY < 160 { app.swipeDown(velocity: .slow); wait(1) }   // not under the title of the list
+            if added.exists { wait(1); added.tap(); wait(2); if added.exists && !app.staticTexts["placeName"].exists { added.tap(); wait(2) } }   // the first touch may only stop the list
             shot("69-harita-sonra")
         }
         XCTAssertTrue(app.staticTexts["placeName"].waitForExistence(timeout: 5))
