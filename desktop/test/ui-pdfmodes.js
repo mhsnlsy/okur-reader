@@ -69,6 +69,17 @@ module.exports = async ({ win, api }) => {
     // zoom keeps working
     await ev(`document.querySelector('.pdftools .pt[title^="Yakınlaştır"]').click()`); await sleep(1800);
     ok((await ev(`document.querySelector('.pdftools .zl').textContent`)) === '125%' && (await ev(`document.querySelectorAll('.pdfpage canvas').length > 0`)), 'sürekli modda zoom çalışıyor');
+    // turning a page keeps the zoom, unless that is switched off
+    await mode('single'); await sleep(1500);
+    const zl = () => ev(`document.querySelector('.pdftools .zl').textContent`), right = () => ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'PageDown', bubbles: true }))`);
+    for (let k = 0; k < 4; k++) { await ev(`document.querySelector('.pdftools .pt[title^="Yakınlaştır"]').click()`); await sleep(700); }
+    const z = await zl(); const at0 = (await pages())[0];
+    for (let k = 0; k < 6 && (await pages())[0] === at0; k++) { await right(); await sleep(900); }
+    ok((await pages())[0] > at0 && (await zl()) === z && z !== '100%', 'sayfa değişti, zoom korundu: ' + z);
+    win.webContents.send('command', 'quick'); await sleep(500); await ev(`document.querySelector('.pop.right .switch').click()`); await sleep(300);
+    await ev(`[...document.querySelectorAll('.pop.right button')].find((b) => b.textContent === 'Kapat').click()`); await sleep(300);
+    const at1 = (await pages())[0]; for (let k = 0; k < 6 && (await pages())[0] === at1; k++) { await right(); await sleep(900); }
+    ok((await pages())[0] > at1 && (await zl()) === '100%', 'ayar kapalı: zoom sıfırlandı ' + await zl());
     fs.writeFileSync('/tmp/ui-pdfmodes.png', (await win.webContents.capturePage()).toPNG());
   } catch (e) { out.push('HATA ' + e.stack); bad++; }
   fs.writeFileSync('/tmp/ui-pdfmodes.txt', out.join('\n') + `\n${bad ? 'BAŞARISIZ' : 'TAMAM'}\n`);

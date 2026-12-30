@@ -21,6 +21,11 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
     private var drawn: [PDFAnnotation] = []
     private var restored = false
     private var swipes: [UISwipeGestureRecognizer] = []
+    /// The zoom the reader chose, relative to the fitted page, and the left edge of what is in view, as a fraction of the page.
+    private var zoom: CGFloat = 1
+    private var side: CGFloat = 0
+    private var last = -1
+    private var keeps: Bool { reader.store.settings?.pdfKeepZoom ?? true }
     private(set) var toc: [TocItem] = []
     var view: UIView { host }
     var units: Int { doc.pageCount }
@@ -43,6 +48,10 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
         pdf.pageShadowsEnabled = false
         // the system turns single pages by itself; for two pages the swipe is ours
         for d: UISwipeGestureRecognizer.Direction in [.left, .right] { let s = UISwipeGestureRecognizer(target: self, action: #selector(swiped)); s.direction = d; s.delegate = self; pdf.addGestureRecognizer(s); swipes.append(s) }
+        // the view gives every page a fresh zoom; what the fingers chose is remembered here
+        let pinch = UIPinchGestureRecognizer(target: self, action: #selector(zoomedBy)), pan = UIPanGestureRecognizer(target: self, action: #selector(zoomedBy)), twice = UITapGestureRecognizer(target: self, action: #selector(zoomedBy))
+        twice.numberOfTapsRequired = 2
+        for g in [pinch, pan, twice] as [UIGestureRecognizer] { g.delegate = self; g.cancelsTouchesInView = false; pdf.addGestureRecognizer(g) }
         setMode(mode)
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         tap.delegate = self
@@ -59,6 +68,7 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
     func setMode(_ m: String) {
         let here = pdf.currentPage
         mode = m
+        zoom = 1; side = 0
         pdf.usePageViewController(m == "single", withViewOptions: nil)
         pdf.displayMode = m == "single" ? .singlePage : m == "two" ? .twoUp : .singlePageContinuous
         pdf.displaysAsBook = false
@@ -82,9 +92,40 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
     @objc private func pageChanged() {
         guard restored else { return }
         let p = unit
+        if p != last { last = p; if mode != "cont" { fitZoom() } }
         let title = toc.last { Int($0.location.split(separator: ":")[0]) ?? 0 <= p }?.title ?? ""
         let end = min(mode == "two" ? p + 2 : p + 1, doc.pageCount)
         reader.moved(Position(location: "\(p):0", progress: Double(end) / Double(doc.pageCount), page: p + 1, total: doc.pageCount, approx: false, title: title, unit: p, units: doc.pageCount, end: "\(end):0"))
+    }
+    @objc private func zoomedBy(_ g: UIGestureRecognizer) {
+        guard g.state == .ended else { return }
+        let at = last
+        // the page settles first; a pan that turned the page says nothing about the zoom
+        DispatchQueue.main.asyncAfter(deadline: .now() + (g is UITapGestureRecognizer ? 0.5 : 0.25)) { [weak self] in
+            guard let self = self, self.last == at, self.unit == at else { return }
+            self.remember()
+        }
+    }
+    private func remember() {
+        guard let page = pdf.currentPage, pdf.scaleFactorForSizeToFit > 0 else { return }
+        zoom = max(1, pdf.scaleFactor / pdf.scaleFactorForSizeToFit)
+        let b = page.bounds(for: .cropBox)
+        side = zoom > 1.05 ? min(max((pdf.convert(CGPoint.zero, to: page).x - b.minX) / max(b.width, 1), 0), 1) : 0
+    }
+    /// A new page: the zoom of the one before, from its top, or the whole page.
+    private func fitZoom() {
+        guard zoom > 1.05 else { return }
+        if !keeps { zoom = 1; side = 0; pdf.autoScales = true; pdf.scaleFactor = pdf.scaleFactorForSizeToFit; return }
+        let at = last
+        let set = { [weak self] in
+            guard let self = self, self.last == at, let page = self.pdf.currentPage else { return }
+            self.pdf.scaleFactor = self.zoom * self.pdf.scaleFactorForSizeToFit
+            let b = page.bounds(for: .cropBox)
+            self.pdf.go(to: PDFDestination(page: page, at: CGPoint(x: b.minX + self.side * b.width, y: b.maxY)))
+        }
+        // once at once, once more after the turn has come to rest
+        DispatchQueue.main.async(execute: set)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: set)
     }
     func go(_ location: String) {
         let p = Int(location.split(separator: ":").first ?? "0") ?? 0
@@ -173,7 +214,7 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
             if let name = drawn.first(where: { $0.page === page && $0.bounds.contains(p) })?.userName, let id = Int(name.dropFirst(8)) { reader.editing = reader.highlights.first { $0.id == id }; return }
             if page.annotation(at: p)?.type == "Link" { return }
         }
-        reader.tap(mode == "cont" || zoomed ? 0.5 : Double(at.x / max(pdf.bounds.width, 1)), Double(at.y / max(pdf.bounds.height, 1)))
+        reader.tap(mode == "cont" || (zoomed && !keeps) ? 0.5 : Double(at.x / max(pdf.bounds.width, 1)), Double(at.y / max(pdf.bounds.height, 1)))
     }
     nonisolated func pdfViewWillClick(onLink sender: PDFView, with url: URL) { Task { @MainActor in self.reader.link = url } }
 

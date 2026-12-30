@@ -18,7 +18,7 @@ function defaultSettings() {
   return {
     uiTheme: 'SYSTEM', grid: true, sort: 'RECENT', openLastBook: false, speechRate: 1,
     warmMode: 'OFF', warmth: 0.45, dim: 0,
-    pdfFit: 'PAGE', pdfTheme: true,
+    pdfFit: 'PAGE', pdfTheme: true, pdfKeepZoom: true,
     reader: E.Settings.defaultConfig(),
   };
 }

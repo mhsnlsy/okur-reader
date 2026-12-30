@@ -1,1 +1,2 @@
 • Three page views for PDFs: continuous scroll, one page, two pages
+• The zoom stays when the page changes; you can switch this off in the settings

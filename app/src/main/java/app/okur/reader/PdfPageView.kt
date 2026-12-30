@@ -102,8 +102,9 @@ class PdfPageView(context: Context) : View(context) {
         if (list !== slots) { pictures.clear(); pending.clear(); rendered = null }
         slots = list; this.sheetWidth = sheetWidth; this.sheetHeight = sheetHeight; this.continuous = continuous
         if (!keepZoom) zoom = 1f
+        val side = if (keepZoom && zoom > 1f) origin().first else 0f
         onZoom?.invoke(zoom)
-        if (continuous) goTo(start) else { rendered = null; place(0f, if (atBottom) -1e9f else 0f); render() }
+        if (continuous) goTo(start) else { rendered = null; place(side, if (atBottom) -1e9f else 0f); render() }
     }
 
     /** Brings the top of a page to the top of the view (all pages below each other). */
@@ -267,6 +268,7 @@ class PdfPageView(context: Context) : View(context) {
     private var anchor = floatArrayOf(0f, 0f)
     private var moved = false
     private var turned = false
+    private var movedAside = false
 
     private val scaler = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
         override fun onScale(d: ScaleGestureDetector): Boolean { zoomBy(d.scaleFactor, d.focusX, d.focusY); moved = true; return true }
@@ -289,6 +291,7 @@ class PdfPageView(context: Context) : View(context) {
             place(x - dx, y - dy)
             val (nx, ny) = origin()
             if (abs(nx - x) > 0.5f || abs(ny - y) > 0.5f) moved = true
+            if (abs(nx - x) > 0.5f) movedAside = true
             if (continuous) scrolled()
             return true
         }
@@ -302,7 +305,8 @@ class PdfPageView(context: Context) : View(context) {
             e1 ?: return false
             val dx = e2.x - e1.x
             val dy = e2.y - e1.y
-            if (zoom <= 1.05f && abs(dx) > width * 0.12f && abs(dx) > abs(dy) * 1.3f) { turned = true; host?.swipe(if (dx < 0) 1 else -1); return true }
+            // zoomed in, a swipe turns the page once the page cannot be moved further to that side
+            if ((zoom <= 1.05f || !movedAside) && abs(dx) > width * 0.12f && abs(dx) > abs(dy) * 1.3f) { turned = true; host?.swipe(if (dx < 0) 1 else -1); return true }
             // in fit width mode a vertical flick at the end of the page goes on
             if (fitWidth && zoom <= 1.05f && abs(dy) > height * 0.12f && !moved) { turned = true; host?.swipe(if (dy < 0) 1 else -1); return true }
             return false
@@ -311,7 +315,7 @@ class PdfPageView(context: Context) : View(context) {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.actionMasked == MotionEvent.ACTION_DOWN) { moved = false; turned = false; selecting = null }
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) { moved = false; turned = false; movedAside = false; selecting = null }
         scaler.onTouchEvent(e)
         if (!scaler.isInProgress) gestures.onTouchEvent(e)
         selecting?.let { s ->

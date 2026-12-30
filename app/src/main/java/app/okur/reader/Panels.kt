@@ -131,6 +131,8 @@ fun QuickPanel(app: OkurApp, pdf: Boolean, config: ReadingConfig, session: Confi
                 ChoiceRow(tr("Sayfa görünümü", "Page view"), PdfMode.entries, pdfSettings.mode, { it.label }) { setPdf(pdfSettings.copy(mode = it)) }
                 // pages below each other always fill the width
                 if (pdfSettings.mode != PdfMode.CONT) ChoiceRow(tr("Sığdırma", "Fit"), PdfFit.entries, pdfSettings.fit, { it.label }) { setPdf(pdfSettings.copy(fit = it)) }
+                // scrolling never changes the zoom
+                if (pdfSettings.mode != PdfMode.CONT) SwitchRow(tr("Sayfa değişince aynı zoom korunsun", "Keep the zoom when the page changes"), pdfSettings.keepZoom, { setPdf(pdfSettings.copy(keepZoom = it)) })
                 SwitchRow(tr("Temayı PDF sayfasına uygula", "Apply the theme to PDF pages"), pdfSettings.applyTheme, { setPdf(pdfSettings.copy(applyTheme = it)) }, tr("Yalnız renkler değişir, sayfa düzeni korunur", "Only the colors change; the layout stays the same"))
                 StepRow(tr("Karartma", "Dimming"), pdfSettings.dim, 0f..0.7f, 0.05f, { tr("%${(it * 100).toInt()}", "${(it * 100).toInt()}%") }) { setPdf(pdfSettings.copy(dim = it)) }
             } else {

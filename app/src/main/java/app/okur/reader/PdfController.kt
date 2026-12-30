@@ -95,7 +95,7 @@ class PdfController(context: Context, file: File, startLocation: String) : Reade
             main.post {
                 if (closed || mode != pdf.mode || first != page) { done?.invoke(); return@post }
                 if (mode != PdfMode.CONT) afterRender = done
-                view.setPages(slots, w, h, mode == PdfMode.CONT, first, atBottom, keepZoom = true)
+                view.setPages(slots, w, h, mode == PdfMode.CONT, first, atBottom, keepZoom = mode == PdfMode.CONT || pdf.keepZoom)
                 if (mode == PdfMode.CONT || view.width == 0) { afterRender = null; done?.invoke() }
                 refreshOverlays()
             }

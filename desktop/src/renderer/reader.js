@@ -1070,6 +1070,8 @@ async function pdfRender() {
   else if (mode === 'two') { const pw = (aw - PDF_GAP * 3) / 2; fit = fitW ? pw / base.width : Math.min(pw / base.width, ah / base.height); }
   else fit = fitW ? aw / base.width : Math.min(aw / base.width, ah / base.height);
   const zoom = R.zoom || 1;
+  // a page turned at the same zoom stays moved to the side as it was
+  const side = R.holder && zoom > 1.01 && R.renderedZoom === zoom && R.wrap.scrollWidth > R.wrap.clientWidth ? R.wrap.scrollLeft : null;
   const scale = fit * zoom;
   const vp = first.getViewport({ scale, rotation });
   if (my !== pdfToken) return;
@@ -1102,7 +1104,7 @@ async function pdfRender() {
     R.wrap.scrollTop = R.restoreScroll.fy * R.wrap.scrollHeight;
     R.restoreScroll = null;
   } else {
-    R.wrap.scrollLeft = (R.wrap.scrollWidth - R.wrap.clientWidth) / 2;
+    R.wrap.scrollLeft = side !== null ? side : (R.wrap.scrollWidth - R.wrap.clientWidth) / 2;
     R.wrap.scrollTop = mode === 'cont' ? Math.max(0, pages[R.page].offsetTop - PDF_GAP) : R.pdfFromEnd ? R.wrap.scrollHeight : 0;
   }
   R.pdfFromEnd = false;
@@ -1356,6 +1358,7 @@ function pdfGo(p) {
     pdfPosition();
     return Promise.resolve();
   }
+  if (settings().pdfKeepZoom === false) { R.zoom = 1; R.zoomWant = 0; }
   return pdfRender();
 }
 async function pdfSearch(q) {

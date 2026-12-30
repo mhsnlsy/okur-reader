@@ -245,6 +245,7 @@ private struct PdfLook: View {
     var body: some View {
         Section {
             Picker(L("Sayfa görünümü", "Page view"), selection: $mode) { Text(L("Sürekli kaydırma", "Continuous scroll")).tag("cont"); Text(L("Tek sayfa", "One page")).tag("single"); Text(L("İki sayfa", "Two pages")).tag("two") }.pickerStyle(.inline).onChange(of: mode) { m in if m != pdf.mode { pdf.setMode(m); store.snap?.settings.iosPdfMode = m; store.set("iosPdfMode", m) } }
+            if mode != "cont" { Toggle(L("Sayfa değişince aynı zoom korunsun", "Keep the zoom when the page changes"), isOn: Binding(get: { store.settings?.pdfKeepZoom ?? true }, set: { store.snap?.settings.pdfKeepZoom = $0; store.set("pdfKeepZoom", $0) })) }
             Toggle(L("Temayı PDF sayfasına uygula", "Apply the theme to PDF pages"), isOn: Binding(get: { store.settings?.pdfTheme ?? true }, set: { store.snap?.settings.pdfTheme = $0; store.set("pdfTheme", $0); pdf.apply(reader.config) }))
         }.onAppear { mode = pdf.mode }
     }

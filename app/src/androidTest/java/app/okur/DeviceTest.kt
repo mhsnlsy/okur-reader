@@ -626,7 +626,7 @@ class DeviceTest {
         val id = importSample("test.pdf"); openBook(runBlocking { app.db.dao().book(id)!!.title })
         waitFor("pdf") { views().any { it is PdfPageView } }
         fun page() = runBlocking { app.db.dao().book(id)!!.currentPage }
-        fun shown() = onMain { pdfView().shown }
+        fun shown(): List<Int> { val v = pdfView(); return onMain { v.shown } }
         fun ink(from: Float, to: Float): Int { val b = snapshot(pdfView()); var n = 0
             for (x in (b.width * from).toInt() until (b.width * to).toInt() step 2) for (y in 0 until b.height step 2) if (Color.red(b.getPixel(x, y)) < 90 && Color.green(b.getPixel(x, y)) < 90) n++
             return n }
@@ -648,9 +648,15 @@ class DeviceTest {
             onView(0.5f); SystemClock.sleep(500)
             repeat(14) { device.swipe(w / 2, h * 4 / 5, w / 2, h / 5, 5); SystemClock.sleep(350) }
             waitFor("sona varır") { runBlocking { app.db.dao().book(id)!! }.let { it.currentPage == it.totalPages && it.progress == 1f } }; SystemClock.sleep(1200); assertTrue(ink(0f, 1f) > 20); screenshot("31-pdf-son")
-            onMain { pdfView().zoomBy(2.5f); pdfView().render() }; SystemClock.sleep(1200); screenshot("31-pdf-yakin")
-            onMain { pdfView().zoomTo(1f) }
+            pdfView().let { v -> onMain { v.zoomBy(2.5f); v.render() } }; SystemClock.sleep(1200); screenshot("31-pdf-yakin")
+            pdfView().let { v -> onMain { v.zoomTo(1f) } }
             mode("Tek sayfa"); waitFor("tek sayfa") { shown().size == 1 }; assertEquals(shown()[0] + 1, page())
+            // the zoom stays when the page changes, unless that is switched off
+            val zoomed = pdfView(); val last = page()
+            onMain { zoomed.zoomBy(2f, zoomed.width.toFloat(), 0f); zoomed.render() }; onView(0.05f, 0.6f); waitFor("önceki sayfa") { page() == last - 1 }; SystemClock.sleep(900)
+            assertEquals(2f, onMain { zoomed.zoomLevel }, 0.01f); screenshot("31-pdf-zoom-korundu")
+            runBlocking { app.prefs.setPdf(app.prefs.pdf.first().copy(keepZoom = false)) }; SystemClock.sleep(600)
+            onView(0.05f, 0.6f); waitFor("bir önceki") { page() == last - 2 }; waitFor("sığdırıldı") { onMain { zoomed.zoomLevel } == 1f }
         } finally { runBlocking { app.prefs.setPdf(PdfSettings()) } }
     }
 

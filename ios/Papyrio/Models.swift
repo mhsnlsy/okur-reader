@@ -55,6 +55,7 @@ struct ReadingConfig: Codable, Equatable { var reader: ReaderSettings; var style
 
 struct AppSettings: Decodable, Equatable {
     var uiTheme: String, grid: Bool, sort: String, openLastBook: Bool, speechRate: Double, warmMode: String, warmth: Double, pdfTheme: Bool
+    var pdfKeepZoom: Bool?
     var iosPdfMode: String?, iosDict: String?, iosVoice: String?
     var reader: ReadingConfig
 }

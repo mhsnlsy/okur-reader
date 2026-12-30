@@ -109,6 +109,9 @@ final class PapyrioUITests: XCTestCase {
             if name == "Sürekli kaydırma" { app.swipeUp(); app.swipeUp(); wait(2) } else { touch(0.95, 0.6); wait(2) }
             shot(picture + "-ileri"); XCTAssertNotEqual(before, indicator, "\(name): sayfa ilerlemedi")
         }
+        // zoomed in, the next page keeps the zoom
+        app.pinch(withScale: 2.2, velocity: 2); wait(1.5); shot("49-pdf-zoom"); let close = indicator
+        touch(0.95, 0.6); wait(2.5); shot("49-pdf-zoom-sonraki"); XCTAssertNotEqual(close, indicator, "yakınken sayfa çevrilmedi")
         if !app.buttons["Kitaplığa dön"].exists { touch(0.5, 0.85); wait(1) }
         press("Kitaplığa dön"); wait(1.5)
         book("Test Kitabı").tap(); waitIndicator(); wait(2); touch(0.9); wait(1.5); touch(0.5); wait(1)

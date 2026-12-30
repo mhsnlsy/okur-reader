@@ -1,1 +1,2 @@
 • PDF için üç sayfa görünümü: sürekli kaydırma, tek sayfa, iki sayfa
+• Sayfa değişince zoom korunur, istersen ayarlardan kapatabilirsin

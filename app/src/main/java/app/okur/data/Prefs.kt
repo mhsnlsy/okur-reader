@@ -35,7 +35,9 @@ data class AppSettings(
 )
 
 /** PDF display settings, separate from the reflowable text settings. */
-data class PdfSettings(val fit: PdfFit = PdfFit.PAGE, val applyTheme: Boolean = true, val dim: Float = 0f, val mode: PdfMode = PdfMode.SINGLE)
+data class PdfSettings(val fit: PdfFit = PdfFit.PAGE, val applyTheme: Boolean = true, val dim: Float = 0f, val mode: PdfMode = PdfMode.SINGLE,
+    /** Turning a page keeps the zoom, and how far to the side the page was moved. */
+    val keepZoom: Boolean = true)
 
 private val Context.store by preferencesDataStore("okur")
 
@@ -52,6 +54,7 @@ class Prefs(private val context: Context) {
         val warmth = floatPreferencesKey("warmth")
         val pdfFit = stringPreferencesKey("pdf_fit")
         val pdfMode = stringPreferencesKey("pdf_mode")
+        val pdfKeepZoom = booleanPreferencesKey("pdf_keep_zoom")
         val pdfTheme = booleanPreferencesKey("pdf_theme")
         val pdfDim = floatPreferencesKey("pdf_dim")
         val mapAllowed = booleanPreferencesKey("map_allowed")
@@ -84,11 +87,11 @@ class Prefs(private val context: Context) {
     }
 
     val pdf: Flow<PdfSettings> = context.store.data.map {
-        PdfSettings(enum(it[Keys.pdfFit], PdfFit.PAGE), it[Keys.pdfTheme] ?: true, it[Keys.pdfDim] ?: 0f, enum(it[Keys.pdfMode], PdfMode.SINGLE))
+        PdfSettings(enum(it[Keys.pdfFit], PdfFit.PAGE), it[Keys.pdfTheme] ?: true, it[Keys.pdfDim] ?: 0f, enum(it[Keys.pdfMode], PdfMode.SINGLE), it[Keys.pdfKeepZoom] ?: true)
     }.distinctUntilChanged()
 
     suspend fun setPdf(p: PdfSettings) {
-        context.store.edit { it[Keys.pdfFit] = p.fit.name; it[Keys.pdfTheme] = p.applyTheme; it[Keys.pdfDim] = p.dim; it[Keys.pdfMode] = p.mode.name }
+        context.store.edit { it[Keys.pdfFit] = p.fit.name; it[Keys.pdfTheme] = p.applyTheme; it[Keys.pdfDim] = p.dim; it[Keys.pdfMode] = p.mode.name; it[Keys.pdfKeepZoom] = p.keepZoom }
     }
 
     /** The reader has been told, and agreed, that the map looks place names up on the internet. */
