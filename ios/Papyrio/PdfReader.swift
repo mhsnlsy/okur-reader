@@ -75,6 +75,9 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
         pdf.displayDirection = m == "single" ? .horizontal : .vertical
         swipes.forEach { $0.isEnabled = m == "two" }
         pdf.autoScales = true
+        // the view takes its own grey back with every change of the mode; under the tint white becomes the paper of the theme
+        pdf.backgroundColor = .white
+        DispatchQueue.main.async { self.pdf.backgroundColor = .white }
         if let p = here { DispatchQueue.main.async { self.pdf.go(to: p); self.pageChanged() } }
     }
 

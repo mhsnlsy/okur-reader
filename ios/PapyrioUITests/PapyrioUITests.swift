@@ -25,7 +25,10 @@ final class PapyrioUITests: XCTestCase {
     /// A row of a picker, whichever kind of element this system makes of it.
     private func choose(_ label: String) {
         let p = NSPredicate(format: "label == %@", label)
-        for q in [app.buttons, app.cells, app.staticTexts] { let e = q.matching(p).firstMatch; if e.waitForExistence(timeout: 2) { e.tap(); return } }
+        for _ in 0..<4 {
+            for q in [app.buttons, app.cells, app.staticTexts] { let e = q.matching(p).firstMatch; if e.waitForExistence(timeout: 1), e.isHittable { e.tap(); return } }
+            app.swipeUp(); wait(0.8)   // further down on a small screen
+        }
         XCTFail("seçenek yok: \(label)")
     }
 
