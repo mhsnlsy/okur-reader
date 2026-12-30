@@ -93,7 +93,7 @@ button{cursor:pointer}
 .field input[type=text],.field input[type=number],.field select,.field textarea{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:6px 9px;outline:none;max-width:260px}
 .field input[type=color]{width:42px;height:30px;border:1px solid var(--line);border-radius:8px;background:none;padding:2px}
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.seg button{border:0;background:transparent;padding:6px 12px;border-right:1px solid var(--line)}
+.seg button{border:0;white-space:nowrap;background:transparent;padding:6px 12px;border-right:1px solid var(--line)}
 .seg button:last-child{border:0}
 .seg button.on{background:var(--accent);color:var(--accent-text)}
 .switch{position:relative;width:42px;height:24px;border-radius:999px;background:var(--line);border:0;flex:none;transition:.15s}

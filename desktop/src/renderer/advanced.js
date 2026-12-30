@@ -25,7 +25,7 @@ export function quickPanel(ctx) {
   const text = !ctx.pdf;
   pop.append(...[
     swatches(ctx),
-    ctx.pdf ? field('Sayfa görünümü', segmented([['cont', 'Sürekli'], ['single', 'Tek sayfa'], ['two', 'İki sayfa']], ctx.pdf.mode(), ctx.pdf.set)) : null,
+    ctx.pdf ? field('Sayfa', segmented([['cont', 'Sürekli'], ['single', 'Tek sayfa'], ['two', 'İki sayfa']], ctx.pdf.mode(), ctx.pdf.set)) : null,
     text && field('Yazı boyutu', h('div', { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
       h('button', { class: 'btn small', onClick: () => { r.fontSize = clamp(r.fontSize - 1, 10, 40); out.textContent = r.fontSize; ctx.apply(); } }, 'A−'),
       (() => { var out = h('span', { style: { minWidth: '26px', textAlign: 'center' } }, r.fontSize); pop._out = out; return out; })(),

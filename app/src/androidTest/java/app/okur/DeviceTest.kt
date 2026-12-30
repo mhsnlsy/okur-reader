@@ -14,6 +14,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.UiDevice
 import app.okur.data.BookPlace
+import app.okur.data.PdfSettings
 import app.okur.data.ReadingStatus
 import app.okur.engine.places.PlaceNames
 import app.okur.engine.*
@@ -650,7 +651,7 @@ class DeviceTest {
             onMain { pdfView().zoomBy(2.5f); pdfView().render() }; SystemClock.sleep(1200); screenshot("31-pdf-yakin")
             onMain { pdfView().zoomTo(1f) }
             mode("Tek sayfa"); waitFor("tek sayfa") { shown().size == 1 }; assertEquals(shown()[0] + 1, page())
-        } finally { runBlocking { app.prefs.setPdf(app.okur.data.PdfSettings()) } }
+        } finally { runBlocking { app.prefs.setPdf(PdfSettings()) } }
     }
 
     /** Opening a book is no reading: a newer place from another device is kept and offered. */
