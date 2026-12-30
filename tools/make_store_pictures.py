@@ -19,7 +19,7 @@ def picture(shot, text, colors, W, H, whole=False):
     top = int(H * .055 + size * 3.35); s = Image.open(shot).convert('RGB'); w = int(W * .80)
     if whole: w = min(w, int((H * .97 - top) * s.width / s.height))   # the card at the bottom has to be seen
     s = s.resize((w, round(s.height * w / s.width)), Image.LANCZOS)
-    edge = W // 90; x = (W - w) // 2; r = W // 15
+    edge = W // 90; x = (W - w) // 2; r = W // 15 if H / W > 1.6 else W // 40   # an iPad has flatter corners
     frame = Image.new('RGB', (w + 2 * edge, s.height + 2 * edge), '#0C0C0E'); im.paste(frame, (x - edge, top - edge), rounded(frame, r + edge)); im.paste(s, (x, top), rounded(s, r))
     return im
 def pictures(kind, folder):
