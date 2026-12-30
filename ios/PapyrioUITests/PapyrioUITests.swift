@@ -20,6 +20,8 @@ final class PapyrioUITests: XCTestCase {
     private var indicator: String { app.staticTexts["indicator"].exists ? app.staticTexts["indicator"].label : "" }
     private func wait(_ s: TimeInterval) { Thread.sleep(forTimeInterval: s) }
     private func waitIndicator(_ not: String = "") { for _ in 0..<40 { if !indicator.isEmpty && indicator != not { return }; wait(0.25) } }
+    /// The list itself: on an iPad the sheet covers only the middle of the screen.
+    private func scrollList() { let c = app.collectionViews.firstMatch, t = app.tables.firstMatch; (c.exists ? c : t.exists ? t : app).swipeUp() }
     private func press(_ label: String) { let b = app.buttons[label].firstMatch; XCTAssertTrue(b.waitForExistence(timeout: 8), "düğme yok: \(label)"); if b.exists { b.tap() } }
 
     /// A row of a picker, whichever kind of element this system makes of it.
@@ -83,7 +85,7 @@ final class PapyrioUITests: XCTestCase {
         XCTAssertTrue(book("Test Kitabı").waitForExistence(timeout: 60)); wait(4)
         for (i, name) in (env["TITLES"] ?? "").split(separator: "|").enumerated() {
             let b = book(String(name))
-            for _ in 0..<4 where !b.isHittable { app.swipeUp(); wait(0.5) }
+            for _ in 0..<4 where !b.isHittable { scrollList(); wait(0.5) }
             guard b.exists else { XCTFail("kitap yok: \(name)"); continue }
             b.tap(); waitIndicator()
             XCTAssertFalse(indicator.isEmpty, "açılmadı: \(name)")
@@ -140,7 +142,7 @@ final class PapyrioUITests: XCTestCase {
         press("Hepsini göster"); wait(4); shot("63-harita-hepsi")
         press("Yer listesi"); wait(1.5); shot("64-harita-liste")
         let kobe = app.buttons["place-Kobe"]
-        for _ in 0..<8 where !(kobe.exists && kobe.isHittable) { app.swipeUp(); wait(0.5) }
+        for _ in 0..<8 where !(kobe.exists && kobe.isHittable) { scrollList(); wait(0.5) }
         XCTAssertTrue(kobe.exists, "Kobe listede yok")
         if kobe.exists { kobe.tap(); wait(3); shot("65-harita-kart"); press("Sayfaya git"); waitIndicator(before); wait(2); shot("66-harita-sayfa"); XCTAssertNotEqual(before, indicator, "sayfaya gidilmedi") }
         touch(0.5); wait(1); press("Önceki yere dön"); wait(2); XCTAssertEqual(before, indicator, "eski yere dönülmedi")
@@ -151,7 +153,7 @@ final class PapyrioUITests: XCTestCase {
         // on a small screen the first page ends before the name: then it says that the place comes later
         if app.staticTexts["placeLater"].exists { press("Hepsini göster"); wait(3); press("Yer listesi"); wait(1.5); 
             let added = app.buttons["place-Kadife Balık"]
-            for _ in 0..<8 where !(added.exists && added.isHittable) { app.swipeUp(); wait(0.5) }   // rows below the screen do not exist yet
+            for _ in 0..<8 where !(added.exists && added.isHittable) { scrollList(); wait(0.5) }   // rows below the screen do not exist yet
             XCTAssertTrue(added.exists, "eklenen yer listede yok"); if added.exists && added.frame.minY < 160 { app.swipeDown(velocity: .slow); wait(1) }   // not under the title of the list
             if added.exists { wait(1); added.tap(); wait(2); if added.exists && !app.staticTexts["placeName"].exists { added.tap(); wait(2) } }   // the first touch may only stop the list
             shot("69-harita-sonra")

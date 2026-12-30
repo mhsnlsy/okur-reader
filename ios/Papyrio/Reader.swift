@@ -249,6 +249,8 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
         host.resized = { [weak self] in self?.recountSoon() }
     }
 
+    /// WebKit reports no click for a touch on the bare body: a clear layer under the page makes the margins answer too.
+    private static let margins = "(function(){var b=document.body;if(!b)return;var d=document.createElement('div');d.setAttribute('aria-hidden','true');d.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0';d.onclick=function(){};b.insertBefore(d,b.firstChild)})()"
     /// On the large screen the lines stay about 36 letters-high wide: what is left over is added to the margins the reader chose.
     private static let padPage: String = {
         let more = "max(0px, calc((100vw - 36em) / 2 - 24px))"
@@ -265,6 +267,7 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
         c.suppressesIncrementalRendering = true
         c.dataDetectorTypes = []
         c.userContentController.add(WeakHandler { s in if let e = try? JSONDecoder().decode(Event.self, from: Data(s.utf8)) { handler(e) } }, name: "okur")
+        c.userContentController.addUserScript(WKUserScript(source: Self.margins, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         if onPad { c.userContentController.addUserScript(WKUserScript(source: Self.padPage, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }
         let w = BookWeb(frame: .zero, configuration: c)
         w.navigationDelegate = self
