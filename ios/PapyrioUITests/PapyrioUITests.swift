@@ -126,7 +126,11 @@ final class PapyrioUITests: XCTestCase {
         let f = app.textFields["placeField"]; XCTAssertTrue(f.waitForExistence(timeout: 5)); f.tap(); f.typeText("Kadife Balık"); press("Haritadan seç"); wait(2); shot("67-harita-sec")
         press("Buraya koy"); wait(2); shot("68-harita-eklendi")
         // on a small screen the first page ends before the name: then it says that the place comes later
-        if app.staticTexts["placeLater"].exists { press("Hepsini göster"); wait(3); press("Yer listesi"); wait(1.5); XCTAssertTrue(app.buttons["place-Kadife Balık"].exists, "eklenen yer listede yok"); app.buttons["place-Kadife Balık"].tap(); wait(2) }
+        if app.staticTexts["placeLater"].exists { press("Hepsini göster"); wait(3); press("Yer listesi"); wait(1.5); 
+            let added = app.buttons["place-Kadife Balık"]
+            for _ in 0..<8 where !(added.exists && added.isHittable) { app.swipeUp(); wait(0.5) }   // rows below the screen do not exist yet
+            XCTAssertTrue(added.exists, "eklenen yer listede yok"); if added.exists { added.tap(); wait(2) }
+        }
         XCTAssertTrue(app.staticTexts["placeName"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["placeName"].label, "Kadife Balık")
         press("Yeri sil"); wait(1); XCTAssertTrue(app.buttons["Geri al"].exists); press("Kitaba dön"); wait(1)
