@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       ipad: { type: boolean, default: false, description: 'Only the App Store pictures of the 13-inch iPad' }
+      all: { type: boolean, default: false, description: 'With ipad: every interface test, not only the pictures' }
 jobs:
   build:
     runs-on: macos-latest
@@ -39,7 +40,7 @@ jobs:
           xcrun simctl create "iPhone SE" "iPhone SE (3rd generation)" || true   # the screen of an iPhone 6s
           STATUS=0
           KINDS=("iPhone SE" "iPhone 1[5-9]( |$)|iPhone 1[5-9] Pro"); ONLY=()
-          if [ "${{ inputs.ipad }}" = true ]; then KINDS=("iPad Pro 13-inch"); ONLY=(TARGETED_DEVICE_FAMILY=1,2 -only-testing:PapyrioUITests/PapyrioUITests/test8StorePictures); fi
+          if [ "${{ inputs.ipad }}" = true ]; then KINDS=("iPad Pro 13-inch"); ONLY=(TARGETED_DEVICE_FAMILY=1,2 -only-testing:PapyrioUITests/PapyrioUITests/test8StorePictures); [ "${{ inputs.all }}" = true ] && ONLY=(TARGETED_DEVICE_FAMILY=1,2); fi
           for KIND in "${KINDS[@]}"; do
             ID=$(xcrun simctl list devices available | grep -E "$KIND" | head -1 | grep -oE '[0-9A-F-]{36}' || true)
             [ -z "$ID" ] && { echo "no simulator for $KIND"; xcrun simctl list devices available | head -40; continue; }

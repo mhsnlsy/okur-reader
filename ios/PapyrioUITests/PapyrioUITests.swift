@@ -269,4 +269,26 @@ final class PapyrioUITests: XCTestCase {
             app.terminate()
         }
     }
+
+    /// The iPad held sideways and turned while a book is open: the page is laid out again at the same place, notes and touches still work.
+    func test9Sideways() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        defer { XCUIDevice.shared.orientation = .portrait }
+        start(language: "tr", samples: env["STORE_TR"])
+        XCTAssertTrue(book("Karataş Feneri").waitForExistence(timeout: 60)); wait(3)
+        XCUIDevice.shared.orientation = .landscapeLeft; wait(3); shot("90-yan-kitaplik")
+        XCTAssertGreaterThan(app.frame.width, app.frame.height)
+        book("Karataş Feneri").tap(); waitIndicator(); wait(4); touch(0.5); wait(1.5)
+        if !app.buttons["İçindekiler ve notlar"].exists { wait(6); touch(0.5); wait(1.5) }
+        press("İçindekiler ve notlar"); wait(1.5); shot("91-yan-icindekiler"); app.cells.firstMatch.tap(); wait(3)
+        if app.buttons["Kapat"].firstMatch.exists { press("Kapat"); wait(1) }
+        shot("92-yan-sayfa")
+        let link = app.webViews.firstMatch.links["1"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 8)); if link.exists { link.tap(); wait(1.5); shot("93-yan-dipnot"); press("Kapat"); wait(1) }
+        let title = app.webViews.firstMatch.staticTexts["Son Vapur"].firstMatch; XCTAssertTrue(title.exists && title.isHittable)
+        XCUIDevice.shared.orientation = .portrait; wait(3); shot("94-dik-sayfa")
+        XCTAssertTrue(title.exists && title.isHittable, "çevirince yer kayboldu")
+        let before = indicator; touch(0.95); waitIndicator(before); XCTAssertNotEqual(before, indicator, "dik: sayfa çevrilmedi")
+        XCUIDevice.shared.orientation = .landscapeRight; wait(3); let b2 = indicator; touch(0.95); waitIndicator(b2); XCTAssertNotEqual(b2, indicator, "yan: sayfa çevrilmedi"); shot("95-yan-ileri")
+    }
 }
