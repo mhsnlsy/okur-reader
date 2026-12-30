@@ -194,8 +194,11 @@ private fun BookMap(app: OkurApp, book: Book, controller: ReflowController, dark
         if (e.place != null) app.places.move(e.place, name, lat, lon, about, kind)
         else scope.launch {
             val id = app.places.add(book, controller.index, name, lat, lon, about, kind, controller.position?.location ?: "0:0")
-            chosen = id
-            page.run("PM.select($id, true)")
+            // the book names it only further on: it is kept, and shown when the reader gets there
+            val at = dao.placesNow(book.id).firstOrNull { it.id == id }?.first?.split(':')
+            if (!everything && at != null && !Reach.covers(starts, reach, at[0].toInt(), at[1].toInt()))
+                Toast.makeText(context, tr("$name eklendi. Kitapta geçtiği yere gelince haritada görünecek.", "$name was added. It will appear on the map when you reach it in the book."), Toast.LENGTH_LONG).show()
+            else { chosen = id; page.run("PM.select($id, true)") }
         }
     }
 

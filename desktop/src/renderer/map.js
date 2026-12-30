@@ -11,7 +11,7 @@ export function openMap(root, ctx) {
   const api = (name, ...a) => call(name, ctx.token, ...a);
   const status = h('span', { class: 'mapstatus' }), again = h('button', { class: 'btn small', onClick: async () => { await api('mapAgain'); load(); } }, 'Yeniden dene');
   const allBtn = h('button', { class: 'chip', onClick: () => { all = !all; chosen = null; fitted = -1; allBtn.classList.toggle('on', all); load(); } }, 'Hepsini göster');
-  const addBtn = h('button', { class: 'icon', title: 'Yer ekle', onClick: () => editor(null) }, '＋'), listBtn = h('button', { class: 'icon', title: 'Yer listesi', onClick: () => { listing = !listing; paint(); } }, '☰');
+  const addBtn = h('button', { class: 'icon', title: 'Yer ekle', onClick: () => editor(null) }, '+'), listBtn = h('button', { class: 'icon', title: 'Yer listesi', onClick: () => { listing = !listing; paint(); } }, '☰');
   const body = h('div', { class: 'mapbody' }), card = h('div', { class: 'mapcard' }), list = h('div', { class: 'maplist' }), message = h('div', { class: 'mapmsg' }), bar = h('i');
   const el = h('div', { class: 'mapview' },
     h('div', { class: 'rbar top drag', style: { position: 'relative' } }, h('button', { class: 'icon', title: 'Kitaba dön (Esc)', onClick: () => back(true) }, '‹'), h('b', { class: 'maptitle' }, 'Kitabın haritası'), status, again, h('span', { style: { flex: 1 } }), allBtn, addBtn, listBtn),
@@ -24,7 +24,7 @@ export function openMap(root, ctx) {
     if (e.type === 'loaded') {
       ready = true;
       const dark = document.documentElement.dataset.theme === 'dark';
-      run((pm) => pm.init({ dark, warm: !dark, colors: { paper: css('--surface'), ink: css('--text'), accent: css('--accent') } }));
+      run((pm) => pm.init({ dark, warm: false, colors: { paper: css('--surface'), ink: css('--text'), accent: css('--accent') } }));
       page.contentWindow.addEventListener('keydown', (k) => { if (k.key === 'Escape') { k.preventDefault(); back(); } });
       drawn = ''; paint();
     } else if (e.type === 'place') { chosen = e.id || null; paint(); } else if (e.type === 'failed') { failed = true; paint(); } else if (e.type === 'ready') { failed = false; paint(); }
@@ -96,7 +96,11 @@ export function openMap(root, ctx) {
     const undo = h('div', { class: 'mapundo' }, `${p.name} silindi`, h('button', { onClick: async () => { undo.remove(); await api('mapRestore', p.id); load(); } }, 'Geri al'));
     body.append(undo); setTimeout(() => undo.remove(), 6000);
   }
-  async function save(e, o) { chosen = await api('mapPut', e.id || '', o, ctx.here()); await load(); }
+  async function save(e, o) {
+    chosen = await api('mapPut', e.id || '', o, ctx.here()); await load();
+    // the book names it only further on: it is kept, and shown when the reader gets there
+    if (chosen && !v.places.some((p) => p.id === chosen)) { chosen = null; toast(`${o.name} eklendi. Kitapta geçtiği yere gelince haritada görünecek.`, 5000); }
+  }
   function stopPick() { picking = null; run((pm) => pm.pick(false)); paint(); }
 
   /** A name, what the map services know under it, and the way to a spot chosen by hand. */

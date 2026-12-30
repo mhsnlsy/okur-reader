@@ -85,6 +85,7 @@ struct BookMapScreen: View {
     @State private var editing: Edit?
     @State private var picking: Edit?
     @State private var removed: MapPlace?
+    @State private var later: String?
     @State private var tick = 0
     @State private var fitted = -1
     @State private var drawn = ""
@@ -162,13 +163,13 @@ struct BookMapScreen: View {
                     message(L("Okuduğun yere kadar bir yer geçmedi. Okudukça burada açılacak.", "No place has been named so far. They will appear here as you read.")) { EmptyView() }
                 }
                 if let e = picking { pickBar(e) } else if let p = place { card(p) }
-                if let r = removed { undo(r) }
+                if let r = removed { undo(r) } else if let n = later { hidden(n) }
             }
         }
         .onAppear {
             let dark = scheme == .dark, t = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
             func hex(_ c: Color) -> String { var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0; UIColor(c).resolvedColor(with: t).getRed(&r, green: &g, blue: &b, alpha: nil); return String(format: "#%02X%02X%02X", Int(r * 255 + 0.5), Int(g * 255 + 0.5), Int(b * 255 + 0.5)) }
-            page.setup = "{dark:\(dark),warm:\(!dark),colors:{paper:'\(hex(Ink.paper))',ink:'\(hex(Ink.text))',accent:'\(hex(Ink.accent))'}}"
+            page.setup = "{dark:\(dark),warm:false,colors:{paper:'\(hex(Ink.paper))',ink:'\(hex(Ink.text))',accent:'\(hex(Ink.accent))'}}"
             page.open()
             draw()
         }
@@ -210,6 +211,11 @@ struct BookMapScreen: View {
                 Button { Task { if let c = await page.center() { stopPick(); save(e.place, ["name": e.name, "lat": c.0, "lon": c.1]) } } } label: { Text(L("Buraya koy", "Put it here")).font(.headline).frame(height: 44) }
             }.foregroundColor(Ink.accent)
         }
+    }
+    private func hidden(_ name: String) -> some View {
+        Text(L("\(name) eklendi. Kitapta geçtiği yere gelince haritada görünecek.", "\(name) was added. It will appear on the map when you reach it in the book.")).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("placeLater")
+            .padding(.horizontal, 18).padding(.vertical, 14).foregroundColor(Ink.paper).background(RoundedRectangle(cornerRadius: 16).fill(Ink.text)).padding(.horizontal, 12).padding(.bottom, 26)
+            .task(id: name) { try? await Task.sleep(nanoseconds: 6_000_000_000); if !Task.isCancelled { later = nil } }
     }
     private func undo(_ p: MapPlace) -> some View {
         HStack { Text(L("\(p.name) silindi", "\(p.name) removed")); Spacer(); Button(L("Geri al", "Undo")) { act("mapRestore", p.id); removed = nil }.font(.headline).frame(height: 44) }
@@ -265,7 +271,8 @@ struct BookMapScreen: View {
         Task {
             let new = try? await Core.shared.find(String.self, "mapPut", token, id, o, reader.position?.location ?? "0:0")
             if let s = try? await Core.shared.find(MapState.self, "mapView", token, all) { state = s; draw() }
-            select(new)
+            // the book names it only further on: it is kept, and shown when the reader gets there
+            if let n = new, !places.contains(where: { $0.id == n }) { later = o["name"] as? String; select(nil) } else { select(new) }
         }
     }
 }
