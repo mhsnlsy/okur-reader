@@ -3,6 +3,8 @@ on:
   push: { branches: [main, test], tags: ['v*'], paths: ['ios/**', 'desktop/src/**', 'desktop/assets/reader/**', 'app/src/main/assets/map/**', '.github/workflows/ios.yml'] }
   pull_request: { paths: ['ios/**', 'desktop/src/**'] }
   workflow_dispatch:
+    inputs:
+      ipad: { type: boolean, default: false, description: 'Only the App Store pictures of the 13-inch iPad' }
 jobs:
   build:
     runs-on: macos-latest
@@ -36,14 +38,16 @@ jobs:
           printf 'Güneşli bir gün\n\nŞehirde sabah erken başlar. Vapurlar düdük çalar, martılar uçar.\n\n%.0s' $(seq 60) > "/tmp/samples/Düz metin.txt"
           xcrun simctl create "iPhone SE" "iPhone SE (3rd generation)" || true   # the screen of an iPhone 6s
           STATUS=0
-          for KIND in "iPhone SE" "iPhone 1[5-9]( |$)|iPhone 1[5-9] Pro"; do
+          KINDS=("iPhone SE" "iPhone 1[5-9]( |$)|iPhone 1[5-9] Pro"); ONLY=()
+          if [ "${{ inputs.ipad }}" = true ]; then KINDS=("iPad Pro 13-inch"); ONLY=(-only-testing:PapyrioUITests/PapyrioUITests/test8StorePictures); fi
+          for KIND in "${KINDS[@]}"; do
             ID=$(xcrun simctl list devices available | grep -E "$KIND" | head -1 | grep -oE '[0-9A-F-]{36}' || true)
             [ -z "$ID" ] && { echo "no simulator for $KIND"; xcrun simctl list devices available | head -40; continue; }
             NAME=$(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//; s/^ *//; s/ /-/g'); echo "== $NAME"
             mkdir -p "/tmp/shots/$NAME"
             xcrun simctl shutdown all || true; xcrun simctl bootstatus "$ID" -b > /dev/null; sleep 20   # a simulator that is still starting refuses the tests
             TEST_RUNNER_SAMPLES=/tmp/samples TEST_RUNNER_MAP=/tmp/map TEST_RUNNER_STORE_EN=/tmp/store-en TEST_RUNNER_STORE_TR=/tmp/store-tr TEST_RUNNER_SHOTS="/tmp/shots/$NAME" TEST_RUNNER_TITLES="Eski Biçim|MOBI|PDF Deneme|Düz metin" \
-              xcodebuild test -project Papyrio.xcodeproj -scheme Papyrio -destination "id=$ID" -derivedDataPath build/sim CODE_SIGNING_ALLOWED=NO > /tmp/test.log 2>&1 || STATUS=1
+              xcodebuild test -project Papyrio.xcodeproj -scheme Papyrio -destination "id=$ID" -derivedDataPath build/sim "${ONLY[@]}" CODE_SIGNING_ALLOWED=NO > /tmp/test.log 2>&1 || STATUS=1
             grep -E "error:|Test Case.*(passed|failed)|core .* failed|TEST (SUCC|FAIL)|crash|GOOGLE-REASON" /tmp/test.log | sort -u | head -60
           done
           echo "STATUS=$STATUS" >> "$GITHUB_ENV"
@@ -51,7 +55,7 @@ jobs:
         if: always()
         run: |
           cd /tmp/shots 2>/dev/null || exit 0
-          for f in */*.png; do case "$f" in *iPhone-SE*store*) continue;; *store*) Z=2622;; *) Z=1100;; esac; sips -Z $Z -s format jpeg -s formatOptions 55 "$f" --out "${f%.png}.jpg" >/dev/null; done
+          for f in */*.png; do case "$f" in *iPhone-SE*store*) continue;; *iPad*store*) Z=2752;; *store*) Z=2622;; *) Z=1100;; esac; sips -Z $Z -s format jpeg -s formatOptions 55 "$f" --out "${f%.png}.jpg" >/dev/null; done
           tar czf /tmp/shots.tgz */*.jpg && echo "SHOTS-BEGIN" && base64 -b 400 -i /tmp/shots.tgz && echo "SHOTS-END"
       - name: Result of the tests
         run: exit ${STATUS:-1}
