@@ -19,6 +19,7 @@ jobs:
           set -o pipefail; A=Papyrio.xcarchive
           xcodebuild archive -project ios/Papyrio.xcodeproj -scheme Papyrio -configuration Release -destination generic/platform=iOS -archivePath $A CODE_SIGNING_ALLOWED=NO 2>&1 | tee xc.log | grep -E "error:|ARCHIVE" || { tail -40 xc.log; exit 1; }
           plutil -insert ApplicationProperties.Team -string FGFB7W7J62 $A/Info.plist || plutil -replace ApplicationProperties.Team -string FGFB7W7J62 $A/Info.plist
+          [ "$(plutil -extract UIDeviceFamily json -o - $A/Products/Applications/Papyrio.app/Info.plist)" = "[1]" ] || { echo 'not iPhone only'; exit 1; }
           plutil -p $A/Info.plist; ls $A/Products/Applications/*.app $A/dSYMs; zip -qry Papyrio.xcarchive.zip $A; ls -la *.zip
       - uses: actions/upload-artifact@v4
         with: { name: papyrio-xcarchive, path: Papyrio.xcarchive.zip }

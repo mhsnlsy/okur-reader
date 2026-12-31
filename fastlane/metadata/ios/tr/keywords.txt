@@ -1,1 +1,1 @@
-epub,mobi,azw3,pdf,kitap,okuma,kitaplık,vurgu,sözlük,goodreads,çevrimdışı,roman,not
+epub,mobi,azw3,pdf,kitap,okuma,kitaplık,vurgu,sözlük,çevrimdışı,roman,not
