@@ -1,0 +1,24 @@
+# An unsigned Xcode archive for the App Store. Xcode's Organizer on the Mac signs and uploads it.
+name: App Store archive
+on: { workflow_dispatch: {} }
+permissions: { contents: read }
+jobs:
+  archive:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Build the shared core
+        env: { OKUR_GOOGLE_CLIENT_SECRET: "${{ secrets.OKUR_GOOGLE_CLIENT_SECRET }}" }
+        run: '[ -n "$OKUR_GOOGLE_CLIENT_SECRET" ] && cd ios/core && npm ci --no-audit --no-fund && node build.mjs'
+      - run: brew install xcodegen && cd ios && xcodegen generate && xcodebuild -version
+      - name: Archive
+        run: |
+          set -o pipefail; A=Papyrio.xcarchive
+          xcodebuild archive -project ios/Papyrio.xcodeproj -scheme Papyrio -configuration Release -destination generic/platform=iOS -archivePath $A CODE_SIGNING_ALLOWED=NO 2>&1 | tee xc.log | grep -E "error:|ARCHIVE" || { tail -40 xc.log; exit 1; }
+          plutil -insert ApplicationProperties.Team -string FGFB7W7J62 $A/Info.plist || plutil -replace ApplicationProperties.Team -string FGFB7W7J62 $A/Info.plist
+          plutil -p $A/Info.plist; ls $A/Products/Applications/*.app $A/dSYMs; zip -qry Papyrio.xcarchive.zip $A; ls -la *.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: papyrio-xcarchive, path: Papyrio.xcarchive.zip }
