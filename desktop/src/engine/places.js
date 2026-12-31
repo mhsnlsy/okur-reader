@@ -13,7 +13,7 @@ const lowerOnly = (c) => /^\p{Ll}$/u.test(c);
 const VENUES = new Set(W.venues);
 const isVenue = (k) => VENUES.has(k);
 const english = (k) => W.kinds[k][0];
-const kindLabel = (k) => { const x = W.kinds[k] || W.kinds.PLACE; return T(x[1], x[2]); };
+const kindLabel = (k) => { const x = W.kinds[k] || W.kinds.PLACE; return T(x[1], x[2], x[3]); };
 
 // ---------------------------------------------------------------- names
 const keys = new Map();

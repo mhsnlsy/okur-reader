@@ -49,7 +49,7 @@ class SynthBook {
       if (path) entries.push({ title: h.title, href: h.id ? `${path}#${h.id}` : path, depth: h.level });
     }
     if (!entries.length) {
-      parts.forEach((p, i) => entries.push({ title: p.title || T(`Bölüm ${i + 1}`, `Chapter ${i + 1}`), href: this.chapters[i], depth: 0 }));
+      parts.forEach((p, i) => entries.push({ title: p.title || T(`Bölüm ${i + 1}`, `Chapter ${i + 1}`, `Capítulo ${i + 1}`), href: this.chapters[i], depth: 0 }));
     }
     // depth must start at 0 and never jump by more than one
     let prev = -1;
@@ -86,11 +86,11 @@ function assemble(format, meta, blocks, resources, opts = {}) {
     } else cur.html += b.html;
     cur.size += b.size === undefined ? plain(b.html).length : b.size;
   }
-  if (!parts.length) throw new BadBookError(T('Belgede okunabilir metin bulunamadı', 'No readable text in the document'));
+  if (!parts.length) throw new BadBookError(T('Belgede okunabilir metin bulunamadı', 'No readable text in the document', 'El documento no contiene texto legible'));
   const total = parts.reduce((n, p) => n + p.size, 0);
-  if (total === 0 && !(resources && resources.size)) throw new BadBookError(T('Belgede okunabilir metin bulunamadı', 'No readable text in the document'));
+  if (total === 0 && !(resources && resources.size)) throw new BadBookError(T('Belgede okunabilir metin bulunamadı', 'No readable text in the document', 'El documento no contiene texto legible'));
   // untitled chapters get a numbered title in the table of contents
-  parts.forEach((p, i) => { if (!p.title) p.title = T(`Bölüm ${i + 1}`, `Chapter ${i + 1}`); });
+  parts.forEach((p, i) => { if (!p.title) p.title = T(`Bölüm ${i + 1}`, `Chapter ${i + 1}`, `Capítulo ${i + 1}`); });
   // every chapter gets an entry that points at its start; headings inside a chapter follow it
   const toc = [];
   parts.forEach((p, i) => {
@@ -103,7 +103,7 @@ function assemble(format, meta, blocks, resources, opts = {}) {
 
 function readLimited(fs, file) {
   const st = fs.statSync(file);
-  if (st.size > MAX_FILE) throw new BadBookError(T('Dosya çok büyük', 'The file is too large'));
+  if (st.size > MAX_FILE) throw new BadBookError(T('Dosya çok büyük', 'The file is too large', 'El archivo es demasiado grande'));
   return fs.readFileSync(file);
 }
 

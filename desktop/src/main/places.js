@@ -128,7 +128,7 @@ class BookPlaces {
   /** Looks a name up for the reader, who then picks the right one. */
   async lookUp(name, near) {
     const ask = (p) => p.then((v) => v, () => null);
-    const [wiki, osm] = await Promise.all([ask(P.wikidata(this.http(0))(name, /^tr/.test(globalThis.PAPYRIO_LANG || 'tr') ? 'tr' : 'en')), ask(P.fallback(P.photon(this.http(0)), P.nominatim(this.http(0)))(name, 'en', near))]);
+    const [wiki, osm] = await Promise.all([ask(P.wikidata(this.http(0))(name, globalThis.PAPYRIO_LANG || 'tr')), ask(P.fallback(P.photon(this.http(0)), P.nominatim(this.http(0)))(name, 'en', near))]);
     if (!wiki && !osm) throw new Error('offline');
     const seen = new Set();
     return [...(wiki || []).filter(P.placed).sort((a, b) => b.fame - a.fame).slice(0, 6), ...(osm || []).slice(0, 6)].filter((o) => { const k = `${o.lat.toFixed(3)},${o.lon.toFixed(3)}`; return !seen.has(k) && seen.add(k); })

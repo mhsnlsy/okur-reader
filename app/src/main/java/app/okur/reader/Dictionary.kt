@@ -17,12 +17,12 @@ object SystemDictionary : DictionaryProvider {
     override fun lookUp(context: Context, text: String) {
         val process = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
             .putExtra(Intent.EXTRA_PROCESS_TEXT, text).putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, true)
-        val intent = if (context.packageManager.queryIntentActivities(process, 0).isNotEmpty()) Intent.createChooser(process, tr("Sözlükte ara", "Look up in dictionary"))
-        else Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, tr("$text anlamı", "$text meaning"))
+        val intent = if (context.packageManager.queryIntentActivities(process, 0).isNotEmpty()) Intent.createChooser(process, tr("Sözlükte ara", "Look up in dictionary", "Buscar en el diccionario"))
+        else Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, tr("$text anlamı", "$text meaning", "significado de $text"))
         try {
             context.startActivity(intent)
         } catch (e: ActivityNotFoundException) {
-            Toast.makeText(context, tr("Sözlük uygulaması bulunamadı", "No dictionary app found"), Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, tr("Sözlük uygulaması bulunamadı", "No dictionary app found", "No se encontró ninguna app de diccionario"), Toast.LENGTH_SHORT).show()
         }
     }
 }

@@ -40,7 +40,7 @@ function metaOf(root, all) {
 
 function fromBuffer(buf) {
   const str = decodeHtml(buf);
-  if (!/<\s*(html|body|p|div|h[1-6]|br|table|ul|ol|span|a|pre|center|font)\b/i.test(str)) throw new BadBookError(T('HTML içeriği bulunamadı', 'No HTML content found'));
+  if (!/<\s*(html|body|p|div|h[1-6]|br|table|ul|ol|span|a|pre|center|font)\b/i.test(str)) throw new BadBookError(T('HTML içeriği bulunamadı', 'No HTML content found', 'No se encontró contenido HTML'));
   const $ = D.parseHtml(str);
   const root = $.root()[0];
   const all = D.allElements(root);
@@ -48,7 +48,7 @@ function fromBuffer(buf) {
   const body = all.find((e) => D.local(e) === 'body');
   if (!body || !D.text(body)) {
     const hasImg = body && D.allElements(body).some((e) => D.local(e) === 'img');
-    if (!hasImg) throw new BadBookError(T('HTML belgesinde okunabilir metin yok', 'No readable text in the HTML document'));
+    if (!hasImg) throw new BadBookError(T('HTML belgesinde okunabilir metin yok', 'No readable text in the HTML document', 'El documento HTML no contiene texto legible'));
   }
   // ids for the headings; existing ids are kept
   const used = new Set(all.map((e) => D.attr(e, 'id')).filter(Boolean));
@@ -80,8 +80,8 @@ function fromBuffer(buf) {
 
 function open(file) {
   let buf;
-  try { buf = readLimited(fs, file); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T('Dosya okunamadı', 'The file couldn\'t be read'), e); }
-  try { return fromBuffer(buf); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T(`HTML okunamadı: ${e.message}`, `The HTML couldn't be read: ${e.message}`), e); }
+  try { buf = readLimited(fs, file); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T('Dosya okunamadı', 'The file couldn\'t be read', 'No se pudo leer el archivo'), e); }
+  try { return fromBuffer(buf); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T(`HTML okunamadı: ${e.message}`, `The HTML couldn't be read: ${e.message}`, `No se pudo leer el HTML: ${e.message}`), e); }
 }
 
 module.exports = { open, fromBuffer, decodeHtml };

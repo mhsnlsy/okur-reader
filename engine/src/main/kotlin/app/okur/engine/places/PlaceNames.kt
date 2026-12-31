@@ -6,12 +6,12 @@ import java.text.Normalizer
 
 /** What sort of place a name stands for; [english] is the word that completes a name in a search ("Shinjuku Station"). */
 enum class PlaceKind(val english: String, private val text: () -> String) {
-    COUNTRY("", { tr("Ülke", "Country") }), CITY("", { tr("Şehir", "City") }), DISTRICT("", { tr("Semt", "District") }),
-    STATION("Station", { tr("İstasyon", "Station") }), STREET("Street", { tr("Cadde, sokak", "Street") }), PARK("Park", { tr("Park", "Park") }),
-    SCHOOL("University", { tr("Okul", "School") }), HOSPITAL("Hospital", { tr("Hastane", "Hospital") }), CAFE("Cafe", { tr("Kafe, lokanta", "Café, restaurant") }),
-    HOTEL("Hotel", { tr("Otel", "Hotel") }), CULTURE("Museum", { tr("Kültür", "Culture") }), SHOP("Store", { tr("Mağaza", "Shop") }),
-    WORSHIP("Temple", { tr("İbadet yeri", "Place of worship") }), LANDMARK("", { tr("Yapı", "Landmark") }), MOUNTAIN("Mount", { tr("Dağ", "Mountain") }),
-    WATER("River", { tr("Su", "Water") }), ISLAND("Island", { tr("Ada", "Island") }), PLACE("", { tr("Yer", "Place") });
+    COUNTRY("", { tr("Ülke", "Country", "País") }), CITY("", { tr("Şehir", "City", "Ciudad") }), DISTRICT("", { tr("Semt", "District", "Barrio") }),
+    STATION("Station", { tr("İstasyon", "Station", "Estación") }), STREET("Street", { tr("Cadde, sokak", "Street", "Calle") }), PARK("Park", { tr("Park", "Park", "Parque") }),
+    SCHOOL("University", { tr("Okul", "School", "Escuela") }), HOSPITAL("Hospital", { tr("Hastane", "Hospital", "Hospital") }), CAFE("Cafe", { tr("Kafe, lokanta", "Café, restaurant", "Café, restaurante") }),
+    HOTEL("Hotel", { tr("Otel", "Hotel", "Hotel") }), CULTURE("Museum", { tr("Kültür", "Culture", "Cultura") }), SHOP("Store", { tr("Mağaza", "Shop", "Tienda") }),
+    WORSHIP("Temple", { tr("İbadet yeri", "Place of worship", "Lugar de culto") }), LANDMARK("", { tr("Yapı", "Landmark", "Edificio") }), MOUNTAIN("Mount", { tr("Dağ", "Mountain", "Montaña") }),
+    WATER("River", { tr("Su", "Water", "Agua") }), ISLAND("Island", { tr("Ada", "Island", "Isla") }), PLACE("", { tr("Yer", "Place", "Lugar") });
     val label get() = text()
     /** A business or an institution. The map is about towns, districts, streets and the land; these are never looked up or shown by themselves. */
     val isVenue get() = this in setOf(SCHOOL, HOSPITAL, CAFE, HOTEL, CULTURE, SHOP, WORSHIP)

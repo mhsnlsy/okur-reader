@@ -38,7 +38,7 @@ object TextActions {
         val uri = Uri.parse("https://translate.google.com/").buildUpon()
             .appendQueryParameter("sl", "auto").appendQueryParameter("tl", targetLanguage(bookLanguage))
             .appendQueryParameter("text", text.take(1500)).appendQueryParameter("op", "translate").build()
-        launch(context, Intent(Intent.ACTION_VIEW, uri), tr("Çeviri açılamadı", "Couldn't open the translation"))
+        launch(context, Intent(Intent.ACTION_VIEW, uri), tr("Çeviri açılamadı", "Couldn't open the translation", "No se pudo abrir la traducción"))
     }
 
     /**
@@ -67,12 +67,12 @@ object TextActions {
     fun webSearch(context: Context, text: String) {
         val query = text.replace(Regex("\\s+"), " ").trim().take(200)
         val uri = Uri.parse("https://www.google.com/search").buildUpon().appendQueryParameter("q", query).build()
-        launch(context, Intent(Intent.ACTION_VIEW, uri), tr("Tarayıcı bulunamadı", "No browser found"))
+        launch(context, Intent(Intent.ACTION_VIEW, uri), tr("Tarayıcı bulunamadı", "No browser found", "No se encontró ningún navegador"))
     }
 
     fun share(context: Context, text: String, title: String, author: String) {
         val body = "“${text.trim()}”\n\n— " + listOf(title, author).filter { it.isNotBlank() }.joinToString(", ")
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, body)
-        launch(context, Intent.createChooser(send, tr("Paylaş", "Share")), tr("Paylaşılacak uygulama yok", "No app to share with"))
+        launch(context, Intent.createChooser(send, tr("Paylaş", "Share", "Compartir")), tr("Paylaşılacak uygulama yok", "No app to share with", "No hay ninguna app con la que compartir"))
     }
 }

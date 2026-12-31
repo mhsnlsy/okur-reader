@@ -32,18 +32,18 @@ class MobiBook private constructor(private val data: ByteArray) : ReflowBook {
     override fun close() = files.clear()
 
     private fun record(i: Int): ByteArray {
-        require(i >= 0 && i < records.size - 1) { tr("kayıt yok: $i", "no record: $i") }
+        require(i >= 0 && i < records.size - 1) { tr("kayıt yok: $i", "no record: $i", "falta el registro $i") }
         return data.copyOfRange(records[i], records[i + 1])
     }
 
     private fun load() {
-        require(data.size > 80) { tr("dosya çok kısa", "the file is too short") }
+        require(data.size > 80) { tr("dosya çok kısa", "the file is too short", "el archivo es demasiado corto") }
         val type = String(data, 60, 8, Charsets.ISO_8859_1)
-        require(type == "BOOKMOBI" || type == "TEXtREAd") { tr("MOBI imzası yok", "no MOBI signature") }
+        require(type == "BOOKMOBI" || type == "TEXtREAd") { tr("MOBI imzası yok", "no MOBI signature", "falta la firma MOBI") }
         val n = u16(data, 76)
-        require(n > 0 && 78 + n * 8 <= data.size) { tr("kayıt tablosu bozuk", "damaged record table") }
+        require(n > 0 && 78 + n * 8 <= data.size) { tr("kayıt tablosu bozuk", "damaged record table", "tabla de registros dañada") }
         records = IntArray(n + 1) { if (it < n) u32(data, 78 + it * 8).toInt() else data.size }
-        for (i in 0 until n) require(records[i] in 0..records[i + 1]) { tr("kayıt tablosu bozuk", "damaged record table") }
+        for (i in 0 until n) require(records[i] in 0..records[i + 1]) { tr("kayıt tablosu bozuk", "damaged record table", "tabla de registros dañada") }
 
         val r0 = record(0)
         val compression = u16(r0, 0)
@@ -97,7 +97,7 @@ class MobiBook private constructor(private val data: ByteArray) : ReflowBook {
         // ---- text ----
         val trailing = if (headerLen >= 0xE4 && r0.size >= 244 && version >= 5) u16(r0, 242) else 0
         val huff = if (compression == 17480) Huff(field(112).toInt(), field(116).toInt()) else null
-        require(compression == 1 || compression == 2 || huff != null) { tr("desteklenmeyen sıkıştırma $compression", "unsupported compression $compression") }
+        require(compression == 1 || compression == 2 || huff != null) { tr("desteklenmeyen sıkıştırma $compression", "unsupported compression $compression", "compresión no compatible $compression") }
         val out = ByteArrayOutputStream(textLength.coerceIn(1024, 1 shl 26))
         for (i in 1..textRecords) {
             var rec = record(i)
@@ -109,7 +109,7 @@ class MobiBook private constructor(private val data: ByteArray) : ReflowBook {
                     else -> huff!!.unpack(rec)
                 }
             )
-            require(out.size() <= MAX_TEXT) { tr("metin çok büyük", "the text is too large") }
+            require(out.size() <= MAX_TEXT) { tr("metin çok büyük", "the text is too large", "el texto es demasiado grande") }
         }
         var raw = out.toByteArray()
         if (textLength in 1 until raw.size) raw = raw.copyOf(textLength)
@@ -120,7 +120,7 @@ class MobiBook private constructor(private val data: ByteArray) : ReflowBook {
         if (cover >= 0 && firstImage > 0) image(firstImage + cover)?.let { coverPath = it }
 
         if (version >= 8) loadKf8(raw, r0, ncxIndex) else loadMobi6(raw, ncxIndex)
-        require(chapters.isNotEmpty()) { tr("metin bulunamadı", "no text found") }
+        require(chapters.isNotEmpty()) { tr("metin bulunamadı", "no text found", "no se encontró texto") }
     }
 
     /** Registers the image stored in record [rec] and returns its virtual path. */
@@ -215,11 +215,11 @@ class MobiBook private constructor(private val data: ByteArray) : ReflowBook {
                 val pos = e.tags[1]?.firstOrNull() ?: return@mapNotNull null
                 val file = anchorFile["fp$pos"] ?: return@mapNotNull null
                 val label = e.tags[3]?.firstOrNull()?.let { idx.string(it) }.orEmpty()
-                TocEntry(label.ifBlank { tr("Bölüm", "Chapter") }, "$file#fp$pos", e.tags[4]?.firstOrNull()?.toInt() ?: 0)
+                TocEntry(label.ifBlank { tr("Bölüm", "Chapter", "Capítulo") }, "$file#fp$pos", e.tags[4]?.firstOrNull()?.toInt() ?: 0)
             }
         }.orEmpty()
         if (entries.isEmpty()) entries = headings
-        if (entries.isEmpty()) entries = names.mapIndexed { i, f -> TocEntry(tr("Bölüm ${i + 1}", "Chapter ${i + 1}"), f) }
+        if (entries.isEmpty()) entries = names.mapIndexed { i, f -> TocEntry(tr("Bölüm ${i + 1}", "Chapter ${i + 1}", "Capítulo ${i + 1}"), f) }
         toc = entries
     }
 
@@ -325,10 +325,10 @@ class MobiBook private constructor(private val data: ByteArray) : ReflowBook {
             idx.entries.mapNotNull { e ->
                 val pos = e.tags[6] ?: return@mapNotNull null
                 val label = e.tags[3]?.firstOrNull()?.let { idx.string(it) }.orEmpty()
-                TocEntry(label.ifBlank { tr("Bölüm", "Chapter") }, target(pos[0].toInt(), pos.getOrElse(1) { 0L }.toInt()), e.tags[4]?.firstOrNull()?.toInt() ?: 0)
+                TocEntry(label.ifBlank { tr("Bölüm", "Chapter", "Capítulo") }, target(pos[0].toInt(), pos.getOrElse(1) { 0L }.toInt()), e.tags[4]?.firstOrNull()?.toInt() ?: 0)
             }
         }.orEmpty()
-        if (entries.isEmpty()) entries = names.mapIndexed { i, f -> TocEntry(tr("Bölüm ${i + 1}", "Chapter ${i + 1}"), f) }
+        if (entries.isEmpty()) entries = names.mapIndexed { i, f -> TocEntry(tr("Bölüm ${i + 1}", "Chapter ${i + 1}", "Capítulo ${i + 1}"), f) }
         toc = entries
     }
 
@@ -451,7 +451,7 @@ class MobiBook private constructor(private val data: ByteArray) : ReflowBook {
         }
 
         fun unpack(src: ByteArray, depth: Int = 0): ByteArray {
-            require(depth < 32) { tr("bozuk sözlük", "damaged dictionary") }
+            require(depth < 32) { tr("bozuk sözlük", "damaged dictionary", "diccionario dañado") }
             var bitsLeft = src.size * 8L
             val buf = src.copyOf(src.size + 8)
             var pos = 0
@@ -480,7 +480,7 @@ class MobiBook private constructor(private val data: ByteArray) : ReflowBook {
                     expanded[r] = true
                 }
                 out.write(dict[r])
-                require(out.size() < 1 shl 22) { tr("bozuk kayıt", "damaged record") }
+                require(out.size() < 1 shl 22) { tr("bozuk kayıt", "damaged record", "registro dañado") }
             }
             return out.toByteArray()
         }
@@ -550,13 +550,13 @@ class MobiBook private constructor(private val data: ByteArray) : ReflowBook {
         }
 
         fun open(file: File): MobiBook {
-            if (file.length() > MAX_FILE) throw BadBookException(tr("MOBI dosyası çok büyük", "The MOBI file is too large"))
+            if (file.length() > MAX_FILE) throw BadBookException(tr("MOBI dosyası çok büyük", "The MOBI file is too large", "El archivo MOBI es demasiado grande"))
             return try {
                 MobiBook(file.readBytes()).also { it.load() }
             } catch (e: DrmException) {
                 throw e
             } catch (e: Exception) {
-                throw BadBookException(tr("MOBI dosyası bozuk veya desteklenmiyor: ${e.message}", "The MOBI file is damaged or not supported: ${e.message}"), e)
+                throw BadBookException(tr("MOBI dosyası bozuk veya desteklenmiyor: ${e.message}", "The MOBI file is damaged or not supported: ${e.message}", "El archivo MOBI está dañado o no es compatible: ${e.message}"), e)
             }
         }
     }

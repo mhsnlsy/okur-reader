@@ -139,8 +139,8 @@ class Library {
       title = info.Title || ''; author = info.Author || '';
       await doc.destroy();
     } catch (e) {
-      if (/password/i.test(String(e && e.message))) throw new E.Paths.BadBookError(T('Parola korumalı PDF açılamıyor', 'Password-protected PDFs can\'t be opened'));
-      throw new E.Paths.BadBookError(T('PDF bozuk veya okunamıyor', 'The PDF is damaged or can\'t be read'));
+      if (/password/i.test(String(e && e.message))) throw new E.Paths.BadBookError(T('Parola korumalı PDF açılamıyor', 'Password-protected PDFs can\'t be opened', 'No se pueden abrir PDF protegidos con contraseña'));
+      throw new E.Paths.BadBookError(T('PDF bozuk veya okunamıyor', 'The PDF is damaged or can\'t be read', 'El PDF está dañado o no se puede leer'));
     }
     return { pages, title, author };
   }
@@ -154,7 +154,7 @@ class Library {
       const dup = this.byFingerprint(fp);
       if (dup) return { duplicate: dup.id };
       const type = this.detect(src);
-      if (!type) return { error: T(`${name}: desteklenmeyen dosya türü`, `${name}: unsupported file type`) };
+      if (!type) return { error: T(`${name}: desteklenmeyen dosya türü`, `${name}: unsupported file type`, `${name}: tipo de archivo no compatible`) };
       fs.copyFileSync(src, temp);
       const book = {
         id: this.state.nextId, title: name.replace(/\.[^.]+$/, ''), author: '', fileUri: src, fileType: type, coverUri: null,
@@ -185,7 +185,7 @@ class Library {
       this.changed('books');
       return { added: book.id };
     } catch (e) {
-      return { error: `${name}: ${e.message || T('okunamadı', 'couldn\'t be read')}` };
+      return { error: `${name}: ${e.message || T('okunamadı', 'couldn\'t be read', 'no se pudo leer')}` };
     } finally { try { fs.unlinkSync(temp); } catch (e) { /* ignore */ } }
   }
 
@@ -201,7 +201,7 @@ class Library {
     };
     paths.forEach((p) => walk(p, 0));
     const res = { added: [], duplicates: [], errors: [] };
-    if (!files.length) res.errors.push(T('Desteklenen kitap bulunamadı', 'No supported books found'));
+    if (!files.length) res.errors.push(T('Desteklenen kitap bulunamadı', 'No supported books found', 'No se encontraron libros compatibles'));
     for (const f of files) {
       const r = await this.importFile(f);
       if (r.added) res.added.push(r.added); else if (r.duplicate) res.duplicates.push(r.duplicate); else if (r.error) res.errors.push(r.error);

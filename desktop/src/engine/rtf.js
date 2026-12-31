@@ -25,7 +25,7 @@ function decodeBytes(bytes, cp) {
 }
 
 function parse(str) {
-  if (!/^\s*\{\\rtf/.test(str)) throw new BadBookError(T('Geçerli bir RTF dosyası değil', 'Not a valid RTF file'));
+  if (!/^\s*\{\\rtf/.test(str)) throw new BadBookError(T('Geçerli bir RTF dosyası değil', 'Not a valid RTF file', 'No es un archivo RTF válido'));
   let pos = 0;
   const n = str.length;
   const blocks = [];
@@ -326,8 +326,8 @@ function fromString(str) {
 
 function open(file) {
   let buf;
-  try { buf = readLimited(fs, file); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T('Dosya okunamadı', 'The file couldn\'t be read'), e); }
-  try { return fromString(buf.toString('latin1')); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T(`RTF okunamadı: ${e.message}`, `The RTF couldn't be read: ${e.message}`), e); }
+  try { buf = readLimited(fs, file); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T('Dosya okunamadı', 'The file couldn\'t be read', 'No se pudo leer el archivo'), e); }
+  try { return fromString(buf.toString('latin1')); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T(`RTF okunamadı: ${e.message}`, `The RTF couldn't be read: ${e.message}`, `No se pudo leer el RTF: ${e.message}`), e); }
 }
 
 module.exports = { open, fromString, parse };

@@ -88,7 +88,7 @@ class Sync {
     return (this.next = this.next || this.now.catch(() => {}).then(() => { this.next = null; return this.run(); }));
   }
   async round() {
-    if (!this.configured()) throw new Error(this.mode === 'google' ? T('Google hesabıyla giriş yapılmamış', 'Not signed in with Google') : T('Eşitleme klasörü seçilmemiş ya da bulunamıyor', 'No sync folder chosen, or it can\'t be found'));
+    if (!this.configured()) throw new Error(this.mode === 'google' ? T('Google hesabıyla giriş yapılmamış', 'Not signed in with Google', 'No has iniciado sesión con Google') : T('Eşitleme klasörü seçilmemiş ya da bulunamıyor', 'No sync folder chosen, or it can\'t be found', 'No se ha elegido la carpeta de sincronización o no se encuentra'));
     const lib = this.lib, s = lib.state, cfg = this.cfg, st = this.state;
     const now = Date.now();
     const store = this.store();
@@ -268,13 +268,13 @@ class Sync {
     }
     cfg.last = Date.now();
     const parts = [];
-    if (sum.books) parts.push(T(`${sum.books} yeni kitap`, `${plural(sum.books, 'new book')}`));
+    if (sum.books) parts.push(T(`${sum.books} yeni kitap`, `${plural(sum.books, 'new book')}`, `${plural(sum.books, 'libro nuevo', 'libros nuevos')}`));
     if (sum.positions) parts.push(`${sum.positions} konum`);
-    if (sum.notes) parts.push(T(`${sum.notes} yer imi/not`, `${plural(sum.notes, 'bookmark/note', 'bookmarks/notes')}`));
-    if (sum.places) parts.push(T(`${sum.places} harita düzeltmesi`, `${plural(sum.places, 'map correction')}`));
-    if (sum.removed) parts.push(T(`${sum.removed} kitap silindi`, `${plural(sum.removed, 'book')} removed`));
-    if (copied) parts.push(T(`${copied} kitap dosyası kopyalandı`, `${plural(copied, 'book file')} copied`));
-    cfg.lastResult = (others.length ? T(`${others.length} cihazla eşitlendi`, `synced with ${plural(others.length, 'device')}`) : T('Başka cihaz dosyası henüz yok', 'No other device has synced yet')) + (parts.length ? ': ' + parts.join(', ') : '');
+    if (sum.notes) parts.push(T(`${sum.notes} yer imi/not`, `${plural(sum.notes, 'bookmark/note', 'bookmarks/notes')}`, `${plural(sum.notes, 'marcador/nota', 'marcadores/notas')}`));
+    if (sum.places) parts.push(T(`${sum.places} harita düzeltmesi`, `${plural(sum.places, 'map correction')}`, `${plural(sum.places, 'corrección del mapa', 'correcciones del mapa')}`));
+    if (sum.removed) parts.push(T(`${sum.removed} kitap silindi`, `${plural(sum.removed, 'book')} removed`, `eliminados: ${plural(sum.removed, 'libro', 'libros')}`));
+    if (copied) parts.push(T(`${copied} kitap dosyası kopyalandı`, `${plural(copied, 'book file')} copied`, `copiados: ${plural(copied, 'archivo de libro', 'archivos de libros')}`));
+    cfg.lastResult = (others.length ? T(`${others.length} cihazla eşitlendi`, `synced with ${plural(others.length, 'device')}`, `sincronizado con ${plural(others.length, 'dispositivo', 'dispositivos')}`) : T('Başka cihaz dosyası henüz yok', 'No other device has synced yet', 'Ningún otro dispositivo se ha sincronizado todavía')) + (parts.length ? ': ' + parts.join(', ') : '');
     lib.changed('sync');
     lib.flush();
     return { others: others.length, ...sum, copied, text: cfg.lastResult };

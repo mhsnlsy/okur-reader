@@ -35,7 +35,7 @@ jobs:
           cd ios && mkdir -p /tmp/samples && S=../app/src/androidTest/assets
           cp $S/test-epub3.epub $S/test-epub2.epub $S/test.pdf $S/notes.epub /tmp/samples/ && cp $S/test-kf8.mobi "/tmp/samples/kf8.mobi"
           mkdir -p /tmp/map && cp $S/places.epub /tmp/map/
-          mkdir -p /tmp/store-en /tmp/store-tr && cp $S/store/en/* /tmp/store-en/ && cp $S/store/tr/* /tmp/store-tr/
+          mkdir -p /tmp/store-en /tmp/store-tr /tmp/store-es && cp $S/store/es/* /tmp/store-es/ && cp $S/store/en/* /tmp/store-en/ && cp $S/store/tr/* /tmp/store-tr/
           printf 'Güneşli bir gün\n\nŞehirde sabah erken başlar. Vapurlar düdük çalar, martılar uçar.\n\n%.0s' $(seq 60) > "/tmp/samples/Düz metin.txt"
           xcrun simctl create "iPhone SE" "iPhone SE (3rd generation)" || true   # the screen of an iPhone 6s
           STATUS=0
@@ -47,7 +47,7 @@ jobs:
             NAME=$(xcrun simctl list devices | grep "$ID" | sed 's/ (.*//; s/^ *//; s/ /-/g'); echo "== $NAME"
             mkdir -p "/tmp/shots/$NAME"
             xcrun simctl shutdown all || true; xcrun simctl bootstatus "$ID" -b > /dev/null; sleep 20   # a simulator that is still starting refuses the tests
-            TEST_RUNNER_SAMPLES=/tmp/samples TEST_RUNNER_MAP=/tmp/map TEST_RUNNER_STORE_EN=/tmp/store-en TEST_RUNNER_STORE_TR=/tmp/store-tr TEST_RUNNER_SHOTS="/tmp/shots/$NAME" TEST_RUNNER_TITLES="Eski Biçim|MOBI|PDF Deneme|Düz metin" \
+            TEST_RUNNER_SAMPLES=/tmp/samples TEST_RUNNER_MAP=/tmp/map TEST_RUNNER_STORE_EN=/tmp/store-en TEST_RUNNER_STORE_TR=/tmp/store-tr TEST_RUNNER_STORE_ES=/tmp/store-es TEST_RUNNER_SHOTS="/tmp/shots/$NAME" TEST_RUNNER_TITLES="Eski Biçim|MOBI|PDF Deneme|Düz metin" \
               xcodebuild test -project Papyrio.xcodeproj -scheme Papyrio -destination "id=$ID" -derivedDataPath build/sim "${ONLY[@]}" CODE_SIGNING_ALLOWED=NO > /tmp/test.log 2>&1 || STATUS=1
             grep -E "error:|Test Case.*(passed|failed)|core .* failed|TEST (SUCC|FAIL)|crash|GOOGLE-REASON" /tmp/test.log | sort -u | head -60
           done

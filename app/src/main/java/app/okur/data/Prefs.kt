@@ -11,14 +11,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-enum class UiTheme(private val text: () -> String) { SYSTEM({ tr("Sistem", "System") }), LIGHT({ tr("Açık", "Light") }), DARK({ tr("Koyu", "Dark") }); val label get() = text() }
-enum class SortBy(private val text: () -> String) { RECENT({ tr("Son okunan", "Recently read") }), ADDED({ tr("Eklenme", "Date added") }), TITLE({ tr("Ad", "Title") }), AUTHOR({ tr("Yazar", "Author") }), PROGRESS({ tr("İlerleme", "Progress") }); val label get() = text() }
+enum class UiTheme(private val text: () -> String) { SYSTEM({ tr("Sistem", "System", "Sistema") }), LIGHT({ tr("Açık", "Light", "Claro") }), DARK({ tr("Koyu", "Dark", "Oscuro") }); val label get() = text() }
+enum class SortBy(private val text: () -> String) { RECENT({ tr("Son okunan", "Recently read", "Leídos recientemente") }), ADDED({ tr("Eklenme", "Date added", "Fecha de alta") }), TITLE({ tr("Ad", "Title", "Título") }), AUTHOR({ tr("Yazar", "Author", "Autor") }), PROGRESS({ tr("İlerleme", "Progress", "Progreso") }); val label get() = text() }
 /** How the pages of a PDF are shown; the names are those of the Mac and iPhone apps. */
-enum class PdfMode(private val text: () -> String) { CONT({ tr("Sürekli kaydırma", "Continuous scroll") }), SINGLE({ tr("Tek sayfa", "One page") }), TWO({ tr("İki sayfa", "Two pages") }); val label get() = text() }
+enum class PdfMode(private val text: () -> String) { CONT({ tr("Sürekli kaydırma", "Continuous scroll", "Desplazamiento continuo") }), SINGLE({ tr("Tek sayfa", "One page", "Una página") }), TWO({ tr("İki sayfa", "Two pages", "Dos páginas") }); val label get() = text() }
 
-enum class PdfFit(private val text: () -> String) { PAGE({ tr("Sayfaya sığdır", "Fit page") }), WIDTH({ tr("Genişliğe sığdır", "Fit width") }); val label get() = text() }
+enum class PdfFit(private val text: () -> String) { PAGE({ tr("Sayfaya sığdır", "Fit page", "Ajustar a la página") }), WIDTH({ tr("Genişliğe sığdır", "Fit width", "Ajustar al ancho") }); val label get() = text() }
 
-enum class WarmMode(private val text: () -> String) { OFF({ tr("Kapalı", "Off") }), ON({ tr("Açık", "On") }), EVENING({ tr("19.00–07.00", "7 pm – 7 am") }); val label get() = text() }
+enum class WarmMode(private val text: () -> String) { OFF({ tr("Kapalı", "Off", "No") }), ON({ tr("Açık", "On", "Sí") }), EVENING({ tr("19.00–07.00", "7 pm – 7 am", "19:00 – 7:00") }); val label get() = text() }
 
 /** General app settings. */
 data class AppSettings(

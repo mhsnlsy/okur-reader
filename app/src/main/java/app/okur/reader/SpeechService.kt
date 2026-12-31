@@ -32,7 +32,7 @@ class SpeechService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Sesli okuma", "Read aloud"), NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Sesli okuma", "Read aloud", "Leer en voz alta"), NotificationManager.IMPORTANCE_LOW))
         session = MediaSession(this, "OkurSpeech").apply {
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() { Speech.current?.resume() }
@@ -56,7 +56,7 @@ class SpeechService : Service() {
         val s = Speech.current
         if (s == null || !s.active) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY }
         val playing = s.state == SpeechState.Speaking
-        session?.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, s.title).putString(MediaMetadata.METADATA_KEY_ARTIST, tr("Sesli okuma", "Read aloud")).build())
+        session?.setMetadata(MediaMetadata.Builder().putString(MediaMetadata.METADATA_KEY_TITLE, s.title).putString(MediaMetadata.METADATA_KEY_ARTIST, tr("Sesli okuma", "Read aloud", "Leer en voz alta")).build())
         session?.setPlaybackState(PlaybackState.Builder()
             .setActions(PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS or PlaybackState.ACTION_STOP)
             .setState(if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f).build())
@@ -73,12 +73,12 @@ class SpeechService : Service() {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_silent_mode_off)
-            .setContentTitle(s.title.ifBlank { "Papyrio" }).setContentText(if (playing) tr("Sesli okunuyor", "Reading aloud") else tr("Duraklatıldı", "Paused"))
+            .setContentTitle(s.title.ifBlank { "Papyrio" }).setContentText(if (playing) tr("Sesli okunuyor", "Reading aloud", "Leyendo en voz alta") else tr("Duraklatıldı", "Paused", "En pausa"))
             .setContentIntent(open).setOngoing(playing).setVisibility(Notification.VISIBILITY_PUBLIC)
-            .addAction(action(1, android.R.drawable.ic_media_previous, tr("Önceki cümle", "Previous sentence"), PREV))
-            .addAction(action(2, if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, if (playing) tr("Duraklat", "Pause") else tr("Devam", "Resume"), PLAY_PAUSE))
-            .addAction(action(3, android.R.drawable.ic_media_next, tr("Sonraki cümle", "Next sentence"), NEXT))
-            .addAction(action(4, android.R.drawable.ic_menu_close_clear_cancel, tr("Kapat", "Close"), STOP))
+            .addAction(action(1, android.R.drawable.ic_media_previous, tr("Önceki cümle", "Previous sentence", "Frase anterior"), PREV))
+            .addAction(action(2, if (playing) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play, if (playing) tr("Duraklat", "Pause", "Pausar") else tr("Devam", "Resume", "Reanudar"), PLAY_PAUSE))
+            .addAction(action(3, android.R.drawable.ic_media_next, tr("Sonraki cümle", "Next sentence", "Frase siguiente"), NEXT))
+            .addAction(action(4, android.R.drawable.ic_menu_close_clear_cancel, tr("Kapat", "Close", "Cerrar"), STOP))
             .setStyle(Notification.MediaStyle().setMediaSession(session?.sessionToken).setShowActionsInCompactView(0, 1, 2))
             .build()
     }

@@ -99,12 +99,12 @@ fun WarmControls(app: OkurApp) {
     var warmth by remember { mutableFloatStateOf(s.warmth) }
     fun save(a: AppSettings) { app.scope.launch { app.prefs.setApp(a) } }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(tr("Göz koruma (mavi ışık filtresi)", "Eye comfort (blue light filter)"), style = MaterialTheme.typography.labelLarge)
+        Text(tr("Göz koruma (mavi ışık filtresi)", "Eye comfort (blue light filter)", "Confort visual (filtro de luz azul)"), style = MaterialTheme.typography.labelLarge)
         ChoiceRow("", WarmMode.entries, s.warmMode, { it.label }) { save(s.copy(warmMode = it)) }
         if (s.warmMode != WarmMode.OFF) Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("Az", "Less"), style = MaterialTheme.typography.labelSmall)
-            ThinSlider(warmth, { warmth = it; save(s.copy(warmth = it)) }, Modifier.weight(1f), label = tr("Renk sıcaklığı", "Color temperature"))
-            Text(tr("Sıcak", "Warm"), style = MaterialTheme.typography.labelSmall)
+            Text(tr("Az", "Less", "Menos"), style = MaterialTheme.typography.labelSmall)
+            ThinSlider(warmth, { warmth = it; save(s.copy(warmth = it)) }, Modifier.weight(1f), label = tr("Renk sıcaklığı", "Color temperature", "Temperatura de color"))
+            Text(tr("Sıcak", "Warm", "Cálido"), style = MaterialTheme.typography.labelSmall)
         }
     }
 }

@@ -66,11 +66,11 @@ struct Book: Decodable, Identifiable, Equatable {
     var totalPages: Double, currentPage: Double, progress: Double, addedAt: Double, lastOpenedAt: Double, readingStatus: String
     var description: String, publisher: String, language: String, format: String, publishDate: String, hasCover: Bool
     var cover: URL? { hasCover ? NativeOps.coverURL(fingerprint) : nil }
-    var writer: String { author.isEmpty ? L("Bilinmeyen yazar", "Unknown author") : author }
+    var writer: String { author.isEmpty ? L("Bilinmeyen yazar", "Unknown author", "Autor desconocido") : author }
     var statusLabel: String { ReadingStatus(rawValue: readingStatus)?.label ?? "" }
 }
 enum ReadingStatus: String, CaseIterable { case TO_READ, READING, FINISHED
-    var label: String { self == .TO_READ ? L("Okunacak", "To read") : self == .READING ? L("Okunuyor", "Reading") : L("Tamamlandı", "Finished") }
+    var label: String { self == .TO_READ ? L("Okunacak", "To read", "Por leer") : self == .READING ? L("Okunuyor", "Reading", "Leyendo") : L("Tamamlandı", "Finished", "Terminados") }
 }
 extension NativeOps { nonisolated static func coverURL(_ fp: String) -> URL { FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Papyrio/covers/\(fp).jpg") } }
 
@@ -124,4 +124,4 @@ extension Color {
     }
 }
 func dayText(_ ms: Double) -> String { let f = DateFormatter(); f.locale = uiLocale; f.dateStyle = .long; return f.string(from: Date(timeIntervalSince1970: ms / 1000)) }
-func timeText(_ ms: Double) -> String { let m = Int(ms / 60000); return m >= 60 ? L("\(m / 60) sa \(m % 60) dk", "\(m / 60) h \(m % 60) min") : L("\(m) dk", "\(m) min") }
+func timeText(_ ms: Double) -> String { let m = Int(ms / 60000); return m >= 60 ? L("\(m / 60) sa \(m % 60) dk", "\(m / 60) h \(m % 60) min", "\(m / 60) h \(m % 60) min") : L("\(m) dk", "\(m) min", "\(m) min") }

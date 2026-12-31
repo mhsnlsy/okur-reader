@@ -35,6 +35,6 @@ fun SheetRow(icon: ImageVector?, title: String, subtitle: String? = null, checke
             Text(title, style = MaterialTheme.typography.bodyLarge)
             if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (checked) Icon(Icons.Default.Check, tr("Seçili", "Selected"), tint = MaterialTheme.colorScheme.primary)
+        if (checked) Icon(Icons.Default.Check, tr("Seçili", "Selected", "Seleccionado"), tint = MaterialTheme.colorScheme.primary)
     }
 }

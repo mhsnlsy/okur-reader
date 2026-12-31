@@ -31,7 +31,7 @@ data class BookMeta(
 /** [href] is "path" or "path#anchor". */
 data class TocEntry(val title: String, val href: String, val depth: Int = 0)
 
-class DrmException : Exception(tr("Bu kitap DRM korumalı. Korumalı dosyalar açılamaz.", "This book is DRM-protected. Protected files can't be opened."))
+class DrmException : Exception(tr("Bu kitap DRM korumalı. Korumalı dosyalar açılamaz.", "This book is DRM-protected. Protected files can't be opened.", "Este libro está protegido con DRM. Los archivos protegidos no se pueden abrir."))
 class BadBookException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
 object Mime {

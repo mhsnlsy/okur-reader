@@ -8,7 +8,7 @@ struct MapPlace: Decodable, Identifiable, Equatable {
     let count: Int
     let location, chapter, sentence: String
     /// "yaklaşık", "yeri bilinmiyor", or nil when the spot is certain.
-    var doubt: String? { status == "APPROX" ? L("yaklaşık", "approximate") : status == "UNKNOWN" ? L("yeri bilinmiyor", "location unknown") : nil }
+    var doubt: String? { status == "APPROX" ? L("yaklaşık", "approximate", "aproximado") : status == "UNKNOWN" ? L("yeri bilinmiyor", "location unknown", "ubicación desconocida") : nil }
 }
 /// What the core says about the map of a book; `part` is below zero when no search is running.
 struct MapState: Decodable { let note: Bool; let state: String; let part: Double; let places: [MapPlace] }
@@ -123,11 +123,11 @@ struct BookMapScreen: View {
     }
     private var header: some View {
         HStack(spacing: 0) {
-            icon("chevron.left", L("Kitaba dön", "Back to the book")) { if picking != nil { stopPick() } else { dismiss() } }
-            Text(L("Kitabın haritası", "Map of the book")).font(Fonts.serif(16, .headline)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            icon("chevron.left", L("Kitaba dön", "Back to the book", "Volver al libro")) { if picking != nil { stopPick() } else { dismiss() } }
+            Text(L("Kitabın haritası", "Map of the book", "Mapa del libro")).font(Fonts.serif(16, .headline)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
             if state?.note == false {
-                icon("plus", L("Yer ekle", "Add a place")) { editing = Edit(place: "", name: "") }
-                icon("list.bullet", L("Yer listesi", "List of places")) { listing = true }
+                icon("plus", L("Yer ekle", "Add a place", "Añadir un lugar")) { editing = Edit(place: "", name: "") }
+                icon("list.bullet", L("Yer listesi", "List of places", "Lista de lugares")) { listing = true }
             }
         }.padding(.horizontal, 6).padding(.vertical, 4)
     }
@@ -136,13 +136,13 @@ struct BookMapScreen: View {
     private var note: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text(L("Harita nasıl oluşuyor?", "How the map is made")).font(Fonts.serif(24))
+                Text(L("Harita nasıl oluşuyor?", "How the map is made", "Cómo se hace el mapa")).font(Fonts.serif(24))
                 Text(L("Papyrio kitapta geçen yer adlarını bu telefonda bulur. Nerede olduklarını öğrenmek için yalnızca bu adları internette Wikidata ve OpenStreetMap’e sorar.",
-                       "Papyrio finds the place names in the book on this phone. To learn where they are, it looks up only these names on the internet, at Wikidata and OpenStreetMap."))
-                Text(L("Kitabın metni telefondan çıkmaz.", "The text of the book never leaves the phone."))
-                Text(L("Arama birkaç dakika sürer, bu sırada okumaya devam edebilirsin. Harita görüntüsü OpenFreeMap’ten gelir.", "The search takes a few minutes; you can keep reading meanwhile. The map itself comes from OpenFreeMap.")).font(.subheadline).foregroundColor(Ink.soft)
-                Button { act("mapAllow") } label: { Text(L("Yerleri ara", "Find the places")).font(.headline).foregroundColor(Ink.paper).frame(maxWidth: .infinity).frame(height: 50).background(Capsule().fill(Ink.accent)) }.padding(.top, 8)
-                Button { dismiss() } label: { Text(L("Vazgeç", "Cancel")).frame(maxWidth: .infinity).frame(height: 44) }.foregroundColor(Ink.accent)
+                       "Papyrio finds the place names in the book on this phone. To learn where they are, it looks up only these names on the internet, at Wikidata and OpenStreetMap.", "Papyrio busca en este teléfono los nombres de lugar del libro. Para saber dónde están, consulta en internet, en Wikidata y OpenStreetMap, solo esos nombres."))
+                Text(L("Kitabın metni telefondan çıkmaz.", "The text of the book never leaves the phone.", "El texto del libro nunca sale del teléfono."))
+                Text(L("Arama birkaç dakika sürer, bu sırada okumaya devam edebilirsin. Harita görüntüsü OpenFreeMap’ten gelir.", "The search takes a few minutes; you can keep reading meanwhile. The map itself comes from OpenFreeMap.", "La búsqueda tarda unos minutos; mientras tanto puedes seguir leyendo. El mapa procede de OpenFreeMap.")).font(.subheadline).foregroundColor(Ink.soft)
+                Button { act("mapAllow") } label: { Text(L("Yerleri ara", "Find the places", "Buscar los lugares")).font(.headline).foregroundColor(Ink.paper).frame(maxWidth: .infinity).frame(height: 50).background(Capsule().fill(Ink.accent)) }.padding(.top, 8)
+                Button { dismiss() } label: { Text(L("Vazgeç", "Cancel", "Cancelar")).frame(maxWidth: .infinity).frame(height: 44) }.foregroundColor(Ink.accent)
             }.padding(24)
         }
     }
@@ -151,16 +151,16 @@ struct BookMapScreen: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Text(status(s)).font(.footnote).foregroundColor(Ink.soft).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("mapStatus")
-                if s.part < 0 && s.state == "offline" { Button(L("Yeniden dene", "Try again")) { act("mapAgain") }.font(.footnote.weight(.semibold)).frame(height: 44) }
-                Pill(label: L("Hepsini göster", "Show all"), on: all) { all.toggle(); chosen = nil; fitted = -1; tick += 1 }
+                if s.part < 0 && s.state == "offline" { Button(L("Yeniden dene", "Try again", "Intentar de nuevo")) { act("mapAgain") }.font(.footnote.weight(.semibold)).frame(height: 44) }
+                Pill(label: L("Hepsini göster", "Show all", "Mostrar todo"), on: all) { all.toggle(); chosen = nil; fitted = -1; tick += 1 }
             }.padding(.horizontal, 16).padding(.bottom, 8)
             if s.part >= 0 { Bar(value: s.part) }
             ZStack(alignment: .bottom) {
                 WebArea(web: page.web).accessibilityIdentifier("map").ignoresSafeArea(edges: .bottom)
                 if page.failed {
-                    message(L("Harita yüklenemedi. İnternet gelince yeniden dene. Yerler listede duruyor.", "The map couldn’t be loaded. Try again when you’re online. The places are in the list.")) { Button(L("Yeniden dene", "Try again")) { page.again() }.frame(height: 44) }
+                    message(L("Harita yüklenemedi. İnternet gelince yeniden dene. Yerler listede duruyor.", "The map couldn’t be loaded. Try again when you’re online. The places are in the list.", "No se pudo cargar el mapa. Inténtalo de nuevo cuando tengas conexión. Los lugares están en la lista.")) { Button(L("Yeniden dene", "Try again", "Intentar de nuevo")) { page.again() }.frame(height: 44) }
                 } else if s.state == "done" && s.part < 0 && s.places.isEmpty {
-                    message(L("Okuduğun yere kadar bir yer geçmedi. Okudukça burada açılacak.", "No place has been named so far. They will appear here as you read.")) { EmptyView() }
+                    message(L("Okuduğun yere kadar bir yer geçmedi. Okudukça burada açılacak.", "No place has been named so far. They will appear here as you read.", "Todavía no se ha nombrado ningún lugar. Se irán mostrando aquí a medida que leas.")) { EmptyView() }
                 }
                 if let e = picking { pickBar(e) } else if let p = place { card(p) }
                 if let r = removed { undo(r) } else if let n = later { hidden(n) }
@@ -176,10 +176,10 @@ struct BookMapScreen: View {
     }
     private func status(_ s: MapState) -> String {
         let n = s.places.count
-        if s.part >= 0 { return L("Yerler aranıyor… %\(Int(s.part * 100))", "Looking for places… \(Int(s.part * 100))%") }
-        if s.state == "offline" { return L("Bazı yerler sorulamadı", "Some places couldn’t be looked up") }
+        if s.part >= 0 { return L("Yerler aranıyor… %\(Int(s.part * 100))", "Looking for places… \(Int(s.part * 100))%", "Buscando lugares… \(Int(s.part * 100)) %") }
+        if s.state == "offline" { return L("Bazı yerler sorulamadı", "Some places couldn’t be looked up", "Algunos lugares no se pudieron consultar") }
         let e = "\(n) \(n == 1 ? "place" : "places")"
-        return all ? L("Kitabın tamamı: \(n) yer", "The whole book: \(e)") : L("Okuduğun yere kadar: \(n) yer", "As far as you’ve read: \(e)")
+        return all ? L("Kitabın tamamı: \(n) yer", "The whole book: \(e)", "Todo el libro: \(e)") : L("Okuduğun yere kadar: \(n) yer", "As far as you’ve read: \(e)", "Hasta donde has leído: \(e)")
     }
     private func message<B: View>(_ t: String, @ViewBuilder _ more: () -> B) -> some View {
         VStack(spacing: 8) { Text(t).font(.subheadline).multilineTextAlignment(.center); more() }.padding(20).background(RoundedRectangle(cornerRadius: 18).fill(Ink.card)).shadow(color: .black.opacity(0.15), radius: 6).padding(32).frame(maxHeight: .infinity)
@@ -190,49 +190,49 @@ struct BookMapScreen: View {
     }
     private func card(_ p: MapPlace) -> some View {
         panel {
-            HStack { Text(p.name).font(Fonts.serif(20)).lineLimit(2).accessibilityIdentifier("placeName"); Spacer(); icon("xmark", L("Kapat", "Close")) { select(nil) } }
-            Text([p.kind, p.doubt, p.count > 1 ? L("\(p.count) kez geçti", "named \(p.count) times") : nil].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundColor(Ink.soft)
+            HStack { Text(p.name).font(Fonts.serif(20)).lineLimit(2).accessibilityIdentifier("placeName"); Spacer(); icon("xmark", L("Kapat", "Close", "Cerrar")) { select(nil) } }
+            Text([p.kind, p.doubt, p.count > 1 ? L("\(p.count) kez geçti", "named \(p.count) times", "nombrado \(p.count) veces") : nil].compactMap { $0 }.joined(separator: " · ")).font(.footnote).foregroundColor(Ink.soft)
             if !p.chapter.isEmpty { Text(p.chapter).font(.subheadline.weight(.semibold)).lineLimit(1).padding(.top, 4) }
             if !p.sentence.isEmpty { Text(p.sentence).font(.subheadline.italic()).lineLimit(5) }
             HStack(spacing: 0) {
-                Button { dismiss(); reader.bars = false; reader.jump(p.location) } label: { Text(L("Sayfaya git", "Go to the page")).font(.headline).frame(height: 44) }.foregroundColor(Ink.accent)
+                Button { dismiss(); reader.bars = false; reader.jump(p.location) } label: { Text(L("Sayfaya git", "Go to the page", "Ir a la página")).font(.headline).frame(height: 44) }.foregroundColor(Ink.accent)
                 Spacer()
-                icon("mappin.and.ellipse", L("Yerini düzelt", "Correct the location")) { editing = Edit(place: p.id, name: p.name, lat: p.lat, lon: p.lon) }
-                icon("trash", L("Yeri sil", "Remove the place")) { select(nil); act("mapHide", p.id); removed = p }
+                icon("mappin.and.ellipse", L("Yerini düzelt", "Correct the location", "Corregir la ubicación")) { editing = Edit(place: p.id, name: p.name, lat: p.lat, lon: p.lon) }
+                icon("trash", L("Yeri sil", "Remove the place", "Quitar el lugar")) { select(nil); act("mapHide", p.id); removed = p }
             }
         }.accessibilityElement(children: .contain).accessibilityIdentifier("placeCard")
     }
     private func pickBar(_ e: Edit) -> some View {
         panel {
-            Text(L("Haritayı kaydır, artı işareti \(e.name) için doğru yere gelsin.", "Move the map until the cross is on the right spot for \(e.name).")).font(.subheadline)
+            Text(L("Haritayı kaydır, artı işareti \(e.name) için doğru yere gelsin.", "Move the map until the cross is on the right spot for \(e.name).", "Mueve el mapa hasta que la cruz quede en el punto correcto de \(e.name).")).font(.subheadline)
             HStack {
-                Button(L("Vazgeç", "Cancel")) { stopPick() }.frame(height: 44)
+                Button(L("Vazgeç", "Cancel", "Cancelar")) { stopPick() }.frame(height: 44)
                 Spacer()
-                Button { Task { if let c = await page.center() { stopPick(); save(e.place, ["name": e.name, "lat": c.0, "lon": c.1]) } } } label: { Text(L("Buraya koy", "Put it here")).font(.headline).frame(height: 44) }
+                Button { Task { if let c = await page.center() { stopPick(); save(e.place, ["name": e.name, "lat": c.0, "lon": c.1]) } } } label: { Text(L("Buraya koy", "Put it here", "Ponerlo aquí")).font(.headline).frame(height: 44) }
             }.foregroundColor(Ink.accent)
         }
     }
     private func hidden(_ name: String) -> some View {
-        Text(L("\(name) eklendi. Kitapta geçtiği yere gelince haritada görünecek.", "\(name) was added. It will appear on the map when you reach it in the book.")).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("placeLater")
+        Text(L("\(name) eklendi. Kitapta geçtiği yere gelince haritada görünecek.", "\(name) was added. It will appear on the map when you reach it in the book.", "Se añadió \(name). Aparecerá en el mapa cuando llegues a él en el libro.")).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("placeLater")
             .padding(.horizontal, 18).padding(.vertical, 14).foregroundColor(Ink.paper).background(RoundedRectangle(cornerRadius: 16).fill(Ink.text)).padding(.horizontal, 12).padding(.bottom, 26)
             .task(id: name) { try? await Task.sleep(nanoseconds: 6_000_000_000); if !Task.isCancelled { later = nil } }
     }
     private func undo(_ p: MapPlace) -> some View {
-        HStack { Text(L("\(p.name) silindi", "\(p.name) removed")); Spacer(); Button(L("Geri al", "Undo")) { act("mapRestore", p.id); removed = nil }.font(.headline).frame(height: 44) }
+        HStack { Text(L("\(p.name) silindi", "\(p.name) removed", "eliminados: \(p.name)")); Spacer(); Button(L("Geri al", "Undo", "Deshacer")) { act("mapRestore", p.id); removed = nil }.font(.headline).frame(height: 44) }
             .padding(.horizontal, 18).foregroundColor(Ink.paper).background(RoundedRectangle(cornerRadius: 16).fill(Ink.text)).padding(.horizontal, 12).padding(.bottom, 26)
             .task(id: p.id) { try? await Task.sleep(nanoseconds: 6_000_000_000); if !Task.isCancelled { removed = nil } }
     }
     private var list: some View {
         NavigationView {
             List {
-                if places.isEmpty { Text(L("Henüz yer yok", "No places yet")).foregroundColor(Ink.soft).listRowBackground(Color.clear) }
+                if places.isEmpty { Text(L("Henüz yer yok", "No places yet", "Todavía no hay lugares")).foregroundColor(Ink.soft).listRowBackground(Color.clear) }
                 ForEach(places) { p in
                     Button { listing = false; select(p.id) } label: {
                         VStack(alignment: .leading, spacing: 3) { Text(p.name).foregroundColor(Ink.text); Text([p.kind, p.doubt, p.chapter.isEmpty ? nil : p.chapter].compactMap { $0 }.joined(separator: " · ")).font(.caption).foregroundColor(Ink.soft) }
                     }.listRowBackground(Color.clear).accessibilityIdentifier("place-" + p.name)
                 }
-            }.listStyle(.plain).modifier(PaperList()).navigationTitle(L("Yerler", "Places")).navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Kapat", "Close")) { listing = false } } }
+            }.listStyle(.plain).modifier(PaperList()).navigationTitle(L("Yerler", "Places", "Lugares")).navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Kapat", "Close", "Cerrar")) { listing = false } } }
         }.navigationViewStyle(.stack)
     }
 
@@ -295,15 +295,15 @@ private struct PlaceEditor: View {
     var body: some View {
         NavigationView {
             List {
-                Section { TextField(L("Kitaptaki adı", "Name in the book"), text: $name).submitLabel(.search).autocorrectionDisabled().onSubmit(search).accessibilityIdentifier("placeField") } header: { Text(L("Kitaptaki adı", "Name in the book")) }
-                if !new { Section { TextField(L("Aranacak ad", "Name to search for"), text: $ask).submitLabel(.search).autocorrectionDisabled().onSubmit(search) } header: { Text(L("Aranacak ad", "Name to search for")) } }
+                Section { TextField(L("Kitaptaki adı", "Name in the book", "Nombre en el libro"), text: $name).submitLabel(.search).autocorrectionDisabled().onSubmit(search).accessibilityIdentifier("placeField") } header: { Text(L("Kitaptaki adı", "Name in the book", "Nombre en el libro")) }
+                if !new { Section { TextField(L("Aranacak ad", "Name to search for", "Nombre que se busca"), text: $ask).submitLabel(.search).autocorrectionDisabled().onSubmit(search) } header: { Text(L("Aranacak ad", "Name to search for", "Nombre que se busca")) } }
                 Section {
-                    Button(busy ? L("Aranıyor…", "Searching…") : L("Ara", "Search")) { search() }.disabled(busy || clean.count < 2)
-                    Button(L("Haritadan seç", "Choose on the map")) { let n = clean; dismiss(); pick(n) }.disabled(clean.count < 2)
+                    Button(busy ? L("Aranıyor…", "Searching…", "Buscando…") : L("Ara", "Search", "Buscar")) { search() }.disabled(busy || clean.count < 2)
+                    Button(L("Haritadan seç", "Choose on the map", "Elegir en el mapa")) { let n = clean; dismiss(); pick(n) }.disabled(clean.count < 2)
                 }
-                if offline { Text(L("İnternet bağlantısı yok", "No internet connection")).foregroundColor(Ink.soft) }
+                if offline { Text(L("İnternet bağlantısı yok", "No internet connection", "Sin conexión a internet")).foregroundColor(Ink.soft) }
                 if let f = found {
-                    if f.isEmpty { Text(L("Bu adla bir yer bulunamadı", "No place found under this name")).foregroundColor(Ink.soft) }
+                    if f.isEmpty { Text(L("Bu adla bir yer bulunamadı", "No place found under this name", "No se encontró ningún lugar con este nombre")).foregroundColor(Ink.soft) }
                     ForEach(f) { o in
                         Button {
                             var v: [String: Any] = ["name": clean.isEmpty ? o.name : clean, "lat": o.lat, "lon": o.lon, "about": o.detail]
@@ -312,8 +312,8 @@ private struct PlaceEditor: View {
                         } label: { VStack(alignment: .leading, spacing: 3) { Text(o.name).foregroundColor(Ink.text); Text(o.about).font(.caption).foregroundColor(Ink.soft) } }
                     }
                 }
-            }.modifier(PaperList()).navigationTitle(new ? L("Yer ekle", "Add a place") : L("Yerini düzelt", "Correct the location")).navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Vazgeç", "Cancel")) { dismiss() } } }
+            }.modifier(PaperList()).navigationTitle(new ? L("Yer ekle", "Add a place", "Añadir un lugar") : L("Yerini düzelt", "Correct the location", "Corregir la ubicación")).navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .cancellationAction) { Button(L("Vazgeç", "Cancel", "Cancelar")) { dismiss() } } }
         }.navigationViewStyle(.stack).onAppear { name = edit.name; ask = edit.name }
     }
     private func search() {

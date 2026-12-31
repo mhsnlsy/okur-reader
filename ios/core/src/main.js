@@ -21,7 +21,7 @@ const ENV = (globalThis.PAPYRIO_ENV = N.sync('env', {}));
 
 window.fetchFile = async (p) => {
   const r = await window.fetch('/fs' + p.split('/').map(encodeURIComponent).join('/'));
-  if (!r.ok) throw new Error(T('Dosya okunamadı: ', 'The file couldn\'t be read: ') + path.basename(p));
+  if (!r.ok) throw new Error(T('Dosya okunamadı: ', 'The file couldn\'t be read: ', 'No se pudo leer el archivo: ') + path.basename(p));
   return new Uint8Array(await r.arrayBuffer());
 };
 
@@ -90,8 +90,8 @@ const sessions = new Map();
 let tokenSeq = 1;
 lib.onChange((what) => { window.webkit.messageHandlers.papyrio.postMessage(JSON.stringify({ op: 'changed', what })); });
 
-const DICTS = [['en-tr', T('İngilizce → Türkçe', 'English → Turkish'), 'FreeDict (GPL)'], ['en-en', T('İngilizce → İngilizce', 'English → English'), 'Princeton WordNet 3.1'], ['es-en', T('İspanyolca → İngilizce', 'Spanish → English'), 'FreeDict (GPL) + Wiktionary (CC BY-SA)'],
-  ['en-es', T('İngilizce → İspanyolca', 'English → Spanish'), 'Wiktionary (CC BY-SA 4.0)'], ['en-zh', T('İngilizce → Çince', 'English → Chinese'), 'Wiktionary (CC BY-SA 4.0)'], ['en-fr', T('İngilizce → Fransızca', 'English → French'), 'Wiktionary (CC BY-SA 4.0)'], ['en-de', T('İngilizce → Almanca', 'English → German'), 'Wiktionary (CC BY-SA 4.0)']];
+const DICTS = [['en-tr', T('İngilizce → Türkçe', 'English → Turkish', 'Inglés → Turco'), 'FreeDict (GPL)'], ['en-en', T('İngilizce → İngilizce', 'English → English', 'Inglés → Inglés'), 'Princeton WordNet 3.1'], ['es-en', T('İspanyolca → İngilizce', 'Spanish → English', 'Español → Inglés'), 'FreeDict (GPL) + Wiktionary (CC BY-SA)'],
+  ['en-es', T('İngilizce → İspanyolca', 'English → Spanish', 'Inglés → Español'), 'Wiktionary (CC BY-SA 4.0)'], ['en-zh', T('İngilizce → Çince', 'English → Chinese', 'Inglés → Chino'), 'Wiktionary (CC BY-SA 4.0)'], ['en-fr', T('İngilizce → Fransızca', 'English → French', 'Inglés → Francés'), 'Wiktionary (CC BY-SA 4.0)'], ['en-de', T('İngilizce → Almanca', 'English → German', 'Inglés → Alemán'), 'Wiktionary (CC BY-SA 4.0)']];
 let dict = { id: '', value: null };   // only the chosen dictionary is kept in memory
 async function dictFor(id) {
   const k = DICTS.some((d) => d[0] === id) ? id : 'en-tr';
@@ -149,7 +149,7 @@ const api = {
   bookFile(id) { const b = lib.book(id); return b ? lib.bookFile(b) : null; },
   async openBook(id) {
     const b = lib.book(id);
-    if (!b) throw new Error(T('Kitap bulunamadı', 'Book not found'));
+    if (!b) throw new Error(T('Kitap bulunamadı', 'Book not found', 'No se encontró el libro'));
     lib.opened(id);
     const data = lib.bookData(id);
     const file = lib.bookFile(b);
@@ -200,7 +200,7 @@ const api = {
   },
   search(token, query) {
     const s = sessions.get(token); if (!s) return [];
-    return s.index.search(query).map((h) => ({ location: `${h.chapter}:${h.start}:${h.end}`, before: h.before, match: h.match, after: h.after, label: ((n) => T('%' + n, n + '%'))(Math.round(s.index.progress(h.chapter, h.start) * 100)) }));
+    return s.index.search(query).map((h) => ({ location: `${h.chapter}:${h.start}:${h.end}`, before: h.before, match: h.match, after: h.after, label: ((n) => T('%' + n, n + '%', n + '\u00a0%'))(Math.round(s.index.progress(h.chapter, h.start) * 100)) }));
   },
   /** Sentences of a chapter for reading aloud, by the rules of MR.sentences in reader.js; works while the page itself is asleep in the background. */
   sentences(token, chapter) {
@@ -281,7 +281,7 @@ const api = {
 /** Called from Swift; arguments and result travel as JSON. */
 globalThis.papyrio = async (name, json) => {
   const fn = api[name];
-  if (!fn) return JSON.stringify({ error: T('Bilinmeyen çağrı: ', 'Unknown call: ') + name });
+  if (!fn) return JSON.stringify({ error: T('Bilinmeyen çağrı: ', 'Unknown call: ', 'Llamada desconocida: ') + name });
   try { const v = await fn(...JSON.parse(json)); return JSON.stringify({ value: v === undefined ? null : v }); }
   catch (e) { console.error(name, e && e.stack); return JSON.stringify({ error: (e && e.message) || String(e) }); }
 };

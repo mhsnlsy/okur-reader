@@ -10,8 +10,8 @@ class LangTest {
     @After fun back() = Locale.setDefault(before)
 
     @Test fun turkishOnATurkishPhoneEnglishElsewhere() {
-        for ((phone, expected) in listOf("tr-TR" to "Kitap", "en-GB" to "Book", "de-DE" to "Book", "ja-JP" to "Book")) {
-            Locale.setDefault(Locale.forLanguageTag(phone)); assertEquals(phone, expected, tr("Kitap", "Book"))
+        for ((phone, expected) in listOf("tr-TR" to "Kitap", "en-GB" to "Book", "es-ES" to "Libro", "es-MX" to "Libro", "de-DE" to "Book", "ja-JP" to "Book")) {
+            Locale.setDefault(Locale.forLanguageTag(phone)); assertEquals(phone, expected, tr("Kitap", "Book", "Libro"))
         }
         assertEquals(Locale.ENGLISH, uiLocale)
         assertEquals("1 book", plural(1, "book")); assertEquals("0 books", plural(0, "book"))

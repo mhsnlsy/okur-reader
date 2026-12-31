@@ -21,10 +21,10 @@ APP="$W/Papyrio.app"; C="$APP/Contents"
 mv "$C/MacOS/Electron" "$C/MacOS/Papyrio"
 cp "$ROOT/tools-mac/Papyrio.icns" "$C/Resources/Papyrio.icns"; rm -f "$C/Resources/electron.icns"
 for d in "$C"/Frameworks/Electron\ Framework.framework/Versions/A/Resources/*.lproj; do
-  n=$(basename "$d" .lproj); case "$n" in en|tr|en_GB) ;; *) rm -rf "$d";; esac
+  n=$(basename "$d" .lproj); case "$n" in en|tr|es|en_GB) ;; *) rm -rf "$d";; esac
 done
 rm -rf "$C/Resources/default_app.asar" "$C/Library/LoginItems"
-mkdir -p "$C/Resources/en.lproj" "$C/Resources/tr.lproj"      # tells macOS which languages the app speaks
+mkdir -p "$C/Resources/en.lproj" "$C/Resources/es.lproj" "$C/Resources/tr.lproj"      # tells macOS which languages the app speaks
 mkdir -p "$C/Resources/app"
 cp -R src package.json node_modules "$C/Resources/app/"
 cp -RL assets "$C/Resources/app/"      # assets/map is a link to the map page of the Android app
@@ -39,7 +39,7 @@ C = os.environ['C']; VER = os.environ['VER']
 p = C + '/Info.plist'
 d = plistlib.load(open(p, 'rb'))
 d.update({'CFBundleExecutable': 'Papyrio', 'CFBundleName': 'Papyrio', 'CFBundleDisplayName': 'Papyrio', 'CFBundleIdentifier': 'app.papyrio.reader', 'CFBundleIconFile': 'Papyrio.icns',
-          'CFBundleShortVersionString': VER, 'CFBundleVersion': VER, 'LSApplicationCategoryType': 'public.app-category.books', 'NSHumanReadableCopyright': '© 2026 Muhsin Ulusoy', 'CFBundleDevelopmentRegion': 'en', 'CFBundleLocalizations': ['en', 'tr'], 'ITSAppUsesNonExemptEncryption': False})
+          'CFBundleShortVersionString': VER, 'CFBundleVersion': VER, 'LSApplicationCategoryType': 'public.app-category.books', 'NSHumanReadableCopyright': '© 2026 Muhsin Ulusoy', 'CFBundleDevelopmentRegion': 'en', 'CFBundleLocalizations': ['en', 'es', 'tr'], 'ITSAppUsesNonExemptEncryption': False})
 if os.environ.get('MAS') == '1': d['ElectronTeamID'] = 'FGFB7W7J62'
 d.pop('ElectronAsarIntegrity', None)
 d['CFBundleDocumentTypes'] = [{'CFBundleTypeName': 'E-kitap', 'CFBundleTypeRole': 'Viewer', 'LSHandlerRank': 'Alternate', 'LSItemContentTypes': ['org.idpf.epub-container','com.adobe.pdf','public.plain-text','public.rtf','public.html','com.microsoft.word.doc','org.openxmlformats.wordprocessingml.document'], 'CFBundleTypeExtensions': ['epub','mobi','azw3','azw','pdf','txt','rtf','html','htm','doc','docx']}]

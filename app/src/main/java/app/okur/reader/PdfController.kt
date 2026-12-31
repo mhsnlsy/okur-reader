@@ -349,7 +349,7 @@ class PdfController(context: Context, file: File, startLocation: String) : Reade
         worker.execute {
             if (closed) return@execute
             val t = text.page(index).text.replace(Regex("\\s+"), " ").trim().take(90)
-            main.post { result(t.ifEmpty { tr("Sayfa ${index + 1}", "Page ${index + 1}") }) }
+            main.post { result(t.ifEmpty { tr("Sayfa ${index + 1}", "Page ${index + 1}", "Página ${index + 1}") }) }
         }
     }
 

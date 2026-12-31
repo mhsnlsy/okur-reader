@@ -19,7 +19,7 @@ const Places = require('./places');
 const OPENERS = { EPUB: Epub.open, MOBI: Mobi.open, TXT: Txt.open, HTML: HtmlFile.open, RTF: Rtf.open, DOCX: Docx.open, DOC: MsDoc.open };
 function openReflow(file, type) {
   const open = OPENERS[type];
-  if (!open) throw new Paths.BadBookError(T('Bu dosya türü okunamıyor', 'This file type can\'t be read'));
+  if (!open) throw new Paths.BadBookError(T('Bu dosya türü okunamıyor', 'This file type can\'t be read', 'No se puede leer este tipo de archivo'));
   return open(file);
 }
 module.exports = { Places, MsDoc, Notes, openReflow, TextIndex, Html, Css, Settings, Paths, Hyphenator, Epub, Mobi };

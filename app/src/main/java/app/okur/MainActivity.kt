@@ -83,7 +83,7 @@ class MainActivity : ComponentActivity() {
                 val r = app.library.import(listOf(uri))
                 val id = r.added.firstOrNull() ?: r.duplicates.firstOrNull()
                 if (id != null) stack = listOf("library", "reader/$id")
-                else Toast.makeText(this@MainActivity, r.errors.firstOrNull() ?: tr("Açılamadı", "Couldn't open"), Toast.LENGTH_LONG).show()
+                else Toast.makeText(this@MainActivity, r.errors.firstOrNull() ?: tr("Açılamadı", "Couldn't open", "No se pudo abrir"), Toast.LENGTH_LONG).show()
             }
         }
 

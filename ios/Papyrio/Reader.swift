@@ -132,7 +132,7 @@ final class Reader: ObservableObject {
         if let b = currentBookmark { try? await Core.shared.run("removeBookmark", b.id) }
         else if let p = position {
             var title = await engine.excerpt()
-            if title.isEmpty { title = p.title.isEmpty ? L("Sayfa \(p.page)", "Page \(p.page)") : p.title }
+            if title.isEmpty { title = p.title.isEmpty ? L("Sayfa \(p.page)", "Page \(p.page)", "Página \(p.page)") : p.title }
             try? await Core.shared.run("addBookmark", id, p.location, title)
         }
         await reloadMarks()
@@ -427,7 +427,7 @@ final class ReflowEngine: NSObject, PageEngine, WKNavigationDelegate {
             let next = self.unit + (forward ? 1 : -1)
             guard moved != nil, self.chapters.indices.contains(next) else {
                 shot?.removeFromSuperview(); self.turning = false
-                if forward && moved != nil { self.reader.store.say(L("Kitabın sonuna geldin", "You've reached the end of the book")) }
+                if forward && moved != nil { self.reader.store.say(L("Kitabın sonuna geldin", "You've reached the end of the book", "Has llegado al final del libro")) }
                 return
             }
             self.waiting = { [weak self] in self?.reveal(shot, forward, effect) }

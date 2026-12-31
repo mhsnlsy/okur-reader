@@ -21,20 +21,20 @@ import java.util.Locale
  */
 /** The offline dictionaries shipped in the app (assets/dict). The user's choice is kept in [DictPrefs]. */
 enum class Dict(val id: String, private val text: () -> String, val file: String, val credit: String) {
-    EN_TR("en-tr", { tr("İngilizce → Türkçe", "English → Turkish") }, "en-tr.tsv", "FreeDict (GPL)"),
-    EN_EN("en-en", { tr("İngilizce → İngilizce", "English → English") }, "en-en.tsv", "Princeton WordNet 3.1"),
-    ES_EN("es-en", { tr("İspanyolca → İngilizce", "Spanish → English") }, "es-en.tsv", "FreeDict (GPL) + Wiktionary (CC BY-SA)"),
-    EN_ES("en-es", { tr("İngilizce → İspanyolca", "English → Spanish") }, "en-es.tsv", "Wiktionary (CC BY-SA 4.0)"),
-    EN_ZH("en-zh", { tr("İngilizce → Çince", "English → Chinese") }, "en-zh.tsv", "Wiktionary (CC BY-SA 4.0)"),
-    EN_FR("en-fr", { tr("İngilizce → Fransızca", "English → French") }, "en-fr.tsv", "Wiktionary (CC BY-SA 4.0)"),
-    EN_DE("en-de", { tr("İngilizce → Almanca", "English → German") }, "en-de.tsv", "Wiktionary (CC BY-SA 4.0)");
+    EN_TR("en-tr", { tr("İngilizce → Türkçe", "English → Turkish", "Inglés → Turco") }, "en-tr.tsv", "FreeDict (GPL)"),
+    EN_EN("en-en", { tr("İngilizce → İngilizce", "English → English", "Inglés → Inglés") }, "en-en.tsv", "Princeton WordNet 3.1"),
+    ES_EN("es-en", { tr("İspanyolca → İngilizce", "Spanish → English", "Español → Inglés") }, "es-en.tsv", "FreeDict (GPL) + Wiktionary (CC BY-SA)"),
+    EN_ES("en-es", { tr("İngilizce → İspanyolca", "English → Spanish", "Inglés → Español") }, "en-es.tsv", "Wiktionary (CC BY-SA 4.0)"),
+    EN_ZH("en-zh", { tr("İngilizce → Çince", "English → Chinese", "Inglés → Chino") }, "en-zh.tsv", "Wiktionary (CC BY-SA 4.0)"),
+    EN_FR("en-fr", { tr("İngilizce → Fransızca", "English → French", "Inglés → Francés") }, "en-fr.tsv", "Wiktionary (CC BY-SA 4.0)"),
+    EN_DE("en-de", { tr("İngilizce → Almanca", "English → German", "Inglés → Alemán") }, "en-de.tsv", "Wiktionary (CC BY-SA 4.0)");
     val label get() = text()
     companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } ?: EN_TR }
 }
 
 object DictPrefs {
     private fun p(c: Context) = c.applicationContext.getSharedPreferences("dict", Context.MODE_PRIVATE)
-    fun selected(c: Context): Dict = Dict.of(p(c).getString("selected", tr("en-tr", "en-en")))
+    fun selected(c: Context): Dict = Dict.of(p(c).getString("selected", tr("en-tr", "en-en", "en-es")))
     fun select(c: Context, d: Dict) { p(c).edit().putString("selected", d.id).apply() }
 }
 

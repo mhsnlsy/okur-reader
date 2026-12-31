@@ -77,9 +77,9 @@ fun StepRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>,
     Column {
         Row { Text(label, Modifier.weight(1f)); Text(format(value), color = MaterialTheme.colorScheme.primary, modifier = Modifier.testTag("value:$label")) }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ onChange(snap(value - step)) }, Modifier.size(36.dp).testTag("minus:$label")) { Icon(Icons.Default.Remove, tr("$label azalt", "Decrease $label"), Modifier.size(18.dp)) }
+            IconButton({ onChange(snap(value - step)) }, Modifier.size(36.dp).testTag("minus:$label")) { Icon(Icons.Default.Remove, tr("$label azalt", "Decrease $label", "Reducir $label"), Modifier.size(18.dp)) }
             ThinSlider((value - range.start) / span, { val v = snap(range.start + it * span); if (v != value) onChange(v) }, Modifier.weight(1f), label = label)
-            IconButton({ onChange(snap(value + step)) }, Modifier.size(36.dp).testTag("plus:$label")) { Icon(Icons.Default.Add, tr("$label artır", "Increase $label"), Modifier.size(18.dp)) }
+            IconButton({ onChange(snap(value + step)) }, Modifier.size(36.dp).testTag("plus:$label")) { Icon(Icons.Default.Add, tr("$label artır", "Increase $label", "Aumentar $label"), Modifier.size(18.dp)) }
         }
     }
 }
@@ -101,7 +101,7 @@ fun ColorRow(label: String, hex: String, onChange: (String) -> Unit, onReset: ((
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 8.dp).testTag("color:$label"), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
-        Text(hex.ifEmpty { tr("Varsayılan", "Default") }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(end = 10.dp))
+        Text(hex.ifEmpty { tr("Varsayılan", "Default", "Predeterminado") }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(end = 10.dp))
         Box(Modifier.size(28.dp).clip(CircleShape).background(if (hex.isEmpty()) Color.Transparent else hexColor(hex)).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
     }
     if (open) ColorPickerDialog(label, hex.ifEmpty { "#888888" }, onDismiss = { open = false }, onPick = { open = false; onChange(it) },
@@ -129,11 +129,11 @@ fun ColorPickerDialog(title: String, initial: String, onDismiss: () -> Unit, onP
     val valid = Regex("#[0-9A-Fa-f]{6}").matches(text)
 
     AlertDialog(onDismiss, title = { Text(title) },
-        confirmButton = { TextButton({ onPick(text.uppercase()) }, enabled = valid) { Text(tr("Seç", "Choose")) } },
+        confirmButton = { TextButton({ onPick(text.uppercase()) }, enabled = valid) { Text(tr("Seç", "Choose", "Elegir")) } },
         dismissButton = {
             Row {
-                if (onReset != null) TextButton(onReset) { Text(tr("Varsayılan", "Default")) }
-                TextButton(onDismiss) { Text(tr("Vazgeç", "Cancel")) }
+                if (onReset != null) TextButton(onReset) { Text(tr("Varsayılan", "Default", "Predeterminado")) }
+                TextButton(onDismiss) { Text(tr("Vazgeç", "Cancel", "Cancelar")) }
             }
         },
         text = {
@@ -162,7 +162,7 @@ fun ColorPickerDialog(title: String, initial: String, onDismiss: () -> Unit, onP
                 OutlinedTextField(text, { t ->
                     text = t.take(7)
                     if (Regex("#[0-9A-Fa-f]{6}").matches(text)) set(text)
-                }, label = { Text(tr("Hex kodu", "Hex code")) }, isError = !valid, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("hex"),
+                }, label = { Text(tr("Hex kodu", "Hex code", "Código hexadecimal")) }, isError = !valid, singleLine = true, modifier = Modifier.fillMaxWidth().testTag("hex"),
                     trailingIcon = { Box(Modifier.size(24.dp).clip(CircleShape).background(if (valid) hexColor(text) else Color.Transparent)) })
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     presets.forEach { p ->

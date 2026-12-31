@@ -92,8 +92,8 @@ private class Opened(val book: Book, val controller: ReaderController)
 
 private suspend fun open(app: OkurApp, context: Context, id: Long): Opened {
     val dao = app.db.dao()
-    val book = dao.book(id) ?: error(tr("Kitap kitaplıkta bulunamadı", "The book isn't in the library"))
-    check(app.library.file(book).exists()) { tr("Kitap dosyası bulunamadı. Kitabı kaldırıp yeniden ekleyin.", "The book file is missing. Remove the book and add it again.") }
+    val book = dao.book(id) ?: error(tr("Kitap kitaplıkta bulunamadı", "The book isn't in the library", "El libro no está en la biblioteca"))
+    check(app.library.file(book).exists()) { tr("Kitap dosyası bulunamadı. Kitabı kaldırıp yeniden ekleyin.", "The book file is missing. Remove the book and add it again.", "Falta el archivo del libro. Quita el libro y vuelve a añadirlo.") }
     // views may only be created on the main thread, whatever dispatcher the caller resumes on
     if (book.fileType == FileType.PDF) return withContext(Dispatchers.Main) { Opened(book, PdfController(context, app.library.file(book), book.location)) }
     val (content, index) = withContext(Dispatchers.IO) {
@@ -117,11 +117,11 @@ fun ReaderScreen(app: OkurApp, id: Long, onBack: () -> Unit, onDetails: () -> Un
             session.load()
             opened = open(app, context, id)
         } catch (e: OutOfMemoryError) {
-            failure = tr("Bu kitap cihazın belleği için çok büyük.", "This book is too large for the device's memory.")
+            failure = tr("Bu kitap cihazın belleği için çok büyük.", "This book is too large for the device's memory.", "Este libro es demasiado grande para la memoria del dispositivo.")
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            failure = e.message ?: tr("Kitap açılamadı", "The book couldn't be opened")
+            failure = e.message ?: tr("Kitap açılamadı", "The book couldn't be opened", "No se pudo abrir el libro")
         }
     }
     DisposableEffect(Unit) { onDispose { opened?.controller?.close() } }
@@ -130,7 +130,7 @@ fun ReaderScreen(app: OkurApp, id: Long, onBack: () -> Unit, onDetails: () -> Un
     val config = session.config
     val error = failure ?: o?.controller?.error
     when {
-        error != null -> Page(tr("Kitap açılamadı", "The book couldn't be opened"), onBack) { p -> Text(error, Modifier.padding(p).padding(24.dp).testTag("readerError")) }
+        error != null -> Page(tr("Kitap açılamadı", "The book couldn't be opened", "No se pudo abrir el libro"), onBack) { p -> Text(error, Modifier.padding(p).padding(24.dp).testTag("readerError")) }
         o == null || config == null -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
         else -> Reader(app, o.book, o.controller, session, config, onBack)
     }
@@ -347,7 +347,7 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                     onCopy = {
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText(book.title, sel.text))
-                        Toast.makeText(context, tr("Kopyalandı", "Copied"), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, tr("Kopyalandı", "Copied", "Copiado"), Toast.LENGTH_SHORT).show()
                         controller.clearSelection()
                     },
                     onNote = { noteFor = sel },
@@ -358,7 +358,7 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                             if (saved) Vocabulary.save(app, sel.text, entry?.short.orEmpty(), book)
                             val online = Connectivity.online(context)
                             when {
-                                online && TextActions.translateInApp(context, sel.text) -> if (saved) Toast.makeText(context, tr("Sözcük defterine eklendi", "Added to your vocabulary notebook"), Toast.LENGTH_SHORT).show()
+                                online && TextActions.translateInApp(context, sel.text) -> if (saved) Toast.makeText(context, tr("Sözcük defterine eklendi", "Added to your vocabulary notebook", "Añadida a tu cuaderno de vocabulario"), Toast.LENGTH_SHORT).show()
                                 entry != null || !online -> dictFor = DictView(sel.text, entry, online, saved)
                                 else -> TextActions.translate(context, sel.text, book.language)
                             }
@@ -374,8 +374,8 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                     Surface(Modifier.align(Alignment.CenterHorizontally).padding(12.dp).testTag("elsewhere"), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             val p = (e.progress * 100).toInt()
-                            TextButton({ elsewhere = null; controller.jumpTo(e.location) }) { Text(tr("Diğer cihazda kaldığın yer: %$p · git", "Your place on another device: $p% · go")) }
-                            IconButton({ elsewhere = null }) { Icon(Icons.Default.Close, tr("Burada kal", "Stay here"), Modifier.size(18.dp)) }
+                            TextButton({ elsewhere = null; controller.jumpTo(e.location) }) { Text(tr("Diğer cihazda kaldığın yer: %$p · git", "Your place on another device: $p% · go", "Tu posición en otro dispositivo: $p % · ir")) }
+                            IconButton({ elsewhere = null }) { Icon(Icons.Default.Close, tr("Burada kal", "Stay here", "Quedarme aquí"), Modifier.size(18.dp)) }
                         }
                     }
                 }
@@ -388,19 +388,19 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                             TextButton({ controller.goBack() }) {
                                 Icon(Icons.AutoMirrored.Filled.Undo, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text(tr("Sayfa ${origin.page} · geri dön", "Back to page ${origin.page}"))
+                                Text(tr("Sayfa ${origin.page} · geri dön", "Back to page ${origin.page}", "Volver a la página ${origin.page}"))
                             }
-                            IconButton({ controller.forgetOrigin() }) { Icon(Icons.Default.Close, tr("Kapat", "Close"), Modifier.size(18.dp)) }
+                            IconButton({ controller.forgetOrigin() }) { Icon(Icons.Default.Close, tr("Kapat", "Close", "Cerrar"), Modifier.size(18.dp)) }
                         }
                     }
                 }
                 if (speech.active) SpeechBar(speech, appSettings.speechRate, { speechSettings = true }) { rate -> app.scope.launch { app.prefs.setApp(appSettings.copy(speechRate = rate)) } }
                 if (hit >= 0 && hit < hits.size) Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(tr("Sonuç ${hit + 1}/${hits.size}", "Result ${hit + 1}/${hits.size}"), Modifier.weight(1f).padding(start = 8.dp))
-                        IconButton({ if (hit > 0) { hit--; controller.jumpToResult(hits[hit]) } }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Önceki sonuç", "Previous result")) }
-                        IconButton({ if (hit < hits.size - 1) { hit++; controller.jumpToResult(hits[hit]) } }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Sonraki sonuç", "Next result")) }
-                        IconButton({ hit = -1; controller.clearSearchResult() }) { Icon(Icons.Default.Close, tr("Aramayı kapat", "Close search")) }
+                        Text(tr("Sonuç ${hit + 1}/${hits.size}", "Result ${hit + 1}/${hits.size}", "Resultado ${hit + 1}/${hits.size}"), Modifier.weight(1f).padding(start = 8.dp))
+                        IconButton({ if (hit > 0) { hit--; controller.jumpToResult(hits[hit]) } }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Önceki sonuç", "Previous result", "Resultado anterior")) }
+                        IconButton({ if (hit < hits.size - 1) { hit++; controller.jumpToResult(hits[hit]) } }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Sonraki sonuç", "Next result", "Resultado siguiente")) }
+                        IconButton({ hit = -1; controller.clearSearchResult() }) { Icon(Icons.Default.Close, tr("Aramayı kapat", "Close search", "Cerrar la búsqueda")) }
                     }
                 }
                 if (controller is PdfController && controller.selection == null && (chrome || controller.zoom > 1.01f)) {
@@ -409,20 +409,20 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box {
                                     IconButton({ if (autoColor == null) autoColor = highlightColors[0] else colorMenu = true }, Modifier.testTag("pdfHighlightMode")) {
-                                        Icon(Icons.Default.Edit, tr("Vurgu modu", "Highlight mode"), tint = autoColor?.let { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(it)) } ?: LocalContentColor.current)
+                                        Icon(Icons.Default.Edit, tr("Vurgu modu", "Highlight mode", "Modo de resaltado"), tint = autoColor?.let { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(it)) } ?: LocalContentColor.current)
                                     }
                                     DropdownMenu(colorMenu, { colorMenu = false }) {
                                         highlightColors.forEachIndexed { i, c ->
-                                            DropdownMenuItem({ Text(listOf(tr("Sarı", "Yellow"), tr("Yeşil", "Green"), tr("Mavi", "Blue"), tr("Pembe", "Pink"))[i]) }, { autoColor = c; colorMenu = false },
+                                            DropdownMenuItem({ Text(listOf(tr("Sarı", "Yellow", "Amarillo"), tr("Yeşil", "Green", "Verde"), tr("Mavi", "Blue", "Azul"), tr("Pembe", "Pink", "Rosa"))[i]) }, { autoColor = c; colorMenu = false },
                                                 leadingIcon = { Box(Modifier.size(16.dp).background(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(c)), androidx.compose.foundation.shape.CircleShape)) })
                                         }
-                                        DropdownMenuItem({ Text(tr("Vurgu modunu kapat", "Turn off highlight mode")) }, { autoColor = null; colorMenu = false })
+                                        DropdownMenuItem({ Text(tr("Vurgu modunu kapat", "Turn off highlight mode", "Desactivar el modo de resaltado")) }, { autoColor = null; colorMenu = false })
                                     }
                                 }
-                                IconButton({ controller.zoomBy(1 / 1.3f) }, Modifier.testTag("pdfZoomOut")) { Icon(Icons.Default.Remove, tr("Uzaklaştır", "Zoom out")) }
-                                TextButton({ controller.zoomTo(1f) }, Modifier.testTag("pdfZoomFit")) { Text(if (controller.zoom > 1.01f) tr("%${(controller.zoom * 100).toInt()} · sığdır", "${(controller.zoom * 100).toInt()}% · fit") else tr("%100", "100%")) }
-                                IconButton({ controller.zoomBy(1.3f) }, Modifier.testTag("pdfZoomIn")) { Icon(Icons.Default.Add, tr("Yakınlaştır", "Zoom in")) }
-                                IconButton({ panel = Panel.SEARCH }) { Icon(Icons.Default.Search, tr("Ara", "Search")) }
+                                IconButton({ controller.zoomBy(1 / 1.3f) }, Modifier.testTag("pdfZoomOut")) { Icon(Icons.Default.Remove, tr("Uzaklaştır", "Zoom out", "Alejar")) }
+                                TextButton({ controller.zoomTo(1f) }, Modifier.testTag("pdfZoomFit")) { Text(if (controller.zoom > 1.01f) tr("%${(controller.zoom * 100).toInt()} · sığdır", "${(controller.zoom * 100).toInt()}% · fit", "${(controller.zoom * 100).toInt()} % · ajustar") else tr("%100", "100%", "100 %")) }
+                                IconButton({ controller.zoomBy(1.3f) }, Modifier.testTag("pdfZoomIn")) { Icon(Icons.Default.Add, tr("Yakınlaştır", "Zoom in", "Acercar")) }
+                                IconButton({ panel = Panel.SEARCH }) { Icon(Icons.Default.Search, tr("Ara", "Search", "Buscar")) }
                             }
                         }
                     }
@@ -430,16 +430,16 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                 AnimatedVisibility(chrome && controller.selection == null, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
                     ReaderBottomPanel(
                         chapter = position?.chapter?.ifEmpty { book.title } ?: book.title,
-                        page = position?.let { tr("${it.page} / ${if (it.approximate) "~" else ""}${it.pages} · %${(it.progress * 100).toInt()}", "${it.page} / ${if (it.approximate) "~" else ""}${it.pages} · ${(it.progress * 100).toInt()}%") }.orEmpty(),
+                        page = position?.let { tr("${it.page} / ${if (it.approximate) "~" else ""}${it.pages} · %${(it.progress * 100).toInt()}", "${it.page} / ${if (it.approximate) "~" else ""}${it.pages} · ${(it.progress * 100).toInt()}%", "${it.page} / ${if (it.approximate) "~" else ""}${it.pages} · ${(it.progress * 100).toInt()} %") }.orEmpty(),
                         progress = position?.progress ?: 0f, orientation = r.orientation, onSeek = { controller.jumpSeek(it) },
                         onOrientation = {
                             val next = Orientation.entries[(r.orientation.ordinal + 1) % Orientation.entries.size]
                             session.update(config.copy(reader = r.copy(orientation = next)))
                         },
                     ) { close ->
-                        DropdownMenuItem({ Text(tr("Gelişmiş ayarlar", "Advanced settings")) }, { close(); panel = Panel.ADVANCED })
-                        DropdownMenuItem({ Text(tr("Sayfaya veya yüzdeye git", "Go to page or percent")) }, { close(); jumping = true })
-                        DropdownMenuItem({ Text(tr("Yer imleri ve notlar", "Bookmarks and notes")) }, { close(); panel = Panel.TOC })
+                        DropdownMenuItem({ Text(tr("Gelişmiş ayarlar", "Advanced settings", "Ajustes avanzados")) }, { close(); panel = Panel.ADVANCED })
+                        DropdownMenuItem({ Text(tr("Sayfaya veya yüzdeye git", "Go to page or percent", "Ir a página o porcentaje")) }, { close(); jumping = true })
+                        DropdownMenuItem({ Text(tr("Yer imleri ve notlar", "Bookmarks and notes", "Marcadores y notas")) }, { close(); panel = Panel.TOC })
                     }
                 }
             }
@@ -469,14 +469,14 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
 
     if (jumping) position?.let { p -> PageDialog(p.page, p.pages, p.progress, { jumping = false }) { f -> jumping = false; controller.jumpSeek(f) } }
     controller.externalLink?.let { link ->
-        AlertDialog({ controller.externalLink = null }, title = { Text(tr("Dış bağlantı", "External link")) }, text = { Text(link) },
+        AlertDialog({ controller.externalLink = null }, title = { Text(tr("Dış bağlantı", "External link", "Enlace externo")) }, text = { Text(link) },
             confirmButton = {
                 TextButton({
                     controller.externalLink = null
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
-                        .onFailure { Toast.makeText(context, tr("Bu bağlantıyı açacak uygulama yok", "No app can open this link"), Toast.LENGTH_SHORT).show() }
-                }) { Text(tr("Tarayıcıda aç", "Open in browser")) }
-            }, dismissButton = { TextButton({ controller.externalLink = null }) { Text(tr("Vazgeç", "Cancel")) } })
+                        .onFailure { Toast.makeText(context, tr("Bu bağlantıyı açacak uygulama yok", "No app can open this link", "Ninguna app puede abrir este enlace"), Toast.LENGTH_SHORT).show() }
+                }) { Text(tr("Tarayıcıda aç", "Open in browser", "Abrir en el navegador")) }
+            }, dismissButton = { TextButton({ controller.externalLink = null }) { Text(tr("Vazgeç", "Cancel", "Cancelar")) } })
     }
     noteFor?.let { sel ->
         NoteDialog(sel.text, "", "#FFD54F", onDismiss = { noteFor = null }, onDelete = null) { note, color ->
@@ -505,22 +505,22 @@ private fun PageDialog(page: Int, pages: Int, progress: Float, dismiss: () -> Un
     val pct = pctText.replace(',', '.').toFloatOrNull()?.takeIf { it in 0f..100f }
     val target: Float? = if (byPercent) pct?.let { (it / 100f).coerceIn(0f, 0.9999f) }
         else n?.let { if (it == 1) 0f else ((it - 0.5f) / pages).coerceIn(0f, 0.9999f) }
-    AlertDialog(dismiss, title = { Text(tr("Sayfaya veya yüzdeye git", "Go to page or percent")) },
+    AlertDialog(dismiss, title = { Text(tr("Sayfaya veya yüzdeye git", "Go to page or percent", "Ir a página o porcentaje")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(pageText, {
                     pageText = it.filter(Char::isDigit).take(6); byPercent = false
                     pageText.toIntOrNull()?.takeIf { v -> v in 1..pages }?.let { v -> pctText = Math.round((v - 1f) / maxOf(pages - 1, 1) * 100f).toString() }
-                }, label = { Text(tr("Sayfa: 1 – $pages (şu an $page)", "Page: 1 – $pages (now $page)")) }, singleLine = true,
+                }, label = { Text(tr("Sayfa: 1 – $pages (şu an $page)", "Page: 1 – $pages (now $page)", "Página: 1 – $pages (ahora $page)")) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
                 OutlinedTextField(pctText, {
                     pctText = it.filter { c -> c.isDigit() || c == '.' || c == ',' }.take(5); byPercent = true
                     pctText.replace(',', '.').toFloatOrNull()?.takeIf { v -> v in 0f..100f }?.let { v -> pageText = minOf(pages, (v / 100f * pages).toInt() + 1).toString() }
-                }, label = { Text(tr("Yüzde: 0 – 100 (şu an ${Math.round(progress * 100f)})", "Percent: 0 – 100 (now ${Math.round(progress * 100f)})")) }, singleLine = true,
-                    supportingText = { Text(tr("Kindle'da %42 yazan yere gitmek için yüzdeyi yaz.", "To go where your Kindle says 42%, type the percent.")) },
+                }, label = { Text(tr("Yüzde: 0 – 100 (şu an ${Math.round(progress * 100f)})", "Percent: 0 – 100 (now ${Math.round(progress * 100f)})", "Porcentaje: 0 – 100 (ahora ${Math.round(progress * 100f)})")) }, singleLine = true,
+                    supportingText = { Text(tr("Kindle'da %42 yazan yere gitmek için yüzdeyi yaz.", "To go where your Kindle says 42%, type the percent.", "Para ir adonde tu Kindle indica 42 %, escribe el porcentaje.")) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
             }
         },
-        confirmButton = { TextButton({ target?.let(go) }, enabled = target != null) { Text(tr("Git", "Go")) } },
-        dismissButton = { TextButton(dismiss) { Text(tr("Vazgeç", "Cancel")) } })
+        confirmButton = { TextButton({ target?.let(go) }, enabled = target != null) { Text(tr("Git", "Go", "Ir")) } },
+        dismissButton = { TextButton(dismiss) { Text(tr("Vazgeç", "Cancel", "Cancelar")) } })
 }

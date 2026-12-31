@@ -5,92 +5,110 @@ module.exports = {
   "COUNTRY": [
    "",
    "Ülke",
-   "Country"
+   "Country",
+   "País"
   ],
   "CITY": [
    "",
    "Şehir",
-   "City"
+   "City",
+   "Ciudad"
   ],
   "DISTRICT": [
    "",
    "Semt",
-   "District"
+   "District",
+   "Barrio"
   ],
   "STATION": [
    "Station",
    "İstasyon",
-   "Station"
+   "Station",
+   "Estación"
   ],
   "STREET": [
    "Street",
    "Cadde, sokak",
-   "Street"
+   "Street",
+   "Calle"
   ],
   "PARK": [
    "Park",
    "Park",
-   "Park"
+   "Park",
+   "Parque"
   ],
   "SCHOOL": [
    "University",
    "Okul",
-   "School"
+   "School",
+   "Escuela"
   ],
   "HOSPITAL": [
    "Hospital",
    "Hastane",
+   "Hospital",
    "Hospital"
   ],
   "CAFE": [
    "Cafe",
    "Kafe, lokanta",
-   "Café, restaurant"
+   "Café, restaurant",
+   "Café, restaurante"
   ],
   "HOTEL": [
    "Hotel",
    "Otel",
+   "Hotel",
    "Hotel"
   ],
   "CULTURE": [
    "Museum",
    "Kültür",
-   "Culture"
+   "Culture",
+   "Cultura"
   ],
   "SHOP": [
    "Store",
    "Mağaza",
-   "Shop"
+   "Shop",
+   "Tienda"
   ],
   "WORSHIP": [
    "Temple",
    "İbadet yeri",
-   "Place of worship"
+   "Place of worship",
+   "Lugar de culto"
   ],
   "LANDMARK": [
    "",
    "Yapı",
-   "Landmark"
+   "Landmark",
+   "Edificio"
   ],
   "MOUNTAIN": [
    "Mount",
    "Dağ",
-   "Mountain"
+   "Mountain",
+   "Montaña"
   ],
   "WATER": [
    "River",
    "Su",
-   "Water"
+   "Water",
+   "Agua"
   ],
   "ISLAND": [
    "Island",
    "Ada",
-   "Island"
+   "Island",
+   "Isla"
   ],
   "PLACE": [
    "",
    "Yer",
-   "Place"
+   "Place",
+   "Lugar"
   ]
  },
  "venues": [

@@ -3,7 +3,7 @@ package app.okur.data
 import app.okur.BuildConfig
 import app.okur.OkurApp
 import app.okur.engine.TextIndex
-import app.okur.engine.turkish
+import app.okur.engine.tr
 import app.okur.engine.places.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -117,7 +117,7 @@ class BookPlaces(private val app: OkurApp) {
 
     /** Looks a name up for the reader, who then picks the right one. */
     suspend fun lookUp(name: String, near: Pair<Double, Double>?): List<Option> = withContext(Dispatchers.IO) {
-        val wiki = runCatching { Wikidata(http(0)).search(name, if (turkish) "tr" else "en") }
+        val wiki = runCatching { Wikidata(http(0)).search(name, tr("tr", "en", "es")) }
         val osm = runCatching { Fallback(Photon(http(0)), Nominatim(http(0))).search(name, "en", near) }
         if (wiki.isFailure && osm.isFailure) throw IOException()
         (wiki.getOrDefault(emptyList()).filter { it.placed }.sortedByDescending { it.fame }.take(6) + osm.getOrDefault(emptyList()).take(6)).distinctBy { "%.3f,%.3f".format(it.lat, it.lon) }

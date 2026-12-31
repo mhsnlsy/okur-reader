@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-let sortNames = [("RECENT", L("Son okunan", "Recently read")), ("ADDED", L("Eklenme", "Date added")), ("TITLE", L("Ad", "Title")), ("AUTHOR", L("Yazar", "Author")), ("PROGRESS", L("İlerleme", "Progress"))]
+let sortNames = [("RECENT", L("Son okunan", "Recently read", "Leídos recientemente")), ("ADDED", L("Eklenme", "Date added", "Fecha de alta")), ("TITLE", L("Ad", "Title", "Título")), ("AUTHOR", L("Yazar", "Author", "Autor")), ("PROGRESS", L("İlerleme", "Progress", "Progreso"))]
 private let bookTypes: [UTType] = [.epub, .pdf, .plainText, .rtf, .html] + ["mobi", "azw", "azw3", "prc", "doc", "docx", "txt", "htm"].compactMap { UTType(filenameExtension: $0) }
 
 struct LibraryView: View {
@@ -39,7 +39,7 @@ struct LibraryView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header(all)
-                    if store.importing { ProgressView(L("Kitaplar ekleniyor…", "Adding books…")).frame(maxWidth: .infinity) }
+                    if store.importing { ProgressView(L("Kitaplar ekleniyor…", "Adding books…", "Añadiendo libros…")).frame(maxWidth: .infinity) }
                     if !all.isEmpty {
                         search.frame(maxWidth: onPad ? 520 : .infinity)
                         if !recent.isEmpty && status.isEmpty && shelf == 0 && query.isEmpty { continueCards(Array(recent)) }
@@ -54,7 +54,7 @@ struct LibraryView: View {
             }
             if !all.isEmpty {
                 Button { picking = true } label: {
-                    Label(L("Kitap ekle", "Add books"), systemImage: "plus").font(.headline).foregroundColor(Ink.paper).padding(.horizontal, 22).frame(height: 54).background(Capsule().fill(Ink.accent)).shadow(color: .black.opacity(0.18), radius: 8, y: 3)
+                    Label(L("Kitap ekle", "Add books", "Añadir libros"), systemImage: "plus").font(.headline).foregroundColor(Ink.paper).padding(.horizontal, 22).frame(height: 54).background(Capsule().fill(Ink.accent)).shadow(color: .black.opacity(0.18), radius: 8, y: 3)
                 }.padding(onPad ? 32 : 20).accessibilityIdentifier("addBook")
             }
         }
@@ -70,35 +70,35 @@ struct LibraryView: View {
                 }
             }.environmentObject(store).tint(Ink.accent)
         }
-        .confirmationDialog(removing.map { L("“\($0.title)” kaldırılsın mı?", "Remove “\($0.title)”?") } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
-            Button(L("Kitaplıktan kaldır", "Remove from library"), role: .destructive) { if let b = removing { Core.shared.fire("removeBook", b.id) }; removing = nil }
-            Button(L("Vazgeç", "Cancel"), role: .cancel) { removing = nil }
-        } message: { Text(store.snap?.sync.signedIn == true ? L("Yer imleri ve notlarıyla birlikte, eşitlenen diğer cihazlardan da kaldırılır.", "It will also be removed from your synced devices, along with its bookmarks and notes.") : L("Yer imleri ve notları da silinir.", "Its bookmarks and notes will be deleted too.")) }
+        .confirmationDialog(removing.map { L("“\($0.title)” kaldırılsın mı?", "Remove “\($0.title)”?", "¿Quitar “\($0.title)”?") } ?? "", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
+            Button(L("Kitaplıktan kaldır", "Remove from library", "Quitar de la biblioteca"), role: .destructive) { if let b = removing { Core.shared.fire("removeBook", b.id) }; removing = nil }
+            Button(L("Vazgeç", "Cancel", "Cancelar"), role: .cancel) { removing = nil }
+        } message: { Text(store.snap?.sync.signedIn == true ? L("Yer imleri ve notlarıyla birlikte, eşitlenen diğer cihazlardan da kaldırılır.", "It will also be removed from your synced devices, along with its bookmarks and notes.", "También se quitará de tus dispositivos sincronizados, junto con sus marcadores y notas.") : L("Yer imleri ve notları da silinir.", "Its bookmarks and notes will be deleted too.", "También se eliminarán sus marcadores y notas.")) }
     }
 
     private func header(_ all: [Book]) -> some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(L("Kitaplığım", "My Library")).font(Fonts.serif(29, .largeTitle)).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
-                if !all.isEmpty { Text(L("\(all.count) kitap · \(all.filter { $0.readingStatus == "READING" }.count) okunuyor", "\(plural(all.count, "book")) · \(all.filter { $0.readingStatus == "READING" }.count) in progress")).font(.subheadline).foregroundColor(Ink.soft) }
+                Text(L("Kitaplığım", "My Library", "Mi biblioteca")).font(Fonts.serif(29, .largeTitle)).lineLimit(1).minimumScaleFactor(0.7).accessibilityAddTraits(.isHeader)
+                if !all.isEmpty { Text(L("\(all.count) kitap · \(all.filter { $0.readingStatus == "READING" }.count) okunuyor", "\(plural(all.count, "book")) · \(all.filter { $0.readingStatus == "READING" }.count) in progress", "\(plural(all.count, "libro", "libros")) · leyendo: \(all.filter { $0.readingStatus == "READING" }.count)")).font(.subheadline).foregroundColor(Ink.soft) }
             }
             Spacer(minLength: 0)
             RoundButton(icon: "books.vertical", label: "Goodreads", accent: true) { page = .goodreads }
-            RoundButton(icon: "chart.bar", label: L("Okuma istatistikleri", "Reading statistics")) { page = .stats }
-            RoundButton(icon: "gearshape", label: L("Ayarlar", "Settings")) { page = .settings }
+            RoundButton(icon: "chart.bar", label: L("Okuma istatistikleri", "Reading statistics", "Estadísticas de lectura")) { page = .stats }
+            RoundButton(icon: "gearshape", label: L("Ayarlar", "Settings", "Ajustes")) { page = .settings }
         }
     }
     private var search: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").foregroundColor(Ink.soft)
-            TextField(L("Kitap veya yazar ara", "Search title or author"), text: $query).autocorrectionDisabled().submitLabel(.search)
-            if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundColor(Ink.soft) }.accessibilityLabel(L("Aramayı temizle", "Clear search")) }
+            TextField(L("Kitap veya yazar ara", "Search title or author", "Buscar título o autor"), text: $query).autocorrectionDisabled().submitLabel(.search)
+            if !query.isEmpty { Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundColor(Ink.soft) }.accessibilityLabel(L("Aramayı temizle", "Clear search", "Borrar la búsqueda")) }
         }.padding(.horizontal, 16).frame(height: 46).background(Capsule().fill(Ink.card))
     }
     private var chips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Pill(label: L("Tümü", "All"), on: status.isEmpty && shelf == 0) { status = ""; shelf = 0 }
+                Pill(label: L("Tümü", "All", "Todos"), on: status.isEmpty && shelf == 0) { status = ""; shelf = 0 }
                 ForEach(ReadingStatus.allCases, id: \.self) { s in Pill(label: s.label, on: status == s.rawValue) { status = status == s.rawValue ? "" : s.rawValue } }
                 ForEach(store.snap?.shelves ?? []) { s in Pill(label: s.name, on: shelf == s.id) { shelf = shelf == s.id ? 0 : s.id } }
             }.padding(.horizontal, side)
@@ -106,22 +106,22 @@ struct LibraryView: View {
     }
     private func sortRow(_ grid: Bool) -> some View {
         HStack {
-            Text(L("Kitaplar", "Books")).font(Fonts.serif(21)).accessibilityAddTraits(.isHeader)
+            Text(L("Kitaplar", "Books", "Libros")).font(Fonts.serif(21)).accessibilityAddTraits(.isHeader)
             Spacer()
             Menu {
                 ForEach(sortNames, id: \.0) { s in Button { store.set("sort", s.0) } label: { if store.settings?.sort == s.0 { Label(s.1, systemImage: "checkmark") } else { Text(s.1) } } }
             } label: { Label(sortNames.first { $0.0 == store.settings?.sort }?.1 ?? "", systemImage: "arrow.up.arrow.down").font(.subheadline.weight(.medium)).frame(height: 44) }
-            Button { store.set("grid", !grid) } label: { Image(systemName: grid ? "list.bullet" : "square.grid.2x2").frame(width: 44, height: 44) }.accessibilityLabel(grid ? L("Liste görünümü", "List view") : L("Izgara görünümü", "Grid view"))
+            Button { store.set("grid", !grid) } label: { Image(systemName: grid ? "list.bullet" : "square.grid.2x2").frame(width: 44, height: 44) }.accessibilityLabel(grid ? L("Liste görünümü", "List view", "Vista de lista") : L("Izgara görünümü", "Grid view", "Vista de cuadrícula"))
         }
     }
     private func empty(_ none: Bool) -> some View {
         VStack(spacing: 14) {
             Image(systemName: "book").font(.system(size: 40)).foregroundColor(Ink.accent).frame(width: 96, height: 96).background(Circle().fill(Ink.accentCard))
-            Text(none ? L("İlk kitabını ekle", "Add your first book") : L("Eşleşen kitap yok", "No matching books")).font(Fonts.serif(21))
+            Text(none ? L("İlk kitabını ekle", "Add your first book", "Añade tu primer libro") : L("Eşleşen kitap yok", "No matching books", "No hay libros que coincidan")).font(Fonts.serif(21))
             if none && !store.importing {
-                Text(L("EPUB, MOBI, PDF, DOCX, DOC, RTF, TXT veya HTML", "EPUB, MOBI, PDF, DOCX, DOC, RTF, TXT or HTML")).font(.subheadline).foregroundColor(Ink.soft).multilineTextAlignment(.center)
-                Button { picking = true } label: { Text(L("Kitap ekle", "Add books")).font(.headline).foregroundColor(Ink.paper).padding(.horizontal, 26).frame(height: 50).background(Capsule().fill(Ink.accent)) }.accessibilityIdentifier("addBook")
-                if store.snap?.sync.signedIn != true { Button(L("Google Drive’daki kitaplığımı getir", "Get my library from Google Drive")) { page = .settings }.font(.subheadline.weight(.medium)).frame(height: 44) }
+                Text(L("EPUB, MOBI, PDF, DOCX, DOC, RTF, TXT veya HTML", "EPUB, MOBI, PDF, DOCX, DOC, RTF, TXT or HTML", "EPUB, MOBI, PDF, DOCX, DOC, RTF, TXT o HTML")).font(.subheadline).foregroundColor(Ink.soft).multilineTextAlignment(.center)
+                Button { picking = true } label: { Text(L("Kitap ekle", "Add books", "Añadir libros")).font(.headline).foregroundColor(Ink.paper).padding(.horizontal, 26).frame(height: 50).background(Capsule().fill(Ink.accent)) }.accessibilityIdentifier("addBook")
+                if store.snap?.sync.signedIn != true { Button(L("Google Drive’daki kitaplığımı getir", "Get my library from Google Drive", "Traer mi biblioteca de Google Drive")) { page = .settings }.font(.subheadline.weight(.medium)).frame(height: 44) }
             }
         }.frame(maxWidth: .infinity).padding(.top, 70)
     }
@@ -133,10 +133,10 @@ struct LibraryView: View {
                         HStack(spacing: 16) {
                             Cover(book: b).frame(width: 76)
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(L("Okumaya devam et", "Continue reading")).font(.caption.weight(.semibold)).foregroundColor(Ink.accent)
+                                Text(L("Okumaya devam et", "Continue reading", "Seguir leyendo")).font(.caption.weight(.semibold)).foregroundColor(Ink.accent)
                                 Text(b.title).font(Fonts.serif(17, .headline)).lineLimit(2).multilineTextAlignment(.leading)
                                 Text(b.writer).font(.footnote).foregroundColor(Ink.soft).lineLimit(1)
-                                HStack(spacing: 10) { Bar(value: b.progress); Text(L("%\(Int(b.progress * 100))", "\(Int(b.progress * 100))%")).font(.caption.weight(.medium).monospacedDigit()) }.padding(.top, 6)
+                                HStack(spacing: 10) { Bar(value: b.progress); Text(L("%\(Int(b.progress * 100))", "\(Int(b.progress * 100))%", "\(Int(b.progress * 100)) %")).font(.caption.weight(.medium).monospacedDigit()) }.padding(.top, 6)
                             }.frame(maxWidth: .infinity, alignment: .leading)
                         }.padding(16).frame(width: min(UIScreen.main.bounds.width - (books.count == 1 ? 40 : 72), 420)).background(RoundedRectangle(cornerRadius: 24).fill(Ink.accentCard))
                     }.buttonStyle(.plain)
@@ -147,17 +147,17 @@ struct LibraryView: View {
 
     private func cell<V: View>(_ b: Book, @ViewBuilder _ content: () -> V) -> some View {
         Button { store.openBook = b.id } label: { content() }.buttonStyle(.plain).accessibilityElement(children: .ignore).accessibilityAddTraits(.isButton)
-            .accessibilityLabel(L("\(b.title), \(b.writer), \(b.fileType), yüzde \(Int(b.progress * 100))", "\(b.title), \(b.writer), \(b.fileType), \(Int(b.progress * 100)) percent")).accessibilityIdentifier("book")
+            .accessibilityLabel(L("\(b.title), \(b.writer), \(b.fileType), yüzde \(Int(b.progress * 100))", "\(b.title), \(b.writer), \(b.fileType), \(Int(b.progress * 100)) percent", "\(b.title), \(b.writer), \(b.fileType), \(Int(b.progress * 100)) por ciento")).accessibilityIdentifier("book")
             .contextMenu {
-                Button { detail = b } label: { Label(L("Kitap detayları", "Book details"), systemImage: "info.circle") }
-                Menu(L("Okuma durumu", "Reading status")) { ForEach(ReadingStatus.allCases, id: \.self) { s in Button { Core.shared.fire("updateBook", b.id, ["readingStatus": s.rawValue]) } label: { if s.rawValue == b.readingStatus { Label(s.label, systemImage: "checkmark") } else { Text(s.label) } } } }
+                Button { detail = b } label: { Label(L("Kitap detayları", "Book details", "Detalles del libro"), systemImage: "info.circle") }
+                Menu(L("Okuma durumu", "Reading status", "Estado de lectura")) { ForEach(ReadingStatus.allCases, id: \.self) { s in Button { Core.shared.fire("updateBook", b.id, ["readingStatus": s.rawValue]) } label: { if s.rawValue == b.readingStatus { Label(s.label, systemImage: "checkmark") } else { Text(s.label) } } } }
                 if let shelves = store.snap?.shelves, !shelves.isEmpty {
-                    Menu(L("Koleksiyonlar", "Collections")) { ForEach(shelves) { s in
+                    Menu(L("Koleksiyonlar", "Collections", "Colecciones")) { ForEach(shelves) { s in
                         let on = store.snap?.bookShelves.contains { $0.bookId == b.id && $0.collectionId == s.id } ?? false
                         Button { Core.shared.fire("setShelf", b.id, s.id, !on) } label: { if on { Label(s.name, systemImage: "checkmark") } else { Text(s.name) } }
                     } }
                 }
-                Button(role: .destructive) { removing = b } label: { Label(L("Kitaplıktan kaldır", "Remove from library"), systemImage: "trash") }
+                Button(role: .destructive) { removing = b } label: { Label(L("Kitaplıktan kaldır", "Remove from library", "Quitar de la biblioteca"), systemImage: "trash") }
             }
     }
 }
@@ -206,7 +206,7 @@ private struct RowCell: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(book.title).font(Fonts.serif(16, .headline)).lineLimit(2).multilineTextAlignment(.leading)
                 Text(book.writer).font(.footnote).foregroundColor(Ink.soft).lineLimit(1)
-                Text(L("\(book.fileType) · \(book.statusLabel) · %\(Int(book.progress * 100))", "\(book.fileType) · \(book.statusLabel) · \(Int(book.progress * 100))%")).font(.caption).foregroundColor(Ink.soft)
+                Text(L("\(book.fileType) · \(book.statusLabel) · %\(Int(book.progress * 100))", "\(book.fileType) · \(book.statusLabel) · \(Int(book.progress * 100))%", "\(book.fileType) · \(book.statusLabel) · \(Int(book.progress * 100)) %")).font(.caption).foregroundColor(Ink.soft)
                 Bar(value: book.progress).padding(.top, 3)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }.contentShape(Rectangle())
@@ -230,35 +230,35 @@ struct BookDetail: View {
                         Cover(book: b).frame(width: 96)
                         VStack(alignment: .leading, spacing: 6) {
                             Text(b.title).font(Fonts.serif(20)); Text(b.writer).foregroundColor(Ink.soft)
-                            Button { dismiss(); store.openBook = b.id } label: { Text(b.lastOpenedAt > 0 ? L("Devam et", "Continue") : L("Oku", "Read")).font(.headline).foregroundColor(Ink.paper).padding(.horizontal, 22).frame(height: 44).background(Capsule().fill(Ink.accent)) }.buttonStyle(.plain).padding(.top, 6)
+                            Button { dismiss(); store.openBook = b.id } label: { Text(b.lastOpenedAt > 0 ? L("Devam et", "Continue", "Continuar") : L("Oku", "Read", "Leídos")).font(.headline).foregroundColor(Ink.paper).padding(.horizontal, 22).frame(height: 44).background(Capsule().fill(Ink.accent)) }.buttonStyle(.plain).padding(.top, 6)
                         }
                     }.padding(8).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
-                    Section(L("Bilgiler", "Details")) {
-                        TextField(L("Ad", "Title"), text: $title).onSubmit { save(b) }
-                        TextField(L("Yazar", "Author"), text: $author).onSubmit { save(b) }
-                        Picker(L("Durum", "Status"), selection: Binding(get: { b.readingStatus }, set: { Core.shared.fire("updateBook", b.id, ["readingStatus": $0]) })) { ForEach(ReadingStatus.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) } }
-                        row(L("İlerleme", "Progress"), L("%\(Int(b.progress * 100))", "\(Int(b.progress * 100))%"))
-                        row(L("Okuma süresi", "Reading time"), timeText(store.snap?.history.filter { $0.bookId == b.id }.reduce(0) { $0 + $1.readingTime } ?? 0))
-                        row(L("Biçim", "Format"), b.format.isEmpty ? b.fileType : b.format)
-                        row(L("Boyut", "Size"), ByteCountFormatter.string(fromByteCount: Int64(b.fileSize), countStyle: .file))
-                        if !b.publisher.isEmpty { row(L("Yayınevi", "Publisher"), b.publisher) }
-                        if !b.language.isEmpty { row(L("Dil", "Language"), b.language) }
-                        row(L("Eklenme", "Date added"), dayText(b.addedAt))
+                    Section(L("Bilgiler", "Details", "Detalles")) {
+                        TextField(L("Ad", "Title", "Título"), text: $title).onSubmit { save(b) }
+                        TextField(L("Yazar", "Author", "Autor"), text: $author).onSubmit { save(b) }
+                        Picker(L("Durum", "Status", "Estado"), selection: Binding(get: { b.readingStatus }, set: { Core.shared.fire("updateBook", b.id, ["readingStatus": $0]) })) { ForEach(ReadingStatus.allCases, id: \.rawValue) { Text($0.label).tag($0.rawValue) } }
+                        row(L("İlerleme", "Progress", "Progreso"), L("%\(Int(b.progress * 100))", "\(Int(b.progress * 100))%", "\(Int(b.progress * 100)) %"))
+                        row(L("Okuma süresi", "Reading time", "Tiempo de lectura"), timeText(store.snap?.history.filter { $0.bookId == b.id }.reduce(0) { $0 + $1.readingTime } ?? 0))
+                        row(L("Biçim", "Format", "Formato"), b.format.isEmpty ? b.fileType : b.format)
+                        row(L("Boyut", "Size", "Tamaño"), ByteCountFormatter.string(fromByteCount: Int64(b.fileSize), countStyle: .file))
+                        if !b.publisher.isEmpty { row(L("Yayınevi", "Publisher", "Editorial"), b.publisher) }
+                        if !b.language.isEmpty { row(L("Dil", "Language", "Idioma"), b.language) }
+                        row(L("Eklenme", "Date added", "Fecha de alta"), dayText(b.addedAt))
                     }
                     if let shelves = store.snap?.shelves, !shelves.isEmpty {
-                        Section(L("Koleksiyonlar", "Collections")) { ForEach(shelves) { s in
+                        Section(L("Koleksiyonlar", "Collections", "Colecciones")) { ForEach(shelves) { s in
                             Toggle(s.name, isOn: Binding(get: { store.snap?.bookShelves.contains { $0.bookId == b.id && $0.collectionId == s.id } ?? false }, set: { Core.shared.fire("setShelf", b.id, s.id, $0) }))
                         } }
                     }
-                    if !b.description.isEmpty { Section(L("Açıklama", "Description")) { Text(b.description).font(.subheadline) } }
+                    if !b.description.isEmpty { Section(L("Açıklama", "Description", "Descripción")) { Text(b.description).font(.subheadline) } }
                     Section {
-                        Button(L("Vurguları ve notları paylaş", "Share highlights and notes")) { Task { await shareNotes(b) } }
-                        Button(L("Kitap dosyasını paylaş", "Share the book file")) { Task { if let p = try? await Core.shared.get(String.self, "bookFile", b.id) { shareFile(p, b) } } }
-                        Button(L("Kitaplıktan kaldır", "Remove from library"), role: .destructive, action: remove)
+                        Button(L("Vurguları ve notları paylaş", "Share highlights and notes", "Compartir resaltados y notas")) { Task { await shareNotes(b) } }
+                        Button(L("Kitap dosyasını paylaş", "Share the book file", "Compartir el archivo del libro")) { Task { if let p = try? await Core.shared.get(String.self, "bookFile", b.id) { shareFile(p, b) } } }
+                        Button(L("Kitaplıktan kaldır", "Remove from library", "Quitar de la biblioteca"), role: .destructive, action: remove)
                     }
                 }
-                .modifier(PaperList()).navigationTitle(L("Kitap detayları", "Book details")).navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Bitti", "Done")) { save(b); dismiss() } } }
+                .modifier(PaperList()).navigationTitle(L("Kitap detayları", "Book details", "Detalles del libro")).navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button(L("Bitti", "Done", "Listo")) { save(b); dismiss() } } }
                 .onAppear { title = b.title; author = b.author }
                 .sheet(item: $share) { ShareSheet(items: $0.items) }
             }

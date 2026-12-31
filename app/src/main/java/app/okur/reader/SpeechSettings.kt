@@ -53,18 +53,18 @@ fun SpeechSettingsDialog(speech: Speech, rate: Float, onRate: (Float) -> Unit, o
     var note by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(onDismissRequest = { cat?.stopPreview(); onDismiss() },
-        title = { Text(tr("Sesli okuma ayarları", "Read aloud settings")) },
+        title = { Text(tr("Sesli okuma ayarları", "Read aloud settings", "Ajustes de lectura en voz alta")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()).testTag("speechSettings"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 speech.message?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                 when {
-                    cat == null || (!cat.ready && !cat.failed) -> Text(tr("Ses motorları taranıyor…", "Looking for speech engines…"))
-                    cat.failed -> Text(tr("Bu motor başlatılamadı. Başka bir motor seç ya da telefonun metin okuma ayarlarını aç.", "This engine couldn't start. Choose another one or open the phone's text-to-speech settings."), color = MaterialTheme.colorScheme.error)
+                    cat == null || (!cat.ready && !cat.failed) -> Text(tr("Ses motorları taranıyor…", "Looking for speech engines…", "Buscando motores de voz…"))
+                    cat.failed -> Text(tr("Bu motor başlatılamadı. Başka bir motor seç ya da telefonun metin okuma ayarlarını aç.", "This engine couldn't start. Choose another one or open the phone's text-to-speech settings.", "No se pudo iniciar este motor. Elige otro o abre los ajustes de texto a voz del teléfono."), color = MaterialTheme.colorScheme.error)
                 }
                 if (cat != null && cat.ready) {
-                    Text(tr("Motor", "Engine"), style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Motor", "Engine", "Motor"), style = MaterialTheme.typography.labelLarge)
                     val shown = cat.engines
-                    if (shown.isEmpty()) Text(tr("Yüklü ses motoru bulunamadı.", "No speech engine is installed."))
+                    if (shown.isEmpty()) Text(tr("Yüklü ses motoru bulunamadı.", "No speech engine is installed.", "No hay ningún motor de voz instalado."))
                     shown.forEach { e ->
                         val selected = (engine.ifEmpty { cat.defaultEngine }) == e.name
                         Row(Modifier.fillMaxWidth().clickable { if (!selected) { prefs.engine = e.name; engine = e.name; speech.reconfigure() } }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -73,12 +73,12 @@ fun SpeechSettingsDialog(speech: Speech, rate: Float, onRate: (Float) -> Unit, o
                         }
                     }
 
-                    Text(tr("Okuma dili", "Reading language"), style = MaterialTheme.typography.labelLarge)
-                    if (language.isEmpty()) Text(tr("Kitabın dili bilinmiyor; bir dil seç. Seçimin bu kitap için hatırlanır.", "The book's language is unknown; choose one. Your choice is remembered for this book."), style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Okuma dili", "Reading language", "Idioma de lectura"), style = MaterialTheme.typography.labelLarge)
+                    if (language.isEmpty()) Text(tr("Kitabın dili bilinmiyor; bir dil seç. Seçimin bu kitap için hatırlanır.", "The book's language is unknown; choose one. Your choice is remembered for this book.", "No se conoce el idioma del libro; elige uno. Tu elección se recuerda para este libro."), style = MaterialTheme.typography.bodySmall)
                     val langs = cat.languages()
                     var menu by remember { mutableStateOf(false) }
                     Box {
-                        OutlinedButton({ menu = true }) { Text(if (language.isEmpty()) tr("Dil seç", "Choose language") else Locale.forLanguageTag(language).getDisplayName(uiLocale)) }
+                        OutlinedButton({ menu = true }) { Text(if (language.isEmpty()) tr("Dil seç", "Choose language", "Elegir idioma") else Locale.forLanguageTag(language).getDisplayName(uiLocale)) }
                         DropdownMenu(menu, { menu = false }) {
                             langs.forEach { l ->
                                 DropdownMenuItem({ Text(l.getDisplayName(uiLocale)) }, onClick = {
@@ -88,46 +88,46 @@ fun SpeechSettingsDialog(speech: Speech, rate: Float, onRate: (Float) -> Unit, o
                         }
                     }
                     if (language.isNotEmpty() && !cat.languageAvailable(language)) {
-                        Text(tr("Bu motorda ${Locale.forLanguageTag(language).getDisplayName(uiLocale)} sesi yüklü değil.", "This engine has no voice for ${Locale.forLanguageTag(language).getDisplayName(uiLocale)}."), color = MaterialTheme.colorScheme.error)
-                        TextButton({ installVoiceData(context) }) { Text(tr("Ses verisini yükle", "Install voice data")) }
+                        Text(tr("Bu motorda ${Locale.forLanguageTag(language).getDisplayName(uiLocale)} sesi yüklü değil.", "This engine has no voice for ${Locale.forLanguageTag(language).getDisplayName(uiLocale)}.", "Este motor no tiene voz para ${Locale.forLanguageTag(language).getDisplayName(uiLocale)}."), color = MaterialTheme.colorScheme.error)
+                        TextButton({ installVoiceData(context) }) { Text(tr("Ses verisini yükle", "Install voice data", "Instalar datos de voz")) }
                     }
 
                     val forLanguage = cat.voices.filter { language.isNotEmpty() && it.locale.language == Locale.forLanguageTag(language).language }
-                    Text(tr("Ses", "Voice"), style = MaterialTheme.typography.labelLarge)
-                    if (language.isEmpty()) Text(tr("Önce dil seç.", "Choose a language first."), style = MaterialTheme.typography.bodySmall)
-                    else if (forLanguage.isEmpty()) Text(tr("Bu dil için ses bulunamadı. Motor ayarlarından ses verisini indir.", "No voice found for this language. Download voice data in the engine's settings."), style = MaterialTheme.typography.bodySmall)
-                    ListItem({ Text(tr("Otomatik (motorun varsayılanı)", "Automatic (engine default)")) }, Modifier.clickable { voiceName = ""; prefs.setVoice(language, ""); speech.reconfigure() }, leadingContent = { RadioButton(voiceName.isEmpty(), { voiceName = ""; prefs.setVoice(language, ""); speech.reconfigure() }) })
+                    Text(tr("Ses", "Voice", "Voz"), style = MaterialTheme.typography.labelLarge)
+                    if (language.isEmpty()) Text(tr("Önce dil seç.", "Choose a language first.", "Elige primero un idioma."), style = MaterialTheme.typography.bodySmall)
+                    else if (forLanguage.isEmpty()) Text(tr("Bu dil için ses bulunamadı. Motor ayarlarından ses verisini indir.", "No voice found for this language. Download voice data in the engine's settings.", "No se encontró voz para este idioma. Descarga los datos de voz en los ajustes del motor."), style = MaterialTheme.typography.bodySmall)
+                    ListItem({ Text(tr("Otomatik (motorun varsayılanı)", "Automatic (engine default)", "Automática (predeterminada del motor)")) }, Modifier.clickable { voiceName = ""; prefs.setVoice(language, ""); speech.reconfigure() }, leadingContent = { RadioButton(voiceName.isEmpty(), { voiceName = ""; prefs.setVoice(language, ""); speech.reconfigure() }) })
                     forLanguage.forEach { v ->
                         val missing = v.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
                         ListItem(
                             headlineContent = { Text(v.name) },
                             supportingContent = { Text(listOfNotNull(
                                 v.locale.getDisplayName(uiLocale),
-                                if (v.isNetworkConnectionRequired) tr("internet gerekir", "needs internet") else tr("çevrimdışı", "offline"),
-                                if (missing) tr("indirilmesi gerekir", "needs to be downloaded") else null).joinToString(" · ")) },
+                                if (v.isNetworkConnectionRequired) tr("internet gerekir", "needs internet", "necesita internet") else tr("çevrimdışı", "offline", "sin conexión"),
+                                if (missing) tr("indirilmesi gerekir", "needs to be downloaded", "hay que descargarla") else null).joinToString(" · ")) },
                             leadingContent = { RadioButton(voiceName == v.name, { if (!missing) { voiceName = v.name; prefs.setVoice(language, v.name); speech.reconfigure() } }, enabled = !missing) },
                             trailingContent = {
-                                if (missing) TextButton({ installVoiceData(context) }) { Text(tr("İndir", "Download")) }
-                                else IconButton({ previewing = cat.preview(v, v.locale, sample(v.locale), rateNow, pitch); if (!previewing) note = tr("Örnek çalınamadı", "The sample couldn't be played") }) { Icon(Icons.Default.PlayArrow, tr("Örnek dinle", "Play sample")) }
+                                if (missing) TextButton({ installVoiceData(context) }) { Text(tr("İndir", "Download", "Descargar")) }
+                                else IconButton({ previewing = cat.preview(v, v.locale, sample(v.locale), rateNow, pitch); if (!previewing) note = tr("Örnek çalınamadı", "The sample couldn't be played", "No se pudo reproducir la muestra") }) { Icon(Icons.Default.PlayArrow, tr("Örnek dinle", "Play sample", "Escuchar una muestra")) }
                             },
                             modifier = Modifier.clickable(enabled = !missing) { voiceName = v.name; prefs.setVoice(language, v.name); speech.reconfigure() },
                         )
                     }
                     if (language.isNotEmpty()) {
                         val loc = Locale.forLanguageTag(language)
-                        OutlinedButton({ val v = forLanguage.firstOrNull { it.name == voiceName }; if (!cat.preview(v, loc, sample(loc), rateNow, pitch)) note = tr("Örnek çalınamadı", "The sample couldn't be played") }) { Text(tr("Seçili sesi dinle", "Play the selected voice")) }
+                        OutlinedButton({ val v = forLanguage.firstOrNull { it.name == voiceName }; if (!cat.preview(v, loc, sample(loc), rateNow, pitch)) note = tr("Örnek çalınamadı", "The sample couldn't be played", "No se pudo reproducir la muestra") }) { Text(tr("Seçili sesi dinle", "Play the selected voice", "Reproducir la voz elegida")) }
                     }
                     note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
 
-                    Text(tr("Hız: ${"%.2f".format(rateNow)}x", "Speed: ${"%.2f".format(rateNow)}x"), style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Hız: ${"%.2f".format(rateNow)}x", "Speed: ${"%.2f".format(rateNow)}x", "Velocidad: ${"%.2f".format(rateNow)}x"), style = MaterialTheme.typography.labelLarge)
                     Slider(rateNow, { rateNow = it }, valueRange = 0.5f..2.5f, onValueChangeFinished = { onRate(rateNow) })
-                    Text(tr("Perde: ${"%.2f".format(pitch)}", "Pitch: ${"%.2f".format(pitch)}"), style = MaterialTheme.typography.labelLarge)
+                    Text(tr("Perde: ${"%.2f".format(pitch)}", "Pitch: ${"%.2f".format(pitch)}", "Tono: ${"%.2f".format(pitch)}"), style = MaterialTheme.typography.labelLarge)
                     Slider(pitch, { pitch = it }, valueRange = 0.5f..2f, onValueChangeFinished = { speech.setPitch2(pitch); speech.reconfigure() })
                 }
-                TextButton({ openSystemTtsSettings(context) }) { Text(tr("Telefonun metin okuma ayarlarını aç", "Open the phone's text-to-speech settings")) }
+                TextButton({ openSystemTtsSettings(context) }) { Text(tr("Telefonun metin okuma ayarlarını aç", "Open the phone's text-to-speech settings", "Abrir los ajustes de texto a voz del teléfono")) }
             }
         },
-        confirmButton = { TextButton({ cat?.stopPreview(); onDismiss() }) { Text(tr("Tamam", "OK")) } })
+        confirmButton = { TextButton({ cat?.stopPreview(); onDismiss() }) { Text(tr("Tamam", "OK", "Aceptar")) } })
 }
 
 private fun sample(l: Locale) = when (l.language) {

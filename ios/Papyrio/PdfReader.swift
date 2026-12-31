@@ -36,7 +36,7 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
 
     init(_ reader: Reader) throws {
         self.reader = reader
-        guard let d = PDFDocument(url: URL(fileURLWithPath: reader.info.file)), d.pageCount > 0 else { throw CoreError(message: L("PDF açılamadı", "The PDF couldn't be opened")) }
+        guard let d = PDFDocument(url: URL(fileURLWithPath: reader.info.file)), d.pageCount > 0 else { throw CoreError(message: L("PDF açılamadı", "The PDF couldn't be opened", "No se pudo abrir el PDF")) }
         doc = d
         mode = reader.store.settings?.iosPdfMode ?? "single"
         super.init()
@@ -234,7 +234,7 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
                 let a = max(0, r.location - 40), e = r.location + r.length
                 let clean = { (s: String) in s.replacingOccurrences(of: "\n", with: " ") }
                 out.append(SearchHit(location: "\(i):\(r.location):\(e)", before: clean(t.substring(with: NSRange(location: a, length: r.location - a))), match: clean(t.substring(with: r)),
-                                     after: clean(t.substring(with: NSRange(location: e, length: min(60, t.length - e)))), label: L("Sayfa \(i + 1)", "Page \(i + 1)")))
+                                     after: clean(t.substring(with: NSRange(location: e, length: min(60, t.length - e)))), label: L("Sayfa \(i + 1)", "Page \(i + 1)", "Página \(i + 1)")))
                 from = e
             }
             await Task.yield()

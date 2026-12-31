@@ -70,9 +70,9 @@ fun formatDuration(ms: Long): String {
     val minutes = ms / 60000
     return when {
         ms <= 0 -> "—"
-        minutes < 1 -> tr("1 dk'dan az", "less than 1 min")
-        minutes < 60 -> tr("$minutes dk", "$minutes min")
-        else -> tr("${minutes / 60} sa ${minutes % 60} dk", "${minutes / 60} h ${minutes % 60} min")
+        minutes < 1 -> tr("1 dk'dan az", "less than 1 min", "menos de 1 min")
+        minutes < 60 -> tr("$minutes dk", "$minutes min", "$minutes min")
+        else -> tr("${minutes / 60} sa ${minutes % 60} dk", "${minutes / 60} h ${minutes % 60} min", "${minutes / 60} h ${minutes % 60} min")
     }
 }
 

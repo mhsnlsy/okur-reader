@@ -120,13 +120,13 @@ fun BookMapScreen(app: OkurApp, book: Book, controller: ReflowController, dark: 
     BackHandler(onBack = onClose)
     Surface(Modifier.fillMaxSize().testTag("bookMap"), color = MaterialTheme.colorScheme.surface) {
         if (allowed == false) Column(Modifier.windowInsetsPadding(topInsets()).windowInsetsPadding(bottomInsets()).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp).testTag("mapNote"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(tr("Kitabın haritası", "Map of the book"), style = MaterialTheme.typography.headlineSmall)
+            Text(tr("Kitabın haritası", "Map of the book", "Mapa del libro"), style = MaterialTheme.typography.headlineSmall)
             Text(tr("Papyrio kitapta geçen yer adlarını bu telefonda bulur. Nerede olduklarını öğrenmek için yalnızca bu adları internette Wikidata ve OpenStreetMap'e sorar.",
-                "Papyrio finds the place names in the book on this phone. To learn where they are, it looks up only these names on the internet, at Wikidata and OpenStreetMap."), style = MaterialTheme.typography.bodyLarge)
-            Text(tr("Kitabın metni telefondan çıkmaz.", "The text of the book never leaves the phone."), style = MaterialTheme.typography.bodyLarge)
-            Text(tr("Arama birkaç dakika sürer, bu sırada okumaya devam edebilirsin. Harita görüntüsü OpenFreeMap'ten gelir.", "The search takes a few minutes; you can keep reading meanwhile. The map itself comes from OpenFreeMap."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button({ scope.launch { app.prefs.setMapAllowed(true) } }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("mapAllow")) { Text(tr("Yerleri ara", "Find the places")) }
-            TextButton(onClose, Modifier.fillMaxWidth()) { Text(tr("Vazgeç", "Cancel")) }
+                "Papyrio finds the place names in the book on this phone. To learn where they are, it looks up only these names on the internet, at Wikidata and OpenStreetMap.", "Papyrio busca en este teléfono los nombres de lugar del libro. Para saber dónde están, consulta en internet, en Wikidata y OpenStreetMap, solo esos nombres."), style = MaterialTheme.typography.bodyLarge)
+            Text(tr("Kitabın metni telefondan çıkmaz.", "The text of the book never leaves the phone.", "El texto del libro nunca sale del teléfono."), style = MaterialTheme.typography.bodyLarge)
+            Text(tr("Arama birkaç dakika sürer, bu sırada okumaya devam edebilirsin. Harita görüntüsü OpenFreeMap'ten gelir.", "The search takes a few minutes; you can keep reading meanwhile. The map itself comes from OpenFreeMap.", "La búsqueda tarda unos minutos; mientras tanto puedes seguir leyendo. El mapa procede de OpenFreeMap."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Button({ scope.launch { app.prefs.setMapAllowed(true) } }, Modifier.fillMaxWidth().padding(top = 8.dp).testTag("mapAllow")) { Text(tr("Yerleri ara", "Find the places", "Buscar los lugares")) }
+            TextButton(onClose, Modifier.fillMaxWidth()) { Text(tr("Vazgeç", "Cancel", "Cancelar")) }
         }
     }
 }
@@ -197,7 +197,7 @@ private fun BookMap(app: OkurApp, book: Book, controller: ReflowController, dark
             // the book names it only further on: it is kept, and shown when the reader gets there
             val at = dao.placesNow(book.id).firstOrNull { it.id == id }?.first?.split(':')
             if (!everything && at != null && !Reach.covers(starts, reach, at[0].toInt(), at[1].toInt()))
-                Toast.makeText(context, tr("$name eklendi. Kitapta geçtiği yere gelince haritada görünecek.", "$name was added. It will appear on the map when you reach it in the book."), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, tr("$name eklendi. Kitapta geçtiği yere gelince haritada görünecek.", "$name was added. It will appear on the map when you reach it in the book.", "Se añadió $name. Aparecerá en el mapa cuando llegues a él en el libro."), Toast.LENGTH_LONG).show()
             else { chosen = id; page.run("PM.select($id, true)") }
         }
     }
@@ -213,40 +213,40 @@ private fun BookMap(app: OkurApp, book: Book, controller: ReflowController, dark
     Surface(Modifier.fillMaxSize().testTag("bookMap"), color = colors.surface) {
         Column(Modifier.windowInsetsPadding(topInsets())) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton({ if (picking != null) stopPick() else onClose() }, Modifier.testTag("mapBack")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Geri", "Back")) }
-                Text(tr("Kitabın haritası", "Map of the book"), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                IconButton({ edit = Edit(null, "") }, Modifier.testTag("mapAdd")) { Icon(Icons.Outlined.AddLocationAlt, tr("Yer ekle", "Add a place"), Modifier.size(23.dp)) }
-                IconButton({ listing = true }, Modifier.testTag("mapList")) { Icon(Icons.AutoMirrored.Outlined.FormatListBulleted, tr("Yer listesi", "List of places"), Modifier.size(23.dp)) }
+                IconButton({ if (picking != null) stopPick() else onClose() }, Modifier.testTag("mapBack")) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Geri", "Back", "Atrás")) }
+                Text(tr("Kitabın haritası", "Map of the book", "Mapa del libro"), Modifier.weight(1f).padding(start = 4.dp), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                IconButton({ edit = Edit(null, "") }, Modifier.testTag("mapAdd")) { Icon(Icons.Outlined.AddLocationAlt, tr("Yer ekle", "Add a place", "Añadir un lugar"), Modifier.size(23.dp)) }
+                IconButton({ listing = true }, Modifier.testTag("mapList")) { Icon(Icons.AutoMirrored.Outlined.FormatListBulleted, tr("Yer listesi", "List of places", "Lista de lugares"), Modifier.size(23.dp)) }
             }
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 val now = running?.takeIf { it.bookId == book.id }
                 Text(when {
-                    now != null -> tr("Yerler aranıyor… %${(now.part * 100).toInt()}", "Looking for places… ${(now.part * 100).toInt()}%")
-                    scan?.state == "offline" -> tr("Bazı yerler sorulamadı", "Some places couldn't be looked up")
-                    everything -> tr("Kitabın tamamı: ${shown.size} yer", "The whole book: ${plural(shown.size, "place")}")
-                    else -> tr("Okuduğun yere kadar: ${shown.size} yer", "As far as you've read: ${plural(shown.size, "place")}")
+                    now != null -> tr("Yerler aranıyor… %${(now.part * 100).toInt()}", "Looking for places… ${(now.part * 100).toInt()}%", "Buscando lugares… ${(now.part * 100).toInt()} %")
+                    scan?.state == "offline" -> tr("Bazı yerler sorulamadı", "Some places couldn't be looked up", "Algunos lugares no se pudieron consultar")
+                    everything -> tr("Kitabın tamamı: ${shown.size} yer", "The whole book: ${plural(shown.size, "place")}", "Todo el libro: ${plural(shown.size, "lugar", "lugares")}")
+                    else -> tr("Okuduğun yere kadar: ${shown.size} yer", "As far as you've read: ${plural(shown.size, "place")}", "Hasta donde has leído: ${plural(shown.size, "lugar", "lugares")}")
                 }, Modifier.weight(1f).testTag("mapStatus"), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                if (now == null && scan?.state == "offline") TextButton({ app.places.start(book, controller.index) }) { Text(tr("Yeniden dene", "Try again")) }
-                FilterChip(everything, { everything = !everything; chosen = 0; fitted = -1 }, { Text(tr("Hepsini göster", "Show all")) }, Modifier.testTag("mapAll"))
+                if (now == null && scan?.state == "offline") TextButton({ app.places.start(book, controller.index) }) { Text(tr("Yeniden dene", "Try again", "Intentar de nuevo")) }
+                FilterChip(everything, { everything = !everything; chosen = 0; fitted = -1 }, { Text(tr("Hepsini göster", "Show all", "Mostrar todo")) }, Modifier.testTag("mapAll"))
             }
             running?.takeIf { it.bookId == book.id }?.let { LinearProgressIndicator({ it.part }, Modifier.fillMaxWidth().height(2.dp)) }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 AndroidView({ page }, Modifier.fillMaxSize().testTag("mapPage"))
                 if (failed) Surface(Modifier.align(Alignment.Center).padding(24.dp), shape = RoundedCornerShape(12.dp), color = colors.surfaceContainerHigh) {
                     Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(tr("Harita yüklenemedi. İnternet gelince yeniden dene. Yerler listede duruyor.", "The map couldn't be loaded. Try again when you're online. The places are in the list."), style = MaterialTheme.typography.bodyMedium)
-                        TextButton({ failed = false; page.run("PM.again()") }) { Text(tr("Yeniden dene", "Try again")) }
+                        Text(tr("Harita yüklenemedi. İnternet gelince yeniden dene. Yerler listede duruyor.", "The map couldn't be loaded. Try again when you're online. The places are in the list.", "No se pudo cargar el mapa. Inténtalo de nuevo cuando tengas conexión. Los lugares están en la lista."), style = MaterialTheme.typography.bodyMedium)
+                        TextButton({ failed = false; page.run("PM.again()") }) { Text(tr("Yeniden dene", "Try again", "Intentar de nuevo")) }
                     }
                 } else if (scan?.state == "done" && running == null && shown.isEmpty()) Surface(Modifier.align(Alignment.Center).padding(24.dp), shape = RoundedCornerShape(12.dp), color = colors.surfaceContainerHigh) {
-                    Text(tr("Okuduğun yere kadar bir yer geçmedi. Okudukça burada açılacak.", "No place has been named so far. They will appear here as you read."), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Okuduğun yere kadar bir yer geçmedi. Okudukça burada açılacak.", "No place has been named so far. They will appear here as you read.", "Todavía no se ha nombrado ningún lugar. Se irán mostrando aquí a medida que leas."), Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
                 }
                 picking?.let { e ->
                     Surface(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = colors.surfaceContainerHigh, shadowElevation = 6.dp) {
                         Column(Modifier.padding(16.dp).windowInsetsPadding(bottomInsets())) {
-                            Text(tr("Haritayı kaydır, artı işareti ${e.name} için doğru yere gelsin.", "Move the map until the cross is on the right spot for ${e.name}."), style = MaterialTheme.typography.bodyMedium)
+                            Text(tr("Haritayı kaydır, artı işareti ${e.name} için doğru yere gelsin.", "Move the map until the cross is on the right spot for ${e.name}.", "Mueve el mapa hasta que la cruz quede en el punto correcto de ${e.name}."), style = MaterialTheme.typography.bodyMedium)
                             Row(Modifier.fillMaxWidth(), Arrangement.End) {
-                                TextButton({ stopPick() }) { Text(tr("Vazgeç", "Cancel")) }
-                                TextButton({ page.center { lat, lon -> stopPick(); save(e, e.name, lat, lon, "", null) } }, Modifier.testTag("mapHere")) { Text(tr("Buraya koy", "Put it here")) }
+                                TextButton({ stopPick() }) { Text(tr("Vazgeç", "Cancel", "Cancelar")) }
+                                TextButton({ page.center { lat, lon -> stopPick(); save(e, e.name, lat, lon, "", null) } }, Modifier.testTag("mapHere")) { Text(tr("Buraya koy", "Put it here", "Ponerlo aquí")) }
                             }
                         }
                     }
@@ -255,8 +255,8 @@ private fun BookMap(app: OkurApp, book: Book, controller: ReflowController, dark
                     onEdit = { edit = Edit(p, p.name) }, onRemove = { chosen = 0; app.places.hide(p); removed = p }) }
                 removed?.let { p ->
                     LaunchedEffect(p.id) { kotlinx.coroutines.delay(6000); removed = null }
-                    Snackbar(Modifier.align(Alignment.BottomCenter).padding(12.dp).windowInsetsPadding(bottomInsets()), action = { TextButton({ app.places.restore(p); removed = null }) { Text(tr("Geri al", "Undo")) } }) {
-                        Text(tr("${p.name} silindi", "${p.name} removed"))
+                    Snackbar(Modifier.align(Alignment.BottomCenter).padding(12.dp).windowInsetsPadding(bottomInsets()), action = { TextButton({ app.places.restore(p); removed = null }) { Text(tr("Geri al", "Undo", "Deshacer")) } }) {
+                        Text(tr("${p.name} silindi", "${p.name} removed", "eliminados: ${p.name}"))
                     }
                 }
             }
@@ -264,16 +264,16 @@ private fun BookMap(app: OkurApp, book: Book, controller: ReflowController, dark
     }
 
     if (listing) Sheet({ listing = false }) {
-        SheetTitle(tr("Yerler", "Places"))
-        if (shown.isEmpty()) Text(tr("Henüz yer yok", "No places yet"), Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
+        SheetTitle(tr("Yerler", "Places", "Lugares"))
+        if (shown.isEmpty()) Text(tr("Henüz yer yok", "No places yet", "Todavía no hay lugares"), Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
         shown.forEach { p -> SheetRow(null, p.name, listOfNotNull(p.kindLabel, statusText(p), chapterOf(controller, p).ifEmpty { null }).joinToString(" · ")) { listing = false; chosen = p.id } }
     }
     edit?.let { e -> EditDialog(app, e, near = shown.lastOrNull { it.lat != null }?.let { it.lat!! to it.lon!! }, onDismiss = { edit = null }, onPick = { name -> startPick(e.copy(name = name)) }) { name, o -> save(e, name, o.lat, o.lon, o.about, o.kind) } }
 }
 
 private fun statusText(p: BookPlace) = when (p.status) {
-    PlaceStatus.APPROX.name -> tr("yaklaşık", "approximate")
-    PlaceStatus.UNKNOWN.name -> tr("yeri bilinmiyor", "location unknown")
+    PlaceStatus.APPROX.name -> tr("yaklaşık", "approximate", "aproximado")
+    PlaceStatus.UNKNOWN.name -> tr("yeri bilinmiyor", "location unknown", "ubicación desconocida")
     else -> null
 }
 
@@ -289,19 +289,19 @@ private fun PlaceCard(controller: ReflowController, p: BookPlace, count: Int, mo
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(p.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("placeName"))
-                    Text(listOfNotNull(p.kindLabel, statusText(p), if (count > 1) tr("$count kez geçti", "named $count times") else null).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(listOfNotNull(p.kindLabel, statusText(p), if (count > 1) tr("$count kez geçti", "named $count times", "nombrado $count veces") else null).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                IconButton(onClose) { Icon(Icons.Default.Close, tr("Kapat", "Close"), Modifier.size(20.dp)) }
+                IconButton(onClose) { Icon(Icons.Default.Close, tr("Kapat", "Close", "Cerrar"), Modifier.size(20.dp)) }
             }
             chapterOf(controller, p).takeIf { it.isNotEmpty() }?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             // a place that came from another device has no sentence yet
             val sentence = remember(p) { p.sentence.ifBlank { p.first.split(':').map { it.toInt() }.let { (c, o) -> Sentences.around(controller.index.texts[c], o, o + p.name.length) } } }
             if (sentence.isNotBlank()) Text(sentence, Modifier.padding(top = 4.dp, end = 12.dp).testTag("placeSentence"), style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, maxLines = 5, overflow = TextOverflow.Ellipsis)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onGo, Modifier.testTag("placeGo"), contentPadding = PaddingValues(horizontal = 0.dp)) { Text(tr("Sayfaya git", "Go to the page")) }
+                TextButton(onGo, Modifier.testTag("placeGo"), contentPadding = PaddingValues(horizontal = 0.dp)) { Text(tr("Sayfaya git", "Go to the page", "Ir a la página")) }
                 Spacer(Modifier.weight(1f))
-                IconButton(onEdit, Modifier.testTag("placeEdit")) { Icon(Icons.Outlined.EditLocationAlt, tr("Yerini düzelt", "Correct the location"), Modifier.size(22.dp)) }
-                IconButton(onRemove, Modifier.testTag("placeRemove")) { Icon(Icons.Outlined.DeleteOutline, tr("Yeri sil", "Remove the place"), Modifier.size(22.dp)) }
+                IconButton(onEdit, Modifier.testTag("placeEdit")) { Icon(Icons.Outlined.EditLocationAlt, tr("Yerini düzelt", "Correct the location", "Corregir la ubicación"), Modifier.size(22.dp)) }
+                IconButton(onRemove, Modifier.testTag("placeRemove")) { Icon(Icons.Outlined.DeleteOutline, tr("Yeri sil", "Remove the place", "Quitar el lugar"), Modifier.size(22.dp)) }
             }
         }
     }
@@ -321,20 +321,20 @@ private fun EditDialog(app: OkurApp, e: Edit, near: Pair<Double, Double>?, onDis
         if (q.length < 2 || busy) return
         busy = true
         scope.launch {
-            results = runCatching { app.places.lookUp(q, near) }.onFailure { Toast.makeText(context, tr("İnternet bağlantısı yok", "No internet connection"), Toast.LENGTH_SHORT).show() }.getOrNull()
+            results = runCatching { app.places.lookUp(q, near) }.onFailure { Toast.makeText(context, tr("İnternet bağlantısı yok", "No internet connection", "Sin conexión a internet"), Toast.LENGTH_SHORT).show() }.getOrNull()
             busy = false
         }
     }
-    AlertDialog(onDismiss, title = { Text(if (e.place == null) tr("Yer ekle", "Add a place") else tr("Yerini düzelt", "Correct the location")) }, text = {
+    AlertDialog(onDismiss, title = { Text(if (e.place == null) tr("Yer ekle", "Add a place", "Añadir un lugar") else tr("Yerini düzelt", "Correct the location", "Corregir la ubicación")) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("placeField"), label = { Text(tr("Kitaptaki adı", "Name in the book")) }, singleLine = true,
+            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth().testTag("placeField"), label = { Text(tr("Kitaptaki adı", "Name in the book", "Nombre en el libro")) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { search() })
-            if (e.place != null) OutlinedTextField(ask, { ask = it }, Modifier.fillMaxWidth(), label = { Text(tr("Aranacak ad", "Name to search for")) }, singleLine = true,
+            if (e.place != null) OutlinedTextField(ask, { ask = it }, Modifier.fillMaxWidth(), label = { Text(tr("Aranacak ad", "Name to search for", "Nombre que se busca")) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions { search() })
-            Row { TextButton({ search() }, Modifier.testTag("placeSearch"), enabled = !busy && name.trim().length > 1) { Text(if (busy) tr("Aranıyor…", "Searching…") else tr("Ara", "Search")) }
-                TextButton({ onPick(name.trim()) }, Modifier.testTag("placePick"), enabled = name.trim().length > 1) { Text(tr("Haritadan seç", "Choose on the map")) } }
+            Row { TextButton({ search() }, Modifier.testTag("placeSearch"), enabled = !busy && name.trim().length > 1) { Text(if (busy) tr("Aranıyor…", "Searching…", "Buscando…") else tr("Ara", "Search", "Buscar")) }
+                TextButton({ onPick(name.trim()) }, Modifier.testTag("placePick"), enabled = name.trim().length > 1) { Text(tr("Haritadan seç", "Choose on the map", "Elegir en el mapa")) } }
             results?.let { list ->
-                if (list.isEmpty()) Text(tr("Bu adla bir yer bulunamadı", "No place found under this name"), style = MaterialTheme.typography.bodySmall)
+                if (list.isEmpty()) Text(tr("Bu adla bir yer bulunamadı", "No place found under this name", "No se encontró ningún lugar con este nombre"), style = MaterialTheme.typography.bodySmall)
                 LazyColumn(Modifier.heightIn(max = 260.dp)) {
                     items(list) { o ->
                         Column(Modifier.fillMaxWidth().clickable { onSave(name.trim().ifEmpty { o.name }, o) }.padding(vertical = 10.dp).testTag("placeResult")) {
@@ -345,5 +345,5 @@ private fun EditDialog(app: OkurApp, e: Edit, near: Pair<Double, Double>?, onDis
                 }
             }
         }
-    }, confirmButton = { TextButton(onDismiss) { Text(tr("Kapat", "Close")) } })
+    }, confirmButton = { TextButton(onDismiss) { Text(tr("Kapat", "Close", "Cerrar")) } })
 }

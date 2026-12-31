@@ -103,7 +103,7 @@ class Huff {
   }
 
   unpack(src, depth = 0) {
-    if (depth >= 32) throw new Error(T('bozuk sözlük', 'damaged dictionary'));
+    if (depth >= 32) throw new Error(T('bozuk sözlük', 'damaged dictionary', 'diccionario dañado'));
     const total = src.length * 8;
     const buf = Buffer.alloc(src.length + 8);
     src.copy(buf);
@@ -116,7 +116,7 @@ class Huff {
       const code = s === 0 ? v : (((v << s) | (buf[i + 4] >>> (8 - s))) >>> 0);
       const top = code >>> 24;
       let len = this.codeLen[top];
-      if (len === 0) throw new Error(T('bozuk Huffman tablosu', 'damaged Huffman table'));
+      if (len === 0) throw new Error(T('bozuk Huffman tablosu', 'damaged Huffman table', 'tabla Huffman dañada'));
       let max = this.maxTop[top];
       if (!this.term[top]) {
         while (code < this.minCode[len]) len++;
@@ -131,7 +131,7 @@ class Huff {
       }
       chunks.push(this.dict[r]);
       outSize += this.dict[r].length;
-      if (outSize >= 1 << 22) throw new Error(T('bozuk kayıt', 'damaged record'));
+      if (outSize >= 1 << 22) throw new Error(T('bozuk kayıt', 'damaged record', 'registro dañado'));
     }
     return Buffer.concat(chunks);
   }
@@ -154,20 +154,20 @@ class MobiBook {
   decode(buf) { return this.utf8 ? buf.toString('utf8') : new TextDecoder('windows-1252').decode(buf); }
 
   record(i) {
-    if (!(i >= 0 && i < this.records.length - 1)) throw new Error(T(`kayıt yok: ${i}`, `no record: ${i}`));
+    if (!(i >= 0 && i < this.records.length - 1)) throw new Error(T(`kayıt yok: ${i}`, `no record: ${i}`, `falta el registro ${i}`));
     return this.data.subarray(this.records[i], this.records[i + 1]);
   }
 
   load() {
     const data = this.data;
-    if (data.length <= 80) throw new Error(T('dosya çok kısa', 'the file is too short'));
+    if (data.length <= 80) throw new Error(T('dosya çok kısa', 'the file is too short', 'el archivo es demasiado corto'));
     const type = data.toString('latin1', 60, 68);
-    if (type !== 'BOOKMOBI' && type !== 'TEXtREAd') throw new Error(T('MOBI imzası yok', 'no MOBI signature'));
+    if (type !== 'BOOKMOBI' && type !== 'TEXtREAd') throw new Error(T('MOBI imzası yok', 'no MOBI signature', 'falta la firma MOBI'));
     const n = u16(data, 76);
-    if (!(n > 0 && 78 + n * 8 <= data.length)) throw new Error(T('kayıt tablosu bozuk', 'damaged record table'));
+    if (!(n > 0 && 78 + n * 8 <= data.length)) throw new Error(T('kayıt tablosu bozuk', 'damaged record table', 'tabla de registros dañada'));
     this.records = [];
     for (let i = 0; i <= n; i++) this.records.push(i < n ? u32(data, 78 + i * 8) : data.length);
-    for (let i = 0; i < n; i++) if (!(this.records[i] >= 0 && this.records[i] <= this.records[i + 1])) throw new Error(T('kayıt tablosu bozuk', 'damaged record table'));
+    for (let i = 0; i < n; i++) if (!(this.records[i] >= 0 && this.records[i] <= this.records[i + 1])) throw new Error(T('kayıt tablosu bozuk', 'damaged record table', 'tabla de registros dañada'));
 
     const r0 = this.record(0);
     const compression = u16(r0, 0);
@@ -222,7 +222,7 @@ class MobiBook {
     // ---- text ----
     const trailing = headerLen >= 0xE4 && r0.length >= 244 && version >= 5 ? u16(r0, 242) : 0;
     const huff = compression === 17480 ? new Huff(this, field(112), field(116)) : null;
-    if (!(compression === 1 || compression === 2 || huff)) throw new Error(T(`desteklenmeyen sıkıştırma ${compression}`, `unsupported compression ${compression}`));
+    if (!(compression === 1 || compression === 2 || huff)) throw new Error(T(`desteklenmeyen sıkıştırma ${compression}`, `unsupported compression ${compression}`, `compresión no compatible ${compression}`));
     const parts = [];
     let size = 0;
     for (let i = 1; i <= textRecords; i++) {
@@ -231,7 +231,7 @@ class MobiBook {
       const piece = compression === 1 ? rec : compression === 2 ? palmDoc(rec) : huff.unpack(rec);
       parts.push(piece);
       size += piece.length;
-      if (size > MAX_TEXT) throw new Error(T('metin çok büyük', 'the text is too large'));
+      if (size > MAX_TEXT) throw new Error(T('metin çok büyük', 'the text is too large', 'el texto es demasiado grande'));
     }
     let raw = Buffer.concat(parts);
     if (textLength > 0 && textLength < raw.length) raw = raw.subarray(0, textLength);
@@ -243,7 +243,7 @@ class MobiBook {
     if (cover >= 0 && this.firstImage > 0) { const p = this.image(this.firstImage + cover); if (p) this.coverPath = p; }
 
     if (version >= 8) this.loadKf8(raw, r0, ncxIndex); else this.loadMobi6(raw, ncxIndex);
-    if (!this.chapters.length) throw new Error(T('metin bulunamadı', 'no text found'));
+    if (!this.chapters.length) throw new Error(T('metin bulunamadı', 'no text found', 'no se encontró texto'));
   }
 
   /** Registers the image stored in record rec and returns its virtual path. */
@@ -348,11 +348,11 @@ class MobiBook {
         const l = e.tags.get(3);
         const label = l && l.length ? ncx.string(l[0]) : '';
         const d = e.tags.get(4);
-        entries.push({ title: label.trim() ? label : T('Bölüm', 'Chapter'), href: `${file}#fp${pos}`, depth: d && d.length ? d[0] : 0 });
+        entries.push({ title: label.trim() ? label : T('Bölüm', 'Chapter', 'Capítulo'), href: `${file}#fp${pos}`, depth: d && d.length ? d[0] : 0 });
       }
     }
     if (!entries.length) entries = headings;
-    if (!entries.length) entries = names.map((f, i) => ({ title: T(`Bölüm ${i + 1}`, `Chapter ${i + 1}`), href: f, depth: 0 }));
+    if (!entries.length) entries = names.map((f, i) => ({ title: T(`Bölüm ${i + 1}`, `Chapter ${i + 1}`, `Capítulo ${i + 1}`), href: f, depth: 0 }));
     this.toc = entries;
   }
 
@@ -458,10 +458,10 @@ class MobiBook {
         const l = e.tags.get(3);
         const label = l && l.length ? ncx.string(l[0]) : '';
         const d = e.tags.get(4);
-        entries.push({ title: label.trim() ? label : T('Bölüm', 'Chapter'), href: target(pos[0], pos.length > 1 ? pos[1] : 0), depth: d && d.length ? d[0] : 0 });
+        entries.push({ title: label.trim() ? label : T('Bölüm', 'Chapter', 'Capítulo'), href: target(pos[0], pos.length > 1 ? pos[1] : 0), depth: d && d.length ? d[0] : 0 });
       }
     }
-    if (!entries.length) entries = names.map((f, i) => ({ title: T(`Bölüm ${i + 1}`, `Chapter ${i + 1}`), href: f, depth: 0 }));
+    if (!entries.length) entries = names.map((f, i) => ({ title: T(`Bölüm ${i + 1}`, `Chapter ${i + 1}`, `Capítulo ${i + 1}`), href: f, depth: 0 }));
     this.toc = entries;
   }
 
@@ -540,14 +540,14 @@ function bitCount(x) { let n = 0; while (x) { n += x & 1; x >>= 1; } return n; }
 
 function open(file) {
   const size = fs.statSync(file).size;
-  if (size > MAX_FILE) throw new BadBookError(T('MOBI dosyası çok büyük', 'The MOBI file is too large'));
+  if (size > MAX_FILE) throw new BadBookError(T('MOBI dosyası çok büyük', 'The MOBI file is too large', 'El archivo MOBI es demasiado grande'));
   try {
     const b = new MobiBook(fs.readFileSync(file));
     b.load();
     return b;
   } catch (e) {
     if (e instanceof DrmError) throw e;
-    throw new BadBookError(T(`MOBI dosyası bozuk veya desteklenmiyor: ${e.message}`, `The MOBI file is damaged or not supported: ${e.message}`), e);
+    throw new BadBookError(T(`MOBI dosyası bozuk veya desteklenmiyor: ${e.message}`, `The MOBI file is damaged or not supported: ${e.message}`, `El archivo MOBI está dañado o no es compatible: ${e.message}`), e);
   }
 }
 

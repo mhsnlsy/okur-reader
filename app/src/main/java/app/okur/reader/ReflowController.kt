@@ -120,7 +120,7 @@ class ReflowController(
             override fun shouldInterceptRequest(v: WebView, request: WebResourceRequest): WebResourceResponse? =
                 respond(request.url.host, request.url.path.orEmpty().removePrefix("/"), request.isForMainFrame)
             override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
-                error = tr("Görüntüleme motoru beklenmedik biçimde kapandı. Kitabı yeniden açın.", "The page viewer closed unexpectedly. Open the book again.")
+                error = tr("Görüntüleme motoru beklenmedik biçimde kapandı. Kitabı yeniden açın.", "The page viewer closed unexpectedly. Open the book again.", "El visor de páginas se cerró de forma inesperada. Vuelve a abrir el libro.")
                 return true
             }
         }

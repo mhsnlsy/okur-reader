@@ -7,7 +7,7 @@ module.exports = async ({ win, api, lib, sync, app }) => {
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms)), ev = (c) => win.webContents.executeJavaScript(c), log = []; let bad = 0;
   const ok = (c, m) => { log.push((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
   const shot = async (n) => { await sleep(700); fs.writeFileSync(path.join(out, `${lang}-${n}.png`), (await win.webContents.capturePage()).toPNG()); };
-  const L = (tr, en) => (lang === 'tr' ? tr : en);
+  const L = (tr, en, es) => (lang === 'tr' ? tr : lang === 'es' ? es : en);
   const click = async (t) => { const r = await ev(`(()=>{const b=[...document.querySelectorAll('button')].filter((x)=>x.offsetParent&&(x.title.startsWith(${JSON.stringify(t)})||x.textContent.trim()===${JSON.stringify(t)})).pop();if(!b)return false;b.click();return true})()`); if (!r) ok(false, 'button: ' + t); await sleep(900); };
   const esc = async () => { await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(400); };
   try {
@@ -22,14 +22,14 @@ module.exports = async ({ win, api, lib, sync, app }) => {
     // a book: text, a note, the look of the page, night
     { const c = lib.state.settings.reader; Object.assign(c.reader, { fontSize: 23, marginLeft: 130, marginRight: 130, marginTop: 24 }); api.setSettings({ reader: c }); }
     await ev('location.reload()').catch(() => {}); await sleep(2500);
-    await ev(`[...document.querySelectorAll('.card')].find((c)=>/Harrow|Karataş/.test(c.textContent)).click()`); await sleep(4000);
+    await ev(`[...document.querySelectorAll('.card')].find((c)=>/Harrow|Karataş|Peñalba/.test(c.textContent)).click()`); await sleep(4000);
     const pageText = () => ev(`[...document.querySelectorAll('.stage iframe')].map((f)=>{try{return f.contentDocument.body.innerText}catch(e){return ''}}).join(' ')`);
-    for (let i = 0; i < 6 && !/Vapur|Boat/.test(await pageText()); i++) { await click(L('Sonraki sayfa', 'Next page')); await sleep(1200); }
+    for (let i = 0; i < 6 && !/Vapur|Boat|barco/.test(await pageText()); i++) { await click(L('Sonraki sayfa', 'Next page', 'Página siguiente')); await sleep(1200); }
     ok((await pageText()).length > 400, 'the page has text: ' + (await pageText()).length); await shot('2-page');
     await ev(`[...document.querySelectorAll('.stage iframe')].forEach((f)=>{const a=[...f.contentDocument.querySelectorAll('a')].find((x)=>/^\\W*1\\W*$/.test(x.textContent));if(a)a.click()})`); await sleep(1200); await shot('3-note'); await esc();
-    await click(L('Okuma ayarları', 'Reading settings')); await ev(`document.querySelectorAll('.swatch')[2].click()`); await sleep(1500);
+    await click(L('Okuma ayarları', 'Reading settings', 'Ajustes de lectura')); await ev(`document.querySelectorAll('.swatch')[2].click()`); await sleep(1500);
     ok(await ev(`document.querySelectorAll('.swatch')[2].classList.contains('on')`), 'night'); await shot('4-night'); await ev(`document.querySelectorAll('.swatch')[0].click()`); await sleep(800); await esc();
-    await click(L('İçindekiler', 'Contents')); await shot('5-contents'); await esc();
+    await click(L('İçindekiler', 'Contents', 'Índice')); await shot('5-contents'); await esc();
     ok(!!api.dictLookup('lamp', 'en-en'), 'dictionary');
     const pdf = lib.state.books.find((b) => b.fileType === 'PDF');
     if (pdf) { await ev(`window.__showLibrary()`); await sleep(1200); await ev(`[...document.querySelectorAll('.card')].find((c)=>c.textContent.includes(${JSON.stringify(pdf.title)})).click()`); await sleep(4000); ok(await ev(`!!document.querySelector('.pdfwrap canvas')`), 'PDF drawn'); await shot('6-pdf'); }

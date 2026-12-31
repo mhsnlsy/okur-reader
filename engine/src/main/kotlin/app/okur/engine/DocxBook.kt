@@ -49,8 +49,8 @@ object DocxBook {
     private class Fld(var instr: StringBuilder = StringBuilder(), var phase: Int = 0, var href: String = "")
 
     fun fromZip(zip: ZipFile): ReflowBook {
-        val doc = xml(zip, "word/document.xml") ?: throw BadBookException(tr("Geçerli bir DOCX dosyası değil (word/document.xml yok)", "Not a valid DOCX file (no word/document.xml)"))
-        val body = all(doc, "body").firstOrNull() ?: throw BadBookException(tr("DOCX gövdesi bulunamadı", "The DOCX has no body"))
+        val doc = xml(zip, "word/document.xml") ?: throw BadBookException(tr("Geçerli bir DOCX dosyası değil (word/document.xml yok)", "Not a valid DOCX file (no word/document.xml)", "No es un archivo DOCX válido (falta word/document.xml)"))
+        val body = all(doc, "body").firstOrNull() ?: throw BadBookException(tr("DOCX gövdesi bulunamadı", "The DOCX has no body", "El DOCX no tiene contenido"))
 
         val rels = HashMap<String, Rel>()
         xml(zip, "word/_rels/document.xml.rels")?.let { r -> for (x in all(r, "relationship")) rels[attr(x, "Id")] = Rel(attr(x, "Target"), attr(x, "TargetMode")) }
@@ -296,16 +296,16 @@ object DocxBook {
         }
 
         val blocks = containerRef(body, false)
-        if (blocks.isEmpty() && resources.isEmpty()) throw BadBookException(tr("Belgede okunabilir metin bulunamadı", "No readable text in the document"))
+        if (blocks.isEmpty() && resources.isEmpty()) throw BadBookException(tr("Belgede okunabilir metin bulunamadı", "No readable text in the document", "El documento no contiene texto legible"))
         val meta = BookMeta(title = title, author = author, language = language, description = description, date = date, subjects = subjects, format = "DOCX")
         return Synth.assemble("DOCX", meta, blocks, resources, 1)
     }
 
     fun open(file: File): ReflowBook {
-        val zip = try { ZipFile(file) } catch (e: Exception) { throw BadBookException(tr("Dosya bozuk: DOCX arşivi açılamadı", "Damaged file: the DOCX archive couldn't be opened"), e) }
+        val zip = try { ZipFile(file) } catch (e: Exception) { throw BadBookException(tr("Dosya bozuk: DOCX arşivi açılamadı", "Damaged file: the DOCX archive couldn't be opened", "Archivo dañado: no se pudo abrir el DOCX"), e) }
         return zip.use {
-            if (it.getEntry("EncryptedPackage") != null) throw BadBookException(tr("Parola korumalı belge açılamıyor", "Password-protected documents can't be opened"))
-            try { fromZip(it) } catch (e: BadBookException) { throw e } catch (e: Exception) { throw BadBookException(tr("DOCX okunamadı: ${e.message}", "The DOCX couldn't be read: ${e.message}"), e) }
+            if (it.getEntry("EncryptedPackage") != null) throw BadBookException(tr("Parola korumalı belge açılamıyor", "Password-protected documents can't be opened", "No se pueden abrir documentos protegidos con contraseña"))
+            try { fromZip(it) } catch (e: BadBookException) { throw e } catch (e: Exception) { throw BadBookException(tr("DOCX okunamadı: ${e.message}", "The DOCX couldn't be read: ${e.message}", "No se pudo leer el DOCX: ${e.message}"), e) }
         }
     }
 }

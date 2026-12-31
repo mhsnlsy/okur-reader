@@ -118,7 +118,7 @@ class SpeechSession(
     private fun emptySection(s: Int) {
         emptyRun++
         if (emptyRun > MAX_EMPTY) {
-            fail(if (spokeSomething) tr("Devamında okunacak metin yok", "Nothing left to read") else tr("Bu belgede okunabilir metin bulunamadı (taranmış sayfalar olabilir). Önce metne çevirmek gerekir.", "No readable text in this document (the pages may be scans). It has to be converted to text first."),
+            fail(if (spokeSomething) tr("Devamında okunacak metin yok", "Nothing left to read", "No queda nada que leer") else tr("Bu belgede okunabilir metin bulunamadı (taranmış sayfalar olabilir). Önce metne çevirmek gerekir.", "No readable text in this document (the pages may be scans). It has to be converted to text first.", "Este documento no contiene texto legible (puede que las páginas sean imágenes escaneadas). Primero hay que convertirlo a texto."),
                 if (spokeSomething) Problem.NoText else Problem.Scanned)
             return
         }
@@ -126,7 +126,7 @@ class SpeechSession(
             if (s != session || !active) return@advance
             if (moved) loadSection(s)
             else if (spokeSomething) complete()
-            else fail(tr("Bu konumdan sonra okunacak metin yok", "There's no text to read after this point"), Problem.NoText)
+            else fail(tr("Bu konumdan sonra okunacak metin yok", "There's no text to read after this point", "No hay texto que leer a partir de este punto"), Problem.NoText)
         }
     }
 
@@ -154,12 +154,12 @@ class SpeechSession(
         heard = false
         startedAt = timers.now()
         val id = "$session:$at"
-        if (!voice.speak(seg.text, id)) { fail(tr("Ses motoru isteği kabul etmedi", "The speech engine refused the request"), Problem.Engine); return }
+        if (!voice.speak(seg.text, id)) { fail(tr("Ses motoru isteği kabul etmedi", "The speech engine refused the request", "El motor de voz rechazó la solicitud"), Problem.Engine); return }
         set(SpeechState.Speaking, null)
         cancelWatch?.invoke()
         val s = session
         // no sign of life from the engine: end with a clear message instead of waiting for ever
-        cancelWatch = timers.after(WATCHDOG_MS) { if (s == session && state == SpeechState.Speaking && !heard) fail(tr("Ses motoru yanıt vermedi (ses verisi eksik olabilir)", "The speech engine didn't respond (voice data may be missing)"), Problem.Voice) }
+        cancelWatch = timers.after(WATCHDOG_MS) { if (s == session && state == SpeechState.Speaking && !heard) fail(tr("Ses motoru yanıt vermedi (ses verisi eksik olabilir)", "The speech engine didn't respond (voice data may be missing)", "El motor de voz no respondió (puede que falten los datos de voz)"), Problem.Voice) }
     }
 
     private fun sectionDone() {
@@ -170,7 +170,7 @@ class SpeechSession(
         }
     }
 
-    private fun complete() { cancelWatch?.invoke(); source.show(null); set(SpeechState.Completed, tr("Kitabın sonuna gelindi", "End of the book")) }
+    private fun complete() { cancelWatch?.invoke(); source.show(null); set(SpeechState.Completed, tr("Kitabın sonuna gelindi", "End of the book", "Fin del libro")) }
 
     fun onStart(id: String?) {
         if (id != "$session:$at" || state != SpeechState.Speaking) return
@@ -186,7 +186,7 @@ class SpeechSession(
         val took = timers.now() - startedAt
         // a real voice needs several milliseconds per character, even at the fastest rate; "done" without sound means missing voice data
         if (text.length >= 12 && took < maxOf(150L, text.length * 6L)) tooFast++ else tooFast = 0
-        if (tooFast >= 3) { fail(tr("Ses motoru metni seslendirmedi. Ses verisi yüklü olmayabilir.", "The speech engine didn't speak the text. Voice data may not be installed."), Problem.Voice); return }
+        if (tooFast >= 3) { fail(tr("Ses motoru metni seslendirmedi. Ses verisi yüklü olmayabilir.", "The speech engine didn't speak the text. Voice data may not be installed.", "El motor de voz no leyó el texto. Puede que los datos de voz no estén instalados."), Problem.Voice); return }
         at++
         speakCurrent()
     }
@@ -194,7 +194,7 @@ class SpeechSession(
     fun onError(id: String?, code: Int = 0) {
         if (id != "$session:$at" || state != SpeechState.Speaking) return
         log("engine error $code")
-        fail(tr("Seslendirme hatası ($code)", "Speech error ($code)"), Problem.Engine)
+        fail(tr("Seslendirme hatası ($code)", "Speech error ($code)", "Error de voz ($code)"), Problem.Engine)
     }
 
     fun pause() {

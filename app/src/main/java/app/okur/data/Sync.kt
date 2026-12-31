@@ -50,7 +50,7 @@ class Sync(private val app: OkurApp) {
     val info: StateFlow<Info> get() = _info
     private var lastAuto = 0L
 
-    private fun readInfo() = Info(st.optString("folder"), st.optBoolean("files", true), st.optString("deviceName", Build.MODEL ?: tr("Telefon", "Phone")), st.optLong("last"), st.optString("result"), false)
+    private fun readInfo() = Info(st.optString("folder"), st.optBoolean("files", true), st.optString("deviceName", Build.MODEL ?: tr("Telefon", "Phone", "Teléfono")), st.optLong("last"), st.optString("result"), false)
     private fun save() { runCatching { stateFile.writeText(st.toString()) }; _info.value = readInfo().copy(running = _info.value.running) }
 
     internal val google = Google(st, ::save)
@@ -80,7 +80,7 @@ class Sync(private val app: OkurApp) {
             } catch (e: CancellationException) {
                 _login.value = Login(); throw e
             } catch (e: Throwable) {
-                _login.value = Login(error = e.message ?: tr("Giriş olmadı", "Sign-in failed"))
+                _login.value = Login(error = e.message ?: tr("Giriş olmadı", "Sign-in failed", "No se pudo iniciar sesión"))
             }
         }
     }
@@ -113,7 +113,7 @@ class Sync(private val app: OkurApp) {
             st.put("result", text); st.put("last", System.currentTimeMillis()); save()
             text
         } catch (e: Throwable) {
-            val m = tr("Eşitleme olmadı: ${e.message ?: e.javaClass.simpleName}", "Sync failed: ${e.message ?: e.javaClass.simpleName}")
+            val m = tr("Eşitleme olmadı: ${e.message ?: e.javaClass.simpleName}", "Sync failed: ${e.message ?: e.javaClass.simpleName}", "No se pudo sincronizar: ${e.message ?: e.javaClass.simpleName}")
             st.put("result", m); save()
             throw e
         } finally {
@@ -179,16 +179,16 @@ class Sync(private val app: OkurApp) {
         }
         override fun dir(parent: String, name: String): String {
             list(parent).firstOrNull { it.dir && it.name == name }?.let { return it.id }
-            val u = DocumentsContract.createDocument(ctx.contentResolver, uri(parent), DocumentsContract.Document.MIME_TYPE_DIR, name) ?: error(tr("Klasör oluşturulamadı: $name", "Couldn't create folder: $name"))
+            val u = DocumentsContract.createDocument(ctx.contentResolver, uri(parent), DocumentsContract.Document.MIME_TYPE_DIR, name) ?: error(tr("Klasör oluşturulamadı: $name", "Couldn't create folder: $name", "No se pudo crear la carpeta: $name"))
             return DocumentsContract.getDocumentId(u)
         }
         override fun read(id: String): ByteArray? = runCatching { ctx.contentResolver.openInputStream(uri(id))?.use { it.readBytes() } }.getOrNull()
         override fun write(parent: String, existing: Entry?, name: String, mime: String, bytes: ByteArray) {
-            val target = existing?.let { uri(it.id) } ?: DocumentsContract.createDocument(ctx.contentResolver, uri(parent), mime, name) ?: error(tr("Dosya oluşturulamadı: $name", "Couldn't create file: $name"))
-            ctx.contentResolver.openOutputStream(target, "wt")?.use { it.write(bytes) } ?: error(tr("Dosya yazılamadı: $name", "Couldn't write file: $name"))
+            val target = existing?.let { uri(it.id) } ?: DocumentsContract.createDocument(ctx.contentResolver, uri(parent), mime, name) ?: error(tr("Dosya oluşturulamadı: $name", "Couldn't create file: $name", "No se pudo crear el archivo: $name"))
+            ctx.contentResolver.openOutputStream(target, "wt")?.use { it.write(bytes) } ?: error(tr("Dosya yazılamadı: $name", "Couldn't write file: $name", "No se pudo escribir el archivo: $name"))
         }
         override fun copyIn(parent: String, name: String, mime: String, src: File) {
-            val target = DocumentsContract.createDocument(ctx.contentResolver, uri(parent), mime, name) ?: error(tr("Dosya oluşturulamadı: $name", "Couldn't create file: $name"))
+            val target = DocumentsContract.createDocument(ctx.contentResolver, uri(parent), mime, name) ?: error(tr("Dosya oluşturulamadı: $name", "Couldn't create file: $name", "No se pudo crear el archivo: $name"))
             ctx.contentResolver.openOutputStream(target, "wt")?.use { out -> src.inputStream().use { it.copyTo(out, 64 * 1024) } }
         }
     }
@@ -203,15 +203,15 @@ class Sync(private val app: OkurApp) {
     // ---------------------------------------------------------------- the run
     private suspend fun doRun(): String {
         val folder = st.optString("folder")
-        require(folder.isNotEmpty()) { tr("Eşitleme klasörü seçilmemiş", "No sync folder chosen") }
+        require(folder.isNotEmpty()) { tr("Eşitleme klasörü seçilmemiş", "No sync folder chosen", "No se ha elegido la carpeta de sincronización") }
         val tree: Store = when {
-            folder.startsWith("google:") -> { check(google.signedIn) { tr("Google hesabıyla giriş yapılmamış", "Not signed in with Google") }; DriveStore(google, app.cacheDir) }
+            folder.startsWith("google:") -> { check(google.signedIn) { tr("Google hesabıyla giriş yapılmamış", "Not signed in with Google", "No has iniciado sesión con Google") }; DriveStore(google, app.cacheDir) }
             folder.startsWith("file:") -> FileStore(File(Uri.parse(folder).path!!))
             else -> SafStore(app, Uri.parse(folder))
         }
         val root = tree.rootId()
         val devId = st.optString("deviceId").ifEmpty { "android-" + UUID.randomUUID().toString().take(8) }.also { st.put("deviceId", it) }
-        val devName = st.optString("deviceName").ifEmpty { Build.MODEL ?: tr("Telefon", "Phone") }
+        val devName = st.optString("deviceName").ifEmpty { Build.MODEL ?: tr("Telefon", "Phone", "Teléfono") }
         val now = System.currentTimeMillis()
         val devDirId = tree.dir(root, "devices")
         val bookDirId = tree.dir(root, "books")
@@ -463,12 +463,12 @@ class Sync(private val app: OkurApp) {
         snap.put("books", nb).put("bookmarks", nm).put("highlights", nh).put("shelves", JSONArray(shelvesNow.map { it.name }))
 
         val parts = ArrayList<String>()
-        if (newBooks > 0) parts += tr("$newBooks yeni kitap", "${plural(newBooks, "new book")}")
-        if (positions > 0) parts += tr("$positions konum", plural(positions, "position"))
-        if (notes > 0) parts += tr("$notes yer imi/not", plural(notes, "bookmark/note", "bookmarks/notes"))
-        if (corrections > 0) parts += tr("$corrections harita düzeltmesi", plural(corrections, "map correction"))
-        if (removed > 0) parts += tr("$removed kitap silindi", "${plural(removed, "book")} removed")
-        if (copied > 0) parts += tr("$copied kitap dosyası kopyalandı", "${plural(copied, "book file")} copied")
-        return (if (others.isNotEmpty()) tr("${others.size} cihazla eşitlendi", "synced with ${plural(others.size, "device")}") else tr("Başka cihaz dosyası henüz yok", "No other device has synced yet")) + if (parts.isNotEmpty()) ": " + parts.joinToString(", ") else ""
+        if (newBooks > 0) parts += tr("$newBooks yeni kitap", "${plural(newBooks, "new book")}", "${plural(newBooks, "libro nuevo", "libros nuevos")}")
+        if (positions > 0) parts += tr("$positions konum", plural(positions, "position"), plural(positions, "posición", "posiciones"))
+        if (notes > 0) parts += tr("$notes yer imi/not", plural(notes, "bookmark/note", "bookmarks/notes"), plural(notes, "marcador/nota", "marcadores/notas"))
+        if (corrections > 0) parts += tr("$corrections harita düzeltmesi", plural(corrections, "map correction"), plural(corrections, "corrección del mapa", "correcciones del mapa"))
+        if (removed > 0) parts += tr("$removed kitap silindi", "${plural(removed, "book")} removed", "eliminados: ${plural(removed, "libro", "libros")}")
+        if (copied > 0) parts += tr("$copied kitap dosyası kopyalandı", "${plural(copied, "book file")} copied", "copiados: ${plural(copied, "archivo de libro", "archivos de libros")}")
+        return (if (others.isNotEmpty()) tr("${others.size} cihazla eşitlendi", "synced with ${plural(others.size, "device")}", "sincronizado con ${plural(others.size, "dispositivo", "dispositivos")}") else tr("Başka cihaz dosyası henüz yok", "No other device has synced yet", "Ningún otro dispositivo se ha sincronizado todavía")) + if (parts.isNotEmpty()) ": " + parts.joinToString(", ") else ""
     }
 }

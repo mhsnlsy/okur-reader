@@ -53,7 +53,7 @@ function convert(text) {
     if (l.trim() === '') { if (cur.length) { blocks.push(cur); cur = []; } } else cur.push(l);
   }
   if (cur.length) blocks.push(cur);
-  if (!blocks.length) throw new BadBookError(T('Dosyada metin yok', 'The file has no text'));
+  if (!blocks.length) throw new BadBookError(T('Dosyada metin yok', 'The file has no text', 'El archivo no contiene texto'));
 
   // hard wrapped text: most lines of a block are about as long as the longest line of the file
   const lens = lines.filter((l) => l.trim()).map((l) => l.trim().length).sort((a, b) => a - b);
@@ -90,7 +90,7 @@ function fromBuffer(buf, name) {
   let nul = 0;
   const sample = text.slice(0, 4000);
   for (let i = 0; i < sample.length; i++) if (sample.charCodeAt(i) === 0) nul++;
-  if (nul > sample.length / 100 + 2) throw new BadBookError(T('Bu dosya metin dosyası değil', 'This isn\'t a text file'));
+  if (nul > sample.length / 100 + 2) throw new BadBookError(T('Bu dosya metin dosyası değil', 'This isn\'t a text file', 'No es un archivo de texto'));
   const blocks = convert(text);
   const meta = emptyMeta('TXT');
   return assemble('TXT', meta, blocks, null, { splitLevel: 1 });
@@ -98,8 +98,8 @@ function fromBuffer(buf, name) {
 
 function open(file) {
   let buf;
-  try { buf = readLimited(fs, file); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T('Dosya okunamadı', 'The file couldn\'t be read'), e); }
-  try { return fromBuffer(buf); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T(`Metin okunamadı: ${e.message}`, `The text couldn't be read: ${e.message}`), e); }
+  try { buf = readLimited(fs, file); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T('Dosya okunamadı', 'The file couldn\'t be read', 'No se pudo leer el archivo'), e); }
+  try { return fromBuffer(buf); } catch (e) { if (e instanceof BadBookError) throw e; throw new BadBookError(T(`Metin okunamadı: ${e.message}`, `The text couldn't be read: ${e.message}`, `No se pudo leer el texto: ${e.message}`), e); }
 }
 
 module.exports = { open, fromBuffer, decodeText };

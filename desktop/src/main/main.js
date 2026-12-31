@@ -2,7 +2,7 @@
 const { app, BrowserWindow, protocol, ipcMain, dialog, shell, Menu, nativeTheme } = require('electron');
 const path = require('path');
 // The language macOS asks for (System Settings, or the language chosen for this app). It must be known before the engine loads.
-const LANG = process.env.OKUR_LANG || (/^tr\b/i.test((app.getPreferredSystemLanguages()[0] || '').replace('_', '-')) ? 'tr' : 'en');
+const LANG = process.env.OKUR_LANG || ((/^(tr|es)\b/i.exec((app.getPreferredSystemLanguages()[0] || '').replace('_', '-')) || [])[1] || 'en').toLowerCase();
 globalThis.PAPYRIO_LANG = LANG;
 const fs = require('fs');
 const os = require('os');
@@ -92,14 +92,14 @@ const api = {
     };
   },
   async pickBooks() {
-    const r = await dialog.showOpenDialog(win, { title: T('Kitap seç', 'Choose books'), properties: ['openFile', 'multiSelections'], filters: [{ name: T('Kitaplar ve belgeler', 'Books and documents'), extensions: ['epub', 'mobi', 'azw', 'azw3', 'prc', 'pdf', 'docx', 'doc', 'rtf', 'txt', 'html', 'htm'] }] });
+    const r = await dialog.showOpenDialog(win, { title: T('Kitap seç', 'Choose books', 'Elegir libros'), properties: ['openFile', 'multiSelections'], filters: [{ name: T('Kitaplar ve belgeler', 'Books and documents', 'Libros y documentos'), extensions: ['epub', 'mobi', 'azw', 'azw3', 'prc', 'pdf', 'docx', 'doc', 'rtf', 'txt', 'html', 'htm'] }] });
     return r.canceled ? null : api.importPaths(r.filePaths);
   },
   /** The "vurgular ve notlar" text of a book (built on demand; it is not a library item). */
   highlightsText(id) { const b = lib.book(id); return b ? { name: HText.fileName(b), text: HText.build(b, lib.state.highlights.filter((x) => x.bookId === id)) } : null; },
   async saveHighlightsText(id) {
     const b = lib.book(id); if (!b) return null;
-    const r = await dialog.showSaveDialog(win, { defaultPath: HText.fileName(b), filters: [{ name: T('Metin', 'Text'), extensions: ['txt'] }] });
+    const r = await dialog.showSaveDialog(win, { defaultPath: HText.fileName(b), filters: [{ name: T('Metin', 'Text', 'Texto'), extensions: ['txt'] }] });
     if (r.canceled || !r.filePath) return null;
     fs.writeFileSync(r.filePath, HText.build(b, lib.state.highlights.filter((x) => x.bookId === id)), 'utf8');
     return r.filePath;
@@ -111,14 +111,14 @@ const api = {
   async kindleImport(file) {
     let f = file || Kindle.findKindle();
     if (!f) {
-      const r = await dialog.showOpenDialog(win, { title: T('Kindle’daki My Clippings.txt dosyasını seç', 'Choose the file My Clippings.txt on the Kindle'), properties: ['openFile'], filters: [{ name: 'My Clippings', extensions: ['txt'] }] });
+      const r = await dialog.showOpenDialog(win, { title: T('Kindle’daki My Clippings.txt dosyasını seç', 'Choose the file My Clippings.txt on the Kindle', 'Elige el archivo My Clippings.txt del Kindle'), properties: ['openFile'], filters: [{ name: 'My Clippings', extensions: ['txt'] }] });
       if (r.canceled) return null;
       f = r.filePaths[0];
     }
     try { return Object.assign(Kindle.importClippings(lib, f), { file: f }); } catch (e) { return { error: e.message }; }
   },
   async pickFolder() {
-    const r = await dialog.showOpenDialog(win, { title: T('Klasörden kitap ekle', 'Add books from a folder'), properties: ['openDirectory'] });
+    const r = await dialog.showOpenDialog(win, { title: T('Klasörden kitap ekle', 'Add books from a folder', 'Añadir libros de una carpeta'), properties: ['openDirectory'] });
     return r.canceled ? null : api.importPaths(r.filePaths);
   },
   async importPaths(paths) {
@@ -142,7 +142,7 @@ const api = {
   // reading
   openBook(id) {
     const b = lib.book(id);
-    if (!b) throw new Error(T('Kitap bulunamadı', 'The book was not found'));
+    if (!b) throw new Error(T('Kitap bulunamadı', 'The book was not found', 'No se encontró el libro'));
     lib.opened(id);
     const data = lib.bookData(id);
     const base = { id: b.id, type: b.fileType, title: b.title, author: b.author, location: b.location, language: b.language, ...data };
@@ -207,7 +207,7 @@ const api = {
   removeShelf(id) { const s = lib.state.shelves.find((x) => x.id === id); if (s) sync.tombShelf(s.name); lib.removeShelf(id); },
   setShelf(bookId, shelfId, on) { lib.setShelf(bookId, shelfId, on); },
   async pickFont() {
-    const r = await dialog.showOpenDialog(win, { title: T('Yazı tipi ekle', 'Add a font'), properties: ['openFile', 'multiSelections'], filters: [{ name: T('Yazı tipleri', 'Fonts'), extensions: ['ttf', 'otf'] }] });
+    const r = await dialog.showOpenDialog(win, { title: T('Yazı tipi ekle', 'Add a font', 'Añadir un tipo de letra'), properties: ['openFile', 'multiSelections'], filters: [{ name: T('Yazı tipleri', 'Fonts', 'Tipos de letra'), extensions: ['ttf', 'otf'] }] });
     if (r.canceled) return 0;
     const n = r.filePaths.filter((f) => lib.addFontFile(f)).length;
     lib.changed('fonts');
@@ -215,12 +215,12 @@ const api = {
   },
   removeFamily(name) { lib.removeFamily(name); lib.changed('fonts'); },
   async pickBackground() {
-    const r = await dialog.showOpenDialog(win, { title: T('Arka plan resmi', 'Background picture'), properties: ['openFile'], filters: [{ name: T('Resimler', 'Pictures'), extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
+    const r = await dialog.showOpenDialog(win, { title: T('Arka plan resmi', 'Background picture', 'Imagen de fondo'), properties: ['openFile'], filters: [{ name: T('Resimler', 'Pictures', 'Imágenes'), extensions: ['jpg', 'jpeg', 'png', 'webp'] }] });
     return r.canceled ? null : lib.addBackgroundFile(r.filePaths[0]);
   },
   // sync
   async syncPick() {
-    const r = await dialog.showOpenDialog(win, { title: T('Eşitleme klasörü', 'Sync folder'), properties: ['openDirectory', 'createDirectory'], securityScopedBookmarks: true });
+    const r = await dialog.showOpenDialog(win, { title: T('Eşitleme klasörü', 'Sync folder', 'Carpeta de sincronización'), properties: ['openDirectory', 'createDirectory'], securityScopedBookmarks: true });
     if (r.canceled) return null;
     lib.state.sync.folder = r.filePaths[0];
     lib.state.sync.bookmark = (r.bookmarks || [])[0] || '';   // lets the sandboxed app open the folder again next time
@@ -265,11 +265,11 @@ function menu() {
   const mac = process.platform === 'darwin';
   const send = (c) => () => win && win.webContents.send('command', c);
   const template = [
-    ...(mac ? [{ label: 'Papyrio', submenu: [{ role: 'about', label: T('Papyrio Hakkında', 'About Papyrio') }, { type: 'separator' }, { label: T('Ayarlar…', 'Settings…'), accelerator: 'Cmd+,', click: send('settings') }, { type: 'separator' }, { role: 'hide', label: T('Papyrio’yu Gizle', 'Hide Papyrio') }, { role: 'hideOthers', label: T('Diğerlerini Gizle', 'Hide Others') }, { type: 'separator' }, { role: 'quit', label: T('Papyrio’dan Çık', 'Quit Papyrio') }] }] : []),
-    { label: T('Dosya', 'File'), submenu: [{ label: T('Kitap ekle…', 'Add books…'), accelerator: 'CmdOrCtrl+O', click: send('add') }, { label: T('Klasörden ekle…', 'Add from a folder…'), accelerator: 'CmdOrCtrl+Shift+O', click: send('addFolder') }, { label: T('Kindle vurgularını al…', 'Import Kindle highlights…'), click: send('kindle') }, { type: 'separator' }, { label: T('Şimdi eşitle', 'Sync now'), accelerator: 'CmdOrCtrl+Shift+S', click: send('sync') }, ...(mac ? [] : [{ type: 'separator' }, { role: 'quit', label: T('Çık', 'Quit') }])] },
-    { label: T('Düzen', 'Edit'), submenu: [{ role: 'copy', label: T('Kopyala', 'Copy') }, { role: 'selectAll', label: T('Tümünü seç', 'Select all') }, { type: 'separator' }, { label: T('Kitapta ara', 'Search in the book'), accelerator: 'CmdOrCtrl+F', click: send('find') }] },
-    { label: T('Görünüm', 'Appearance'), submenu: [{ label: T('Kütüphane', 'Library'), accelerator: 'CmdOrCtrl+L', click: send('library') }, { label: T('Okuma ayarları', 'Reading settings'), accelerator: 'CmdOrCtrl+T', click: send('quick') }, { type: 'separator' }, { label: T('Yakınlaştır / yazıyı büyüt', 'Zoom in / larger text'), accelerator: 'CmdOrCtrl+=', registerAccelerator: false, click: send('zoomIn') }, { label: T('Uzaklaştır / yazıyı küçült', 'Zoom out / smaller text'), accelerator: 'CmdOrCtrl+-', registerAccelerator: false, click: send('zoomOut') }, { label: T('PDF’i sayfaya sığdır', 'Fit the PDF to the page'), accelerator: 'CmdOrCtrl+0', registerAccelerator: false, click: send('zoomFit') }, { type: 'separator' }, { label: T('PDF: sürekli kaydırma', 'PDF: continuous scroll'), accelerator: 'CmdOrCtrl+1', click: send('viewCont') }, { label: T('PDF: tek sayfa', 'PDF: single page'), accelerator: 'CmdOrCtrl+2', click: send('viewSingle') }, { label: T('PDF: iki sayfa', 'PDF: two pages'), accelerator: 'CmdOrCtrl+3', click: send('viewTwo') }, { type: 'separator' }, { role: 'togglefullscreen', label: T('Tam ekran', 'Full Screen') }, ...(process.env.OKUR_DEV ? [{ role: 'toggleDevTools' }] : [])] },
-    { label: T('Pencere', 'Window'), submenu: [{ role: 'minimize', label: T('Küçült', 'Minimize') }, { role: 'zoom', label: T('Yakınlaştır', 'Zoom') }, ...(mac ? [{ role: 'front', label: T('Hepsini öne getir', 'Bring All to Front') }] : [])] },
+    ...(mac ? [{ label: 'Papyrio', submenu: [{ role: 'about', label: T('Papyrio Hakkında', 'About Papyrio', 'Acerca de Papyrio') }, { type: 'separator' }, { label: T('Ayarlar…', 'Settings…', 'Ajustes…'), accelerator: 'Cmd+,', click: send('settings') }, { type: 'separator' }, { role: 'hide', label: T('Papyrio’yu Gizle', 'Hide Papyrio', 'Ocultar Papyrio') }, { role: 'hideOthers', label: T('Diğerlerini Gizle', 'Hide Others', 'Ocultar otros') }, { type: 'separator' }, { role: 'quit', label: T('Papyrio’dan Çık', 'Quit Papyrio', 'Salir de Papyrio') }] }] : []),
+    { label: T('Dosya', 'File', 'Archivo'), submenu: [{ label: T('Kitap ekle…', 'Add books…', 'Añadir libros…'), accelerator: 'CmdOrCtrl+O', click: send('add') }, { label: T('Klasörden ekle…', 'Add from a folder…', 'Añadir de una carpeta…'), accelerator: 'CmdOrCtrl+Shift+O', click: send('addFolder') }, { label: T('Kindle vurgularını al…', 'Import Kindle highlights…', 'Importar resaltados del Kindle…'), click: send('kindle') }, { type: 'separator' }, { label: T('Şimdi eşitle', 'Sync now', 'Sincronizar ahora'), accelerator: 'CmdOrCtrl+Shift+S', click: send('sync') }, ...(mac ? [] : [{ type: 'separator' }, { role: 'quit', label: T('Çık', 'Quit', 'Salir') }])] },
+    { label: T('Düzen', 'Edit', 'Edición'), submenu: [{ role: 'copy', label: T('Kopyala', 'Copy', 'Copiar') }, { role: 'selectAll', label: T('Tümünü seç', 'Select all', 'Seleccionar todo') }, { type: 'separator' }, { label: T('Kitapta ara', 'Search in the book', 'Buscar en el libro'), accelerator: 'CmdOrCtrl+F', click: send('find') }] },
+    { label: T('Görünüm', 'Appearance', 'Apariencia'), submenu: [{ label: T('Kütüphane', 'Library', 'Biblioteca'), accelerator: 'CmdOrCtrl+L', click: send('library') }, { label: T('Okuma ayarları', 'Reading settings', 'Ajustes de lectura'), accelerator: 'CmdOrCtrl+T', click: send('quick') }, { type: 'separator' }, { label: T('Yakınlaştır / yazıyı büyüt', 'Zoom in / larger text', 'Acercar / texto más grande'), accelerator: 'CmdOrCtrl+=', registerAccelerator: false, click: send('zoomIn') }, { label: T('Uzaklaştır / yazıyı küçült', 'Zoom out / smaller text', 'Alejar / texto más pequeño'), accelerator: 'CmdOrCtrl+-', registerAccelerator: false, click: send('zoomOut') }, { label: T('PDF’i sayfaya sığdır', 'Fit the PDF to the page', 'Ajustar el PDF a la página'), accelerator: 'CmdOrCtrl+0', registerAccelerator: false, click: send('zoomFit') }, { type: 'separator' }, { label: T('PDF: sürekli kaydırma', 'PDF: continuous scroll', 'PDF: desplazamiento continuo'), accelerator: 'CmdOrCtrl+1', click: send('viewCont') }, { label: T('PDF: tek sayfa', 'PDF: single page', 'PDF: una página'), accelerator: 'CmdOrCtrl+2', click: send('viewSingle') }, { label: T('PDF: iki sayfa', 'PDF: two pages', 'PDF: dos páginas'), accelerator: 'CmdOrCtrl+3', click: send('viewTwo') }, { type: 'separator' }, { role: 'togglefullscreen', label: T('Tam ekran', 'Full Screen', 'Pantalla completa') }, ...(process.env.OKUR_DEV ? [{ role: 'toggleDevTools' }] : [])] },
+    { label: T('Pencere', 'Window', 'Ventana'), submenu: [{ role: 'minimize', label: T('Küçült', 'Minimize', 'Minimizar') }, { role: 'zoom', label: T('Yakınlaştır', 'Zoom', 'Zoom') }, ...(mac ? [{ role: 'front', label: T('Hepsini öne getir', 'Bring All to Front', 'Traer todo al frente') }] : [])] },
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
@@ -319,8 +319,8 @@ app.whenReady().then(() => {
   api.goodreadsState = () => gr.state();
   api.goodreadsSync = () => gr.sync();
   api.goodreadsSignOut = () => gr.signOut();
-  const DICTS = [['en-tr', T('İngilizce → Türkçe', 'English → Turkish'), 'FreeDict (GPL)'], ['en-en', T('İngilizce → İngilizce', 'English → English'), 'Princeton WordNet 3.1'], ['es-en', T('İspanyolca → İngilizce', 'Spanish → English'), 'FreeDict (GPL) + Wiktionary (CC BY-SA)'],
-    ['en-es', T('İngilizce → İspanyolca', 'English → Spanish'), 'Wiktionary (CC BY-SA 4.0)'], ['en-zh', T('İngilizce → Çince', 'English → Chinese'), 'Wiktionary (CC BY-SA 4.0)'], ['en-fr', T('İngilizce → Fransızca', 'English → French'), 'Wiktionary (CC BY-SA 4.0)'], ['en-de', T('İngilizce → Almanca', 'English → German'), 'Wiktionary (CC BY-SA 4.0)']];
+  const DICTS = [['en-tr', T('İngilizce → Türkçe', 'English → Turkish', 'Inglés → Turco'), 'FreeDict (GPL)'], ['en-en', T('İngilizce → İngilizce', 'English → English', 'Inglés → Inglés'), 'Princeton WordNet 3.1'], ['es-en', T('İspanyolca → İngilizce', 'Spanish → English', 'Español → Inglés'), 'FreeDict (GPL) + Wiktionary (CC BY-SA)'],
+    ['en-es', T('İngilizce → İspanyolca', 'English → Spanish', 'Inglés → Español'), 'Wiktionary (CC BY-SA 4.0)'], ['en-zh', T('İngilizce → Çince', 'English → Chinese', 'Inglés → Chino'), 'Wiktionary (CC BY-SA 4.0)'], ['en-fr', T('İngilizce → Fransızca', 'English → French', 'Inglés → Francés'), 'Wiktionary (CC BY-SA 4.0)'], ['en-de', T('İngilizce → Almanca', 'English → German', 'Inglés → Alemán'), 'Wiktionary (CC BY-SA 4.0)']];
   const dicts = new Map();
   const dictFor = (id) => { const k = DICTS.some((d) => d[0] === id) ? id : 'en-tr'; if (!dicts.has(k)) dicts.set(k, new Dictionary(path.join(__dirname, '..', '..', 'assets', 'dict', k + '.tsv'))); return dicts.get(k); };
   api.dictList = () => DICTS.map(([id, label, credit]) => ({ id, label, credit }));
@@ -333,7 +333,7 @@ app.whenReady().then(() => {
   api.vocabClear = () => vocab.clear();
   api.vocabQualifies = (text) => qualifies(text);
   api.vocabSaveCsv = async () => {
-    const r = await dialog.showSaveDialog(win, { defaultPath: T('Sozcuk defteri.csv', 'Vocabulary.csv'), filters: [{ name: 'CSV', extensions: ['csv'] }] });
+    const r = await dialog.showSaveDialog(win, { defaultPath: T('Sozcuk defteri.csv', 'Vocabulary.csv', 'Vocabulario.csv'), filters: [{ name: 'CSV', extensions: ['csv'] }] });
     if (r.canceled || !r.filePath) return null;
     fs.writeFileSync(r.filePath, vocab.csv(), 'utf8');
     return r.filePath;
@@ -345,7 +345,7 @@ app.whenReady().then(() => {
     if (!b || b.fileType !== 'PDF') return null;
     let target = file;
     if (!target) {
-      const r = await dialog.showSaveDialog(win, { defaultPath: ((b.title || T('Kitap', 'Book')).replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || T('Kitap', 'Book')) + T(' - notlu.pdf', ' - annotated.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+      const r = await dialog.showSaveDialog(win, { defaultPath: ((b.title || T('Kitap', 'Book', 'Libro')).replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || T('Kitap', 'Book', 'Libro')) + T(' - notlu.pdf', ' - annotated.pdf', ' - con notas.pdf'), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
       if (r.canceled || !r.filePath) return null;
       target = r.filePath;
     }

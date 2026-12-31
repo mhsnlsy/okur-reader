@@ -1,4 +1,4 @@
-"""Writes the invented books that the store screenshots show (app/src/androidTest/assets/store/{en,tr}); titles, authors and texts were written for this purpose."""
+"""Writes the invented books that the store screenshots show (app/src/androidTest/assets/store/{en,tr,es}); titles, authors and texts were written for this purpose."""
 import io, os, zipfile
 import cairocffi as cairo
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -68,7 +68,20 @@ Bekçinin günü az iş, çok dikkattir. Fitili düzeltir, camı parlatır, su t
   ('Yeşil Defter', '''Defteri dört ayrı el tutmuştu. En eskisi kahverengi mürekkeple yazıyor, hiç büyük harf kullanmıyordu. En genci hava güzel olduğunda kenarlara küçük balıklar çiziyordu.
 Hiçbiri adını yazmamıştı. Bir hafta bunu düşündüm, sonra kendi sayfamı açtım.'''),
   ('Siste Bir Konuk', '''Sis her şeyi ada yapar, bir adayı bile. Dokuzuncu gününde biri kapıyı çaldı.''')],
-  'Liman kayıtlarında gerekçe olarak “sessizlik talebi” yazılıdır. Daire bunu şaka sanmıştır.', 'Notlar')}
+  'Liman kayıtlarında gerekçe olarak “sessizlik talebi” yazılıdır. Daire bunu şaka sanmıştır.', 'Notlar'),
+ 'es': ('El faro de Peñalba', 'Nuria Robledo', [
+  ('El último barco', '''El barco que me llevó a Peñalba no esperó a verme subir los escalones. Giró sobre sí mismo, tosió una vez y volvió hacia tierra firme con la saca de correos que me acababan de confiar.
+Yo tenía veintiséis años y me habían contratado para cuidar una luz. En la oficina del puerto nadie supo decirme por qué se había ido el último farero<sup><a id="r1" href="notes.xhtml#n1" epub:type="noteref">1</a></sup>; solo que había doblado las mantas, dado cuerda al reloj y escrito la palabra «calma» en el libro del tiempo un día en que el viento se llevó tres tejados del pueblo.
+La torre olía a aceite y a manzanas. En la mesa de la cocina había un farol, una caja de cerillas y un cuaderno de tapas verdes. La primera página estaba en blanco. La segunda decía: «Empieza por lo que oyes».
+Así que me senté a escuchar. Estaba el mar, claro, pero el mar no era un solo sonido. Estaba el largo arrastre sobre las piedras, el golpe contra el embarcadero y, debajo de los dos, un zumbido grave que parecía subir por el suelo.
+Cuando hirvió el agua ya había contado once sonidos distintos y los había apuntado todos. Al subir la escalera para encender la lámpara tuve una sensación extraña: era la torre la que me había conocido a mí, y no al revés.'''),
+  ('Once sonidos', '''Por la mañana el zumbido había desaparecido. Repasé la lista con un lápiz y no taché nada, porque lo que se ha oído una vez tiene derecho a quedarse en el papel.
+Las gaviotas tenían opiniones sobre el desayuno. Les di las cortezas y ellas me dieron una pluma, que puse entre las páginas para señalar el lugar.
+El día de un farero es poco trabajo y mucha atención. Recortas la mecha, limpias el cristal, acarreas agua. Después miras el horizonte hasta que se convierte en una frase que puedes leer.'''),
+  ('El cuaderno verde', '''Cuatro manos distintas habían llevado el cuaderno. La más antigua escribía con tinta marrón y nunca usaba mayúsculas. La más joven dibujaba pececillos en los márgenes cuando hacía buen tiempo.
+Ninguna había firmado con su nombre. Lo pensé durante una semana y después empecé mi propia página.'''),
+  ('Una visita en la niebla', '''La niebla hace una isla de todo, incluso de una isla. Al noveno día alguien llamó a la puerta.''')],
+  'El registro del puerto da como motivo «petición de silencio». La oficina lo tomó por una broma.', 'Notas')}
 P = [('#F3E9D8', '#274060', '#E8A33D', '#C4472F', '#1B2B40'), ('#F6D9C4', '#D98C6A', '#A8503F', '#5B2A3C', '#4A2030'), ('#EAF0E2', '#B9704F', '#4E7B5A', '#86A66F', '#24402F'), ('#10324A', '#2F7C8F', '#7FC4B8', '#E9D8A6', '#F4EBD0')]
 OTHER = {
  'en': [('Tea on the Night Train', 'Idris Vale', hills, P[1], 'The samovar at the end of the carriage was older than the railway, or so the attendant liked to say. We drank from glasses in metal holders and watched the dark fields go by.'),
@@ -76,7 +89,10 @@ OTHER = {
         ('Maps of a Quiet Sea', 'Tomas Reyl', waves, P[3], 'The first map had no names on it at all. The sailors said that this was because the sea had not been asked.')],
  'tr': [('Gece Treninde Çay', 'İdris Valcı', hills, P[1], 'Vagonun sonundaki semaver demiryolundan yaşlıydı, ya da görevli böyle anlatmayı severdi. Çayı metal zarflı bardaklardan içtik, karanlık tarlaların geçişini seyrettik.'),
         ('Küçük Bahçe, Yüksek Duvar', 'Meral Eğin', garden, P[2], 'Duvarın arkasındaki bahçe, herkesin kokusunu aldığı bir sırdır. Bir saksı, bir bitki ve bir sandalyeyle başla.'),
-        ('Sessiz Denizin Haritaları', 'Tuna Reyhan', waves, P[3], 'İlk haritada hiç ad yoktu. Denizciler bunun, denize sorulmadığı için olduğunu söylerdi.')]}
+        ('Sessiz Denizin Haritaları', 'Tuna Reyhan', waves, P[3], 'İlk haritada hiç ad yoktu. Denizciler bunun, denize sorulmadığı için olduğunu söylerdi.')],
+ 'es': [('Té en el tren nocturno', 'Idris Valle', hills, P[1], 'El samovar del fondo del vagón era más viejo que el ferrocarril, o eso le gustaba decir al encargado. Bebíamos en vasos con soporte de metal y mirábamos pasar los campos oscuros.'),
+        ('Jardín pequeño, muro alto', 'Marta Olmedo', garden, P[2], 'Un jardín detrás de un muro es un secreto que todos pueden oler. Empieza con una maceta, una planta y una silla.'),
+        ('Mapas de un mar en calma', 'Tomás Reyes', waves, P[3], 'El primer mapa no tenía ningún nombre. Los marineros decían que era porque nadie había preguntado al mar.')]}
 CSS = 'h1{margin:1.6em 0 1.2em;text-align:center} p{margin:0;text-indent:1.4em} h1+p{text-indent:0} img{max-width:100%} .c{text-align:center;margin:0}'
 
 def write(path, lang, title, author, chapters, png, note=None):
@@ -99,8 +115,8 @@ def write(path, lang, title, author, chapters, png, note=None):
         for n, d in files.items(): put('O/' + n, d)
 
 if __name__ == '__main__':
-    split = {'The Lamp at Harrow Point': 'The Lamp at\nHarrow Point', 'Karataş Feneri': 'Karataş\nFeneri', 'Tea on the Night Train': 'Tea on the\nNight Train', 'Small Gardens, Tall Walls': 'Small Gardens,\nTall Walls', 'Maps of a Quiet Sea': 'Maps of a\nQuiet Sea', 'Gece Treninde Çay': 'Gece Treninde\nÇay', 'Küçük Bahçe, Yüksek Duvar': 'Küçük Bahçe,\nYüksek Duvar', 'Sessiz Denizin Haritaları': 'Sessiz Denizin\nHaritaları'}
-    for lang in ('en', 'tr'):
+    split = {'The Lamp at Harrow Point': 'The Lamp at\nHarrow Point', 'Karataş Feneri': 'Karataş\nFeneri', 'Tea on the Night Train': 'Tea on the\nNight Train', 'Small Gardens, Tall Walls': 'Small Gardens,\nTall Walls', 'Maps of a Quiet Sea': 'Maps of a\nQuiet Sea', 'Gece Treninde Çay': 'Gece Treninde\nÇay', 'Küçük Bahçe, Yüksek Duvar': 'Küçük Bahçe,\nYüksek Duvar', 'Sessiz Denizin Haritaları': 'Sessiz Denizin\nHaritaları', 'El faro de Peñalba': 'El faro de\nPeñalba', 'Té en el tren nocturno': 'Té en el tren\nnocturno', 'Jardín pequeño, muro alto': 'Jardín pequeño,\nmuro alto', 'Mapas de un mar en calma': 'Mapas de un\nmar en calma'}
+    for lang in ('en', 'tr', 'es'):
         d = os.path.join(ROOT, 'app/src/androidTest/assets/store', lang); t, a, ch, note, notes = MAIN[lang]
         write(f'{d}/1.epub', lang, t, a, ch, cover(split[t], a, lighthouse, P[0]), (note, notes))
         for i, (t, a, art, p, text) in enumerate(OTHER[lang]): write(f'{d}/{i + 2}.epub', lang, t, a, [('1', text + '\n' + text)], cover(split[t], a, art, p))

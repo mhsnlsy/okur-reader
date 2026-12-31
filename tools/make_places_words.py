@@ -8,7 +8,7 @@ def kinds(block): return {w: k for k, ws in re.findall(r'of\(PlaceKind\.(\w+), "
 tr = names[names.index('private val turkish'):names.index('private val doubtful')]
 en = names[names.index('private val english'):names.index('private val leading')]
 out = {
-    'kinds': {k: [e, t, n] for k, e, t, n in re.findall(r'(\w+)\("([^"]*)", \{ tr\("([^"]+)", "([^"]+)"\) \}\)', names)},
+    'kinds': {k: [e, t, n, s] for k, e, t, n, s in re.findall(r'(\w+)\("([^"]*)", \{ tr\("([^"]+)", "([^"]+)", "([^"]+)"\) \}\)', names)},
     'venues': re.search(r'isVenue get\(\) = this in setOf\(([^)]+)\)', names)[1].split(', '),
     'turkish': kinds(tr), 'english': kinds(en),
     'doubtful': re.search(r'private val doubtful = "([^"]+)"', names)[1],

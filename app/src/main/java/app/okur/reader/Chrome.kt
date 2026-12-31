@@ -40,27 +40,27 @@ fun ReaderTopPanel(
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface.copy(alpha = .97f), shadowElevation = 6.dp) {
         Column(Modifier.windowInsetsPadding(topInsets())) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Action(Icons.AutoMirrored.Filled.ArrowBack, tr("Geri", "Back"), "back", onBack)
+                Action(Icons.AutoMirrored.Filled.ArrowBack, tr("Geri", "Back", "Atrás"), "back", onBack)
                 Spacer(Modifier.weight(1f))
-                if (onMap != null) Action(Icons.Outlined.Map, tr("Harita", "Map"), "map", onMap)
-                Action(Icons.AutoMirrored.Outlined.VolumeUp, tr("Sesli okuma", "Read aloud"), "tts", onSpeak)
-                Action(Icons.AutoMirrored.Outlined.FormatListBulleted, tr("İçindekiler", "Contents"), "toc", onContents)
-                Action(Icons.Outlined.Settings, tr("Okuma ayarları", "Reading settings"), "quick", onSettings)
-                Action(Icons.Outlined.Info, tr("Kitap bilgileri", "Book details"), "info", onInfo)
-                Action(Icons.Outlined.Search, tr("Kitap içinde ara", "Search in book"), "search", onSearch)
+                if (onMap != null) Action(Icons.Outlined.Map, tr("Harita", "Map", "Mapa"), "map", onMap)
+                Action(Icons.AutoMirrored.Outlined.VolumeUp, tr("Sesli okuma", "Read aloud", "Leer en voz alta"), "tts", onSpeak)
+                Action(Icons.AutoMirrored.Outlined.FormatListBulleted, tr("İçindekiler", "Contents", "Índice"), "toc", onContents)
+                Action(Icons.Outlined.Settings, tr("Okuma ayarları", "Reading settings", "Ajustes de lectura"), "quick", onSettings)
+                Action(Icons.Outlined.Info, tr("Kitap bilgileri", "Book details", "Detalles del libro"), "info", onInfo)
+                Action(Icons.Outlined.Search, tr("Kitap içinde ara", "Search in book", "Buscar en el libro"), "search", onSearch)
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Action(if (systemBrightness) Icons.Outlined.BrightnessAuto else Icons.Outlined.LightMode,
-                    if (systemBrightness) tr("Parlaklık telefona bağlı", "Brightness follows the phone") else tr("Telefon parlaklığına dön", "Use the phone's brightness"), "systemBrightness", onSystemBrightness)
+                    if (systemBrightness) tr("Parlaklık telefona bağlı", "Brightness follows the phone", "El brillo sigue al del teléfono") else tr("Telefon parlaklığına dön", "Use the phone's brightness", "Usar el brillo del teléfono"), "systemBrightness", onSystemBrightness)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(title, style = MaterialTheme.typography.titleMedium, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (author.isNotBlank()) Text(author, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Action(if (bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkAdd, tr("Yer imi", "Bookmark"), "bookmark", onBookmark)
+                Action(if (bookmarked) Icons.Filled.Bookmark else Icons.Outlined.BookmarkAdd, tr("Yer imi", "Bookmark", "Marcador"), "bookmark", onBookmark)
             }
             ThinSlider(brightness, onBrightness, Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("brightness"),
-                label = tr("Ekran parlaklığı", "Screen brightness"), onFinished = onBrightnessDone)
+                label = tr("Ekran parlaklığı", "Screen brightness", "Brillo de la pantalla"), onFinished = onBrightnessDone)
         }
     }
 }
@@ -77,19 +77,19 @@ fun ReaderBottomPanel(
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surface.copy(alpha = .97f), shadowElevation = 6.dp) {
         Column(Modifier.windowInsetsPadding(bottomInsets())) {
             ThinSlider(drag ?: progress, { drag = it }, Modifier.fillMaxWidth().padding(horizontal = 8.dp).testTag("seek"),
-                label = tr("Okuma konumu", "Reading position"), onFinished = { drag?.let(onSeek); drag = null })
+                label = tr("Okuma konumu", "Reading position", "Posición de lectura"), onFinished = { drag?.let(onSeek); drag = null })
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp).offset(y = (-6).dp), verticalAlignment = Alignment.CenterVertically) {
                 Action(when (orientation) {
                     Orientation.AUTO -> Icons.Outlined.ScreenRotation
                     Orientation.PORTRAIT -> Icons.Outlined.StayCurrentPortrait
                     Orientation.LANDSCAPE -> Icons.Outlined.StayCurrentLandscape
-                }, tr("Ekran yönü", "Screen orientation"), "rotate", onOrientation, dim = orientation == Orientation.AUTO)
+                }, tr("Ekran yönü", "Screen orientation", "Orientación de la pantalla"), "rotate", onOrientation, dim = orientation == Orientation.AUTO)
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(chapter, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                    Text(drag?.let { tr("%${(it * 100).toInt()}", "${(it * 100).toInt()}%") } ?: page, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(drag?.let { tr("%${(it * 100).toInt()}", "${(it * 100).toInt()}%", "${(it * 100).toInt()} %") } ?: page, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Box {
-                    Action(Icons.Filled.MoreVert, tr("Diğer", "More"), "more", { open = true })
+                    Action(Icons.Filled.MoreVert, tr("Diğer", "More", "Más"), "more", { open = true })
                     DropdownMenu(open, { open = false }) { menu { open = false } }
                 }
             }

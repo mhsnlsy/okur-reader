@@ -247,11 +247,12 @@ final class PapyrioUITests: XCTestCase {
         book("Harrow Point").press(forDuration: 1.2); wait(1); noTurkish("book menu"); app.buttons["Book details"].tap(); wait(1.5); noTurkish("details")
     }
 
-    /// The pictures of the store page in both languages, with the invented books of tools/make_store_books.py.
+    /// The pictures of the store page in all languages, with the invented books of tools/make_store_books.py.
     func test8StorePictures() {
         for (lang, folder, title, contents, look, night, done, note, close) in [
             ("en", "STORE_EN", "Harrow Point", "Contents and notes", "Appearance", "Night theme", "Done", "The harbour register", "Close"),
-            ("tr", "STORE_TR", "Karataş Feneri", "İçindekiler ve notlar", "Görünüm", "Gece teması", "Bitti", "Liman kayıtlarında", "Kapat")] {
+            ("tr", "STORE_TR", "Karataş Feneri", "İçindekiler ve notlar", "Görünüm", "Gece teması", "Bitti", "Liman kayıtlarında", "Kapat"),
+            ("es", "STORE_ES", "El faro de Peñalba", "Índice y notas", "Apariencia", "Tema Noche", "Listo", "El registro del puerto", "Cerrar")] {
             start(language: lang, samples: env[folder])
             XCTAssertTrue(book(title).waitForExistence(timeout: 60)); wait(4); shot("store-\(lang)-1")
             book(title).tap(); waitIndicator(); wait(2.5); touch(0.5); wait(1)
@@ -263,7 +264,7 @@ final class PapyrioUITests: XCTestCase {
             if link.waitForExistence(timeout: 8) { link.tap(); wait(1.5); shot("store-\(lang)-3"); XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", note)).firstMatch.exists); press(close); wait(1) } else { XCTFail("no note link") }
             touch(0.5, 0.6); wait(1); press(look); wait(1.5); press(night); wait(1.5); shot("store-\(lang)-4"); press(done); wait(1.5)
             if app.buttons[look].exists { touch(0.5, 0.6); wait(1) }
-            if lang == "tr" {   // a word and its meaning: an English book, read with the dictionary of the phone's language
+            if lang != "en" {   // a word and its meaning: an English book, read with the dictionary of the phone's language
                 app.terminate(); start(language: lang, samples: env["STORE_EN"]); XCTAssertTrue(book("Harrow Point").waitForExistence(timeout: 60)); wait(4)
                 book("Harrow Point").tap(); waitIndicator(); wait(2.5); touch(0.5); wait(1); press(contents); wait(1.5); app.cells.firstMatch.tap(); wait(3)
             }

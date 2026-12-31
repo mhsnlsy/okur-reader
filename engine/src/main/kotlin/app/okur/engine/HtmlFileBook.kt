@@ -37,7 +37,7 @@ class HtmlFileBook private constructor(
 
         fun fromBytes(buf: ByteArray): ReflowBook {
             val str = decode(buf)
-            if (!MARKUP.containsMatchIn(str)) throw BadBookException(tr("HTML içeriği bulunamadı", "No HTML content found"))
+            if (!MARKUP.containsMatchIn(str)) throw BadBookException(tr("HTML içeriği bulunamadı", "No HTML content found", "No se encontró contenido HTML"))
             val doc = Jsoup.parse(str)
             doc.outputSettings().prettyPrint(false)
             doc.charset(Charsets.UTF_8)
@@ -50,7 +50,7 @@ class HtmlFileBook private constructor(
             }
             val lang = doc.selectFirst("html")?.let { it.attr("lang").ifEmpty { it.attr("xml:lang") } } ?: ""
             val body = doc.body()
-            if (body.text().isBlank() && body.select("img").isEmpty()) throw BadBookException(tr("HTML belgesinde okunabilir metin yok", "No readable text in the HTML document"))
+            if (body.text().isBlank() && body.select("img").isEmpty()) throw BadBookException(tr("HTML belgesinde okunabilir metin yok", "No readable text in the HTML document", "El documento HTML no contiene texto legible"))
             val used = HashSet<String>()
             for (e in doc.getAllElements()) if (e.id().isNotEmpty()) used.add(e.id())
             var seq = 0
@@ -82,9 +82,9 @@ class HtmlFileBook private constructor(
         }
 
         fun open(file: File): ReflowBook {
-            if (file.length() > Synth.MAX_FILE) throw BadBookException(tr("Dosya çok büyük", "The file is too large"))
-            val bytes = try { file.readBytes() } catch (e: Exception) { throw BadBookException(tr("Dosya okunamadı", "The file couldn't be read"), e) }
-            return try { fromBytes(bytes) } catch (e: BadBookException) { throw e } catch (e: Exception) { throw BadBookException(tr("HTML okunamadı: ${e.message}", "The HTML couldn't be read: ${e.message}"), e) }
+            if (file.length() > Synth.MAX_FILE) throw BadBookException(tr("Dosya çok büyük", "The file is too large", "El archivo es demasiado grande"))
+            val bytes = try { file.readBytes() } catch (e: Exception) { throw BadBookException(tr("Dosya okunamadı", "The file couldn't be read", "No se pudo leer el archivo"), e) }
+            return try { fromBytes(bytes) } catch (e: BadBookException) { throw e } catch (e: Exception) { throw BadBookException(tr("HTML okunamadı: ${e.message}", "The HTML couldn't be read: ${e.message}", "No se pudo leer el HTML: ${e.message}"), e) }
         }
     }
 }
