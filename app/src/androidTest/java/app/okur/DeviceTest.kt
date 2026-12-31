@@ -215,8 +215,8 @@ class DeviceTest {
         val dayBounds = inkBounds()
         showToolbar()
         tag("quick").performClick()
-        waitFor("panel") { exists("chip:Night") }
-        tag("chip:Night").performClick()
+        waitFor("panel") { exists("theme:NIGHT") }
+        tag("theme:NIGHT").performClick()
         compose.waitForIdle()
         device.pressBack()
         waitFor("gece filtresi") { colorCount(snapshot(pdfView())) { Color.red(it) < 40 && Color.green(it) < 40 && Color.blue(it) < 45 } > 2000 }
@@ -601,7 +601,7 @@ class DeviceTest {
         menu(false); screenshot("store-2")
         js("document.querySelector('#r1').click()"); waitFor("not") { exists("footnoteText") }; screenshot("store-3"); tag("footnoteClose").performClick()
         waitFor("kapanma") { !exists("footnoteText") }
-        menu(true); tag("quick").performClick(); waitFor("panel") { exists("chip:Night") }; tag("chip:Night").performClick(); screenshot("store-4"); device.pressBack()
+        menu(true); tag("quick").performClick(); waitFor("panel") { exists("theme:NIGHT") }; tag("theme:NIGHT").performClick(); screenshot("store-4"); device.pressBack()
         SystemClock.sleep(1000)
         // a word and its meaning: an English book, read with the dictionary of the phone's language
         if (turkish || spanish) {

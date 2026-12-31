@@ -137,7 +137,7 @@ fun QuickPanel(app: OkurApp, pdf: Boolean, config: ReadingConfig, session: Confi
                 StepRow(tr("Karartma", "Dimming", "Atenuación"), pdfSettings.dim, 0f..0.7f, 0.05f, { tr("%${(it * 100).toInt()}", "${(it * 100).toInt()}%", "${(it * 100).toInt()} %") }) { setPdf(pdfSettings.copy(dim = it)) }
             } else {
                 SwitchRow(tr("EPUB stil ayarlarını uygula", "Use the book's EPUB styles", "Usar los estilos EPUB del libro"), r.useBookCss, { set(r.copy(useBookCss = it)) }, tr("Kitabın kendi CSS'i", "The book's own CSS", "El CSS propio del libro"))
-                DropRow("Font", app.fonts.families(), r.fontFamily, { it }) { set(r.copy(fontFamily = it)) }
+                DropRow(tr("Yazı tipi", "Font", "Tipo de letra"), app.fonts.families(), r.fontFamily, { it }) { set(r.copy(fontFamily = it)) }
                 StepRow(tr("Yazı boyutu", "Font size", "Tamaño de letra"), r.fontSize.toFloat(), 10f..48f, 1f, { "${it.toInt()}" }) { set(r.copy(fontSize = it.toInt())) }
                 val margin = (r.marginLeft + r.marginRight) / 2
                 StepRow(tr("Kenar boşluğu", "Margins", "Márgenes"), margin.toFloat(), 0f..72f, 4f, { "${it.toInt()} dp" }) {
@@ -160,7 +160,7 @@ fun ThemeSwatches(r: ReaderSettings, onSelect: (Theme) -> Unit) {
         listOf(Theme.DAY, Theme.SEPIA, Theme.NIGHT).forEach { t ->
             val p = r.palettes[t] ?: Palette.default(t)
             val chosen = r.theme == t
-            Surface({ onSelect(t) }, Modifier.weight(1f).height(58.dp).testTag("chip:${themeName(t)}"), shape = MaterialTheme.shapes.medium,
+            Surface({ onSelect(t) }, Modifier.weight(1f).height(58.dp).testTag("theme:${t.name}"), shape = MaterialTheme.shapes.medium,
                 color = hexColor(p.background), contentColor = hexColor(p.text),
                 border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)) {
                 Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {

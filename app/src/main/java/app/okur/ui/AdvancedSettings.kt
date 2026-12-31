@@ -192,7 +192,7 @@ private fun FontTab(app: OkurApp, r: ReaderSettings, set: (ReaderSettings) -> Un
 }
 
 fun alignName(a: Align) = when (a) { Align.LEFT -> tr("Sol", "Left", "Izquierda"); Align.CENTER -> tr("Orta", "Center", "Centro"); Align.RIGHT -> tr("Sağ", "Right", "Derecha"); Align.JUSTIFY -> tr("İki yana", "Justify", "Justificar") }
-fun themeName(t: Theme) = when (t) { Theme.DAY -> "Day"; Theme.SEPIA -> "Sepia"; Theme.NIGHT -> "Night"; Theme.SOLID -> tr("Düz renk", "Solid color", "Color liso"); Theme.IMAGE -> tr("Görsel", "Image", "Imagen") }
+fun themeName(t: Theme) = when (t) { Theme.DAY -> tr("Gündüz", "Day", "Día"); Theme.SEPIA -> tr("Sepya", "Sepia", "Sepia"); Theme.NIGHT -> tr("Gece", "Night", "Noche"); Theme.SOLID -> tr("Düz renk", "Solid color", "Color liso"); Theme.IMAGE -> tr("Görsel", "Image", "Imagen") }
 
 @Composable
 private fun ColorsTab(app: OkurApp, r: ReaderSettings, set: (ReaderSettings) -> Unit) {
