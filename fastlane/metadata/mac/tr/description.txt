@@ -32,4 +32,4 @@ DAHASI
 GİZLİLİK
 Kitapların Mac'inde kalır. İnternet yalnızca Google Drive eşitlemesini açarsan, Goodreads'i açarsan, bir metni Google Çeviri'de açmayı seçersen ya da kitabın haritasını açarsan kullanılır. Harita için yalnızca kitapta bulunan yer adları tek tek Wikidata ve OpenStreetMap'te aranır; metin Mac'inde kalır.
 
-Papyrio Türkçe ve İngilizcedir, Mac'inin dilini izler. Apple silikonlu bir Mac gerekir.
+Papyrio Türkçe, İngilizce ve İspanyolcadır, Mac'inin dilini izler. Apple silikonlu bir Mac gerekir.

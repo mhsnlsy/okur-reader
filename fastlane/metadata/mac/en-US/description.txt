@@ -32,4 +32,4 @@ ALSO
 PRIVACY
 Your books stay on your Mac. The internet is used only if you turn on Google Drive sync, open Goodreads, choose to open a text in Google Translate, or open the map of a book. For the map, only the place names found in the book are looked up, one by one, in Wikidata and OpenStreetMap; the text stays on your Mac.
 
-Papyrio speaks English and Turkish and follows the language of your Mac. It needs a Mac with Apple silicon.
+Papyrio speaks English, Spanish and Turkish and follows the language of your Mac. It needs a Mac with Apple silicon.
