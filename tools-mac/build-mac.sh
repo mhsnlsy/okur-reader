@@ -24,6 +24,7 @@ for d in "$C"/Frameworks/Electron\ Framework.framework/Versions/A/Resources/*.lp
   n=$(basename "$d" .lproj); case "$n" in en|tr|es|en_GB) ;; *) rm -rf "$d";; esac
 done
 rm -rf "$C/Resources/default_app.asar" "$C/Library/LoginItems"
+rm -rf "$C"/Resources/*.lproj      # Electron brings empty ones for fifty languages, and the App Store would list them all
 mkdir -p "$C/Resources/en.lproj" "$C/Resources/es.lproj" "$C/Resources/tr.lproj"      # tells macOS which languages the app speaks
 mkdir -p "$C/Resources/app"
 cp -R src package.json node_modules "$C/Resources/app/"
