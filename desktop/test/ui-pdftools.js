@@ -8,7 +8,7 @@ module.exports = async ({ win, api }) => {
   const ok = (c, m) => { out.push((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
   try {
     win.setSize(1180, 820);
-    await api.importPaths(['/home/claude/ereader/samples/test.pdf']);
+    await api.importPaths([require('path').join(__dirname, '../../samples/test.pdf')]);
     await ev('location.reload()'); await sleep(1200);
     await ev(`document.querySelector('.card').click()`); await sleep(3000);
     const id = await ev(`window.okur.call('snapshot').then((s) => s.books[0].id)`);

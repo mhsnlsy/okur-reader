@@ -1,4 +1,9 @@
 // Shared helpers of the renderer: DOM builder, state, dialogs, menus, appearance.
+// Both wordings stand side by side in the code; the main process tells which language macOS asks for.
+export const LANG = (window.okur && window.okur.lang) || 'tr';
+export const LOCALE = LANG === 'tr' ? 'tr-TR' : 'en-US';
+export const T = (tr, en) => (LANG === 'tr' ? tr : en);
+document.documentElement.lang = LANG;
 export const call = (name, ...args) => window.okur.call(name, ...args);
 
 export function h(tag, attrs, ...kids) {
@@ -83,7 +88,7 @@ export function dialog({ title, wide, build, buttons, onClose }) {
   const close = () => { scrim.remove(); document.removeEventListener('keydown', key, true); if (onClose) onClose(); };
   const key = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   const dlg = h('div', { class: 'dialog' + (wide ? ' wide' : '') },
-    h('header', null, h('h2', null, title), h('button', { class: 'icon', onClick: close, title: 'Kapat' }, '✕')), body, footer);
+    h('header', null, h('h2', null, title), h('button', { class: 'icon', onClick: close, title: T('Kapat', 'Close') }, '✕')), body, footer);
   const scrim = h('div', { class: 'scrim', onMousedown: (e) => { if (e.target === scrim) close(); } }, dlg);
   layer().append(scrim);
   document.addEventListener('keydown', key, true);
@@ -93,7 +98,7 @@ export function dialog({ title, wide, build, buttons, onClose }) {
   return close;
 }
 export function confirmBox(title, text, okLabel, run, danger) {
-  dialog({ title, build: (b) => b.append(h('p', null, text)), buttons: [{ label: 'Vazgeç', run: (c) => c() }, { label: okLabel, kind: danger ? 'primary danger' : 'primary', run: (c) => { c(); run(); } }] });
+  dialog({ title, build: (b) => b.append(h('p', null, text)), buttons: [{ label: T('Vazgeç', 'Cancel'), run: (c) => c() }, { label: okLabel, kind: danger ? 'primary danger' : 'primary', run: (c) => { c(); run(); } }] });
 }
 export function openPanel(root, side) { return side; }
 
@@ -122,18 +127,18 @@ export function select(options, value, onChange) {
 }
 export const percent = (x) => Math.round((x || 0) * 100) + '%';
 export const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-export function dateText(t) { return t ? new Date(t).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''; }
-export function durText(ms) { const m = Math.round((ms || 0) / 60000); return m < 60 ? `${m} dk` : `${Math.floor(m / 60)} sa ${m % 60} dk`; }
+export function dateText(t) { return t ? new Date(t).toLocaleDateString(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' }) : ''; }
+export function durText(ms) { const m = Math.round((ms || 0) / 60000); return m < 60 ? T(`${m} dk`, `${m} min`) : T(`${Math.floor(m / 60)} sa ${m % 60} dk`, `${Math.floor(m / 60)} h ${m % 60} min`); }
 
 /** The "vurgular ve notlar" text of a book: read it here, copy it, share it or save it as a .txt file. */
 export async function highlightsTextDialog(bookId) {
   const r = await call('highlightsText', bookId);
   if (!r) return;
-  dialog({ title: 'Vurgu ve notlar', wide: true, build: (body) => body.append(
+  dialog({ title: T('Vurgu ve notlar', 'Highlights and notes'), wide: true, build: (body) => body.append(
     h('pre', { style: { whiteSpace: 'pre-wrap', userSelect: 'text', font: '13px/1.55 ui-monospace, Menlo, monospace', maxHeight: '58vh', overflow: 'auto', margin: 0, padding: '4px 2px' } }, r.text)),
   buttons: [
-    { label: 'Kopyala', run: () => { navigator.clipboard.writeText(r.text); toast('Kopyalandı'); } },
-    ...(state.snap.platform === 'darwin' ? [{ label: 'Paylaş', run: () => call('shareText', r.text) }] : []),
-    { label: '.txt olarak kaydet…', kind: 'primary', run: async () => { const f = await call('saveHighlightsText', bookId); if (f) toast('Kaydedildi'); } },
-    { label: 'Kapat', run: (c) => c() }] });
+    { label: T('Kopyala', 'Copy'), run: () => { navigator.clipboard.writeText(r.text); toast(T('Kopyalandı', 'Copied')); } },
+    ...(state.snap.platform === 'darwin' ? [{ label: T('Paylaş', 'Share'), run: () => call('shareText', r.text) }] : []),
+    { label: T('.txt olarak kaydet…', 'Save as .txt…'), kind: 'primary', run: async () => { const f = await call('saveHighlightsText', bookId); if (f) toast(T('Kaydedildi', 'Saved')); } },
+    { label: T('Kapat', 'Close'), run: (c) => c() }] });
 }

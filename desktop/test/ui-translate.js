@@ -8,7 +8,7 @@ module.exports = async ({ win, api }) => {
   const ok = (c, m) => { out.push((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
   try {
     win.setSize(1180, 820);
-    await api.importPaths(['/home/claude/ereader/samples/test.pdf']);
+    await api.importPaths([require('path').join(__dirname, '../../samples/test.pdf')]);
     await ev('location.reload()'); await sleep(1200);
     await ev(`document.querySelector('.card').click()`); await sleep(3500);
     await ev(`(() => { const sp = [...document.querySelectorAll('.textLayer span')].find((s) => /house|city|river|tree/i.test(s.textContent)) || [...document.querySelectorAll('.textLayer span')].filter((s) => s.textContent.trim().length > 4)[0]; sp.firstChild.textContent = 'houses are old'; const m = /[A-Za-z]{4,}/.exec(sp.textContent) || { index: 0, 0: sp.textContent }; const r = document.createRange(); r.setStart(sp.firstChild, m.index); r.setEnd(sp.firstChild, m.index + m[0].length); window.__w = m[0]; const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.querySelector('.pdfwrap').dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); })()`);

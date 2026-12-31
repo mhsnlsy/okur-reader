@@ -1,20 +1,20 @@
 // The map of the open book: the shared map page (assets/map) in a frame, with the list, the card of a place and the reader's corrections around it.
 // Same behaviour as BookMap.kt on Android; everything it shows comes from src/main/places.js.
-import { h, call, toast, dialog } from './core.js';
+import { h, call, toast, dialog, T } from './core.js';
 
-const STATUS = { APPROX: 'yaklaşık', UNKNOWN: 'yeri bilinmiyor' };
+const STATUS = { APPROX: T('yaklaşık', 'approximate'), UNKNOWN: T('yeri bilinmiyor', 'place unknown') };
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 
 /** ctx: { token, here(), go(location), closed() }. Returns { close, back }. */
 export function openMap(root, ctx) {
   let v = { places: [] }, all = false, chosen = null, picking = null, page = null, ready = false, fitted = -1, timer = null, drawn = '', failed = false, gone = false, listing = false;
   const api = (name, ...a) => call(name, ctx.token, ...a);
-  const status = h('span', { class: 'mapstatus' }), again = h('button', { class: 'btn small', onClick: async () => { await api('mapAgain'); load(); } }, 'Yeniden dene');
-  const allBtn = h('button', { class: 'chip', onClick: () => { all = !all; chosen = null; fitted = -1; allBtn.classList.toggle('on', all); load(); } }, 'Hepsini göster');
-  const addBtn = h('button', { class: 'icon', title: 'Yer ekle', onClick: () => editor(null) }, '+'), listBtn = h('button', { class: 'icon', title: 'Yer listesi', onClick: () => { listing = !listing; paint(); } }, '☰');
+  const status = h('span', { class: 'mapstatus' }), again = h('button', { class: 'btn small', onClick: async () => { await api('mapAgain'); load(); } }, T('Yeniden dene', 'Try again'));
+  const allBtn = h('button', { class: 'chip', onClick: () => { all = !all; chosen = null; fitted = -1; allBtn.classList.toggle('on', all); load(); } }, T('Hepsini göster', 'Show all'));
+  const addBtn = h('button', { class: 'icon', title: T('Yer ekle', 'Add a place'), onClick: () => editor(null) }, '+'), listBtn = h('button', { class: 'icon', title: T('Yer listesi', 'List of places'), onClick: () => { listing = !listing; paint(); } }, '☰');
   const body = h('div', { class: 'mapbody' }), card = h('div', { class: 'mapcard' }), list = h('div', { class: 'maplist' }), message = h('div', { class: 'mapmsg' }), bar = h('i');
   const el = h('div', { class: 'mapview' },
-    h('div', { class: 'rbar top drag', style: { position: 'relative' } }, h('button', { class: 'icon', title: 'Kitaba dön (Esc)', onClick: () => back(true) }, '‹'), h('b', { class: 'maptitle' }, 'Kitabın haritası'), status, again, h('span', { style: { flex: 1 } }), allBtn, addBtn, listBtn),
+    h('div', { class: 'rbar top drag', style: { position: 'relative' } }, h('button', { class: 'icon', title: T('Kitaba dön (Esc)', 'Back to the book (Esc)'), onClick: () => back(true) }, '‹'), h('b', { class: 'maptitle' }, T('Kitabın haritası', 'Map of the book')), status, again, h('span', { style: { flex: 1 } }), allBtn, addBtn, listBtn),
     h('div', { class: 'mapbar' }, bar), body);
   root.append(el);
   for (const x of [again, allBtn, addBtn, listBtn]) x.style.display = 'none';
@@ -31,11 +31,11 @@ export function openMap(root, ctx) {
   };
 
   function note() {
-    body.replaceChildren(h('div', { class: 'mapnote' }, h('h2', null, 'Harita nasıl oluşuyor?'),
-      h('p', null, 'Papyrio kitapta geçen yer adlarını bu Mac’te bulur. Nerede olduklarını öğrenmek için yalnızca bu adları internette Wikidata ve OpenStreetMap’e sorar.'),
-      h('p', null, 'Kitabın metni bilgisayarından çıkmaz.'),
-      h('p', { class: 'note' }, 'Arama birkaç dakika sürer, bu sırada okumaya devam edebilirsin. Harita görüntüsü OpenFreeMap’ten gelir.'),
-      h('div', null, h('button', { class: 'btn primary', id: 'mapAllow', onClick: async () => { await api('mapAllow'); load(); } }, 'Yerleri ara'), h('button', { class: 'btn', onClick: close }, 'Vazgeç'))));
+    body.replaceChildren(h('div', { class: 'mapnote' }, h('h2', null, T('Harita nasıl oluşuyor?', 'How is the map made?')),
+      h('p', null, T('Papyrio kitapta geçen yer adlarını bu Mac’te bulur. Nerede olduklarını öğrenmek için yalnızca bu adları internette Wikidata ve OpenStreetMap’e sorar.', 'Papyrio finds the place names of the book on this Mac. To learn where they are, it asks Wikidata and OpenStreetMap on the internet for these names only.')),
+      h('p', null, T('Kitabın metni bilgisayarından çıkmaz.', 'The text of the book never leaves your computer.')),
+      h('p', { class: 'note' }, T('Arama birkaç dakika sürer, bu sırada okumaya devam edebilirsin. Harita görüntüsü OpenFreeMap’ten gelir.', 'The search takes a few minutes; you can keep reading meanwhile. The map itself comes from OpenFreeMap.')),
+      h('div', null, h('button', { class: 'btn primary', id: 'mapAllow', onClick: async () => { await api('mapAllow'); load(); } }, T('Yerleri ara', 'Find the places')), h('button', { class: 'btn', onClick: close }, T('Vazgeç', 'Cancel')))));
   }
   async function load() {
     clearTimeout(timer);
@@ -56,7 +56,7 @@ export function openMap(root, ctx) {
   function paint() {
     if (gone || !page) return;
     const n = v.places.length, busy = v.part >= 0;
-    status.textContent = busy ? `Yerler aranıyor… %${Math.floor(v.part * 100)}` : v.state === 'offline' ? 'Bazı yerler sorulamadı' : all ? `Kitabın tamamı: ${n} yer` : `Okuduğun yere kadar: ${n} yer`;
+    status.textContent = busy ? T(`Yerler aranıyor… %${Math.floor(v.part * 100)}`, `Looking for places… ${Math.floor(v.part * 100)}%`) : v.state === 'offline' ? T('Bazı yerler sorulamadı', 'Some places couldn\'t be looked up') : all ? T(`Kitabın tamamı: ${n} yer`, `Whole book: ${n} ${n === 1 ? 'place' : 'places'}`) : T(`Okuduğun yere kadar: ${n} yer`, `As far as you've read: ${n} ${n === 1 ? 'place' : 'places'}`);
     bar.style.width = busy ? v.part * 100 + '%' : 0;
     again.style.display = !busy && v.state === 'offline' ? '' : 'none';
     const points = v.places.filter((p) => p.lat !== null), key = JSON.stringify([all, points.map((p) => [p.id, p.name, p.lat, p.lon, p.status, p.count])]);
@@ -69,37 +69,37 @@ export function openMap(root, ctx) {
     }
     const p = v.places.find((x) => x.id === chosen);
     run((pm) => { const k = p ? p.id + p.lat : ''; if (k !== paint.last) { paint.last = k; pm.select(p ? p.id : 0, !!p && p.lat !== null); } });
-    message.replaceChildren(...(failed ? [h('p', null, 'Harita yüklenemedi. İnternet gelince yeniden dene. Yerler listede duruyor.'), h('button', { class: 'btn', onClick: () => { failed = false; run((pm) => pm.again()); paint(); } }, 'Yeniden dene')]
-      : v.state === 'done' && !busy && !n ? [h('p', null, 'Okuduğun yere kadar bir yer geçmedi. Okudukça burada açılacak.')] : []));
+    message.replaceChildren(...(failed ? [h('p', null, T('Harita yüklenemedi. İnternet gelince yeniden dene. Yerler listede duruyor.', 'The map couldn\'t be loaded. Try again when you are online. The places are in the list.')), h('button', { class: 'btn', onClick: () => { failed = false; run((pm) => pm.again()); paint(); } }, T('Yeniden dene', 'Try again'))]
+      : v.state === 'done' && !busy && !n ? [h('p', null, T('Okuduğun yere kadar bir yer geçmedi. Okudukça burada açılacak.', 'No place has come up as far as you\'ve read. They will open here as you read.'))] : []));
     message.style.display = message.children.length ? '' : 'none';
     drawCard(p);
     list.style.display = listing ? '' : 'none'; listBtn.classList.toggle('on', listing);
-    if (listing) list.replaceChildren(h('header', null, h('b', null, 'Yerler'), h('button', { class: 'icon', title: 'Kapat', onClick: () => { listing = false; paint(); } }, '✕')), h('div', { class: 'items' },
-      n ? v.places.map((x) => h('button', { class: 'item' + (x.id === chosen ? ' on' : ''), onClick: () => { chosen = x.id; paint(); } }, x.name, h('small', null, [x.kind, STATUS[x.status], x.chapter].filter(Boolean).join(' · ')))) : h('p', { class: 'note' }, 'Henüz yer yok')));
+    if (listing) list.replaceChildren(h('header', null, h('b', null, T('Yerler', 'Places')), h('button', { class: 'icon', title: T('Kapat', 'Close'), onClick: () => { listing = false; paint(); } }, '✕')), h('div', { class: 'items' },
+      n ? v.places.map((x) => h('button', { class: 'item' + (x.id === chosen ? ' on' : ''), onClick: () => { chosen = x.id; paint(); } }, x.name, h('small', null, [x.kind, STATUS[x.status], x.chapter].filter(Boolean).join(' · ')))) : h('p', { class: 'note' }, T('Henüz yer yok', 'No places yet'))));
   }
   function drawCard(p) {
     card.style.display = picking || p ? '' : 'none';
     if (picking) {
-      card.replaceChildren(h('p', null, `Haritayı kaydır, artı işareti ${picking.name} için doğru yere gelsin.`),
-        h('div', { class: 'row' }, h('button', { class: 'btn', onClick: stopPick }, 'Vazgeç'), h('button', { class: 'btn primary', id: 'mapHere', onClick: () => run((pm) => { const [lat, lon] = JSON.parse(pm.center()), e = picking; stopPick(); save(e, { name: e.name, lat, lon }); }) }, 'Buraya koy')));
+      card.replaceChildren(h('p', null, T(`Haritayı kaydır, artı işareti ${picking.name} için doğru yere gelsin.`, `Move the map so that the cross is at the right place for ${picking.name}.`)),
+        h('div', { class: 'row' }, h('button', { class: 'btn', onClick: stopPick }, T('Vazgeç', 'Cancel')), h('button', { class: 'btn primary', id: 'mapHere', onClick: () => run((pm) => { const [lat, lon] = JSON.parse(pm.center()), e = picking; stopPick(); save(e, { name: e.name, lat, lon }); }) }, T('Buraya koy', 'Put it here'))));
     } else if (p) {
-      card.replaceChildren(...[h('div', { class: 'row' }, h('h3', null, p.name), h('button', { class: 'icon', title: 'Kapat', onClick: () => { chosen = null; paint(); } }, '✕')),
-        h('small', null, [p.kind, STATUS[p.status], p.count > 1 ? `${p.count} kez geçti` : ''].filter(Boolean).join(' · ')),
+      card.replaceChildren(...[h('div', { class: 'row' }, h('h3', null, p.name), h('button', { class: 'icon', title: T('Kapat', 'Close'), onClick: () => { chosen = null; paint(); } }, '✕')),
+        h('small', null, [p.kind, STATUS[p.status], p.count > 1 ? T(`${p.count} kez geçti`, `mentioned ${p.count} ${p.count === 1 ? 'time' : 'times'}`) : ''].filter(Boolean).join(' · ')),
         p.chapter ? h('b', { class: 'chapter' }, p.chapter) : null, p.sentence ? h('p', { class: 'said' }, p.sentence) : null,
-        h('div', { class: 'row' }, h('button', { class: 'btn primary', id: 'placeGo', onClick: () => { close(); ctx.go(p.location); } }, 'Sayfaya git'), h('span', { style: { flex: 1 } }),
-          h('button', { class: 'btn small', onClick: () => editor(p) }, 'Yerini düzelt'), h('button', { class: 'btn small danger', onClick: () => remove(p) }, 'Sil'))].filter(Boolean));
+        h('div', { class: 'row' }, h('button', { class: 'btn primary', id: 'placeGo', onClick: () => { close(); ctx.go(p.location); } }, T('Sayfaya git', 'Go to the page')), h('span', { style: { flex: 1 } }),
+          h('button', { class: 'btn small', onClick: () => editor(p) }, T('Yerini düzelt', 'Correct the place')), h('button', { class: 'btn small danger', onClick: () => remove(p) }, T('Sil', 'Delete')))].filter(Boolean));
     }
   }
 
   async function remove(p) {
     chosen = null; await api('mapHide', p.id); await load();
-    const undo = h('div', { class: 'mapundo' }, `${p.name} silindi`, h('button', { onClick: async () => { undo.remove(); await api('mapRestore', p.id); load(); } }, 'Geri al'));
+    const undo = h('div', { class: 'mapundo' }, T(`${p.name} silindi`, `${p.name} was deleted`), h('button', { onClick: async () => { undo.remove(); await api('mapRestore', p.id); load(); } }, T('Geri al', 'Undo')));
     body.append(undo); setTimeout(() => undo.remove(), 6000);
   }
   async function save(e, o) {
     chosen = await api('mapPut', e.id || '', o, ctx.here()); await load();
     // the book names it only further on: it is kept, and shown when the reader gets there
-    if (chosen && !v.places.some((p) => p.id === chosen)) { chosen = null; toast(`${o.name} eklendi. Kitapta geçtiği yere gelince haritada görünecek.`, 5000); }
+    if (chosen && !v.places.some((p) => p.id === chosen)) { chosen = null; toast(T(`${o.name} eklendi. Kitapta geçtiği yere gelince haritada görünecek.`, `${o.name} was added. It will appear on the map when you reach it in the book.`), 5000); }
   }
   function stopPick() { picking = null; run((pm) => pm.pick(false)); paint(); }
 
@@ -110,22 +110,22 @@ export function openMap(root, ctx) {
     let shut = null, busy = false;
     const search = async () => {
       const q = ask.value.trim(); if (q.length < 2 || busy) return;
-      busy = true; results.replaceChildren(h('p', { class: 'note' }, 'Aranıyor…'));
+      busy = true; results.replaceChildren(h('p', { class: 'note' }, T('Aranıyor…', 'Searching…')));
       try {
         const found = await call('mapLook', q, near ? [near.lat, near.lon] : null);
-        results.replaceChildren(...(found.length ? found.map((o) => h('button', { class: 'item', onClick: () => { shut(); save({ id: p && p.id }, { name: name.value.trim() || o.name, lat: o.lat, lon: o.lon, about: o.detail, kind: o.kind === 'PLACE' ? '' : o.kind }); } }, o.name, h('small', null, o.about))) : [h('p', { class: 'note' }, 'Bu adla bir yer bulunamadı')]));
-      } catch (e) { results.replaceChildren(h('p', { class: 'note' }, 'İnternet bağlantısı yok')); }
+        results.replaceChildren(...(found.length ? found.map((o) => h('button', { class: 'item', onClick: () => { shut(); save({ id: p && p.id }, { name: name.value.trim() || o.name, lat: o.lat, lon: o.lon, about: o.detail, kind: o.kind === 'PLACE' ? '' : o.kind }); } }, o.name, h('small', null, o.about))) : [h('p', { class: 'note' }, T('Bu adla bir yer bulunamadı', 'No place found with this name'))]));
+      } catch (e) { results.replaceChildren(h('p', { class: 'note' }, T('İnternet bağlantısı yok', 'No internet connection'))); }
       busy = false;
     };
     const pick = () => {
-      const n = name.value.trim(); if (n.length < 2) { toast('Önce kitaptaki adını yaz'); return; }
+      const n = name.value.trim(); if (n.length < 2) { toast(T('Önce kitaptaki adını yaz', 'First enter its name in the book')); return; }
       shut(); chosen = null; picking = { id: p && p.id, name: n };
       run((pm) => (p && p.lat !== null ? pm.pick(true, p.lat, p.lon) : pm.pick(true))); paint();
     };
     ask.addEventListener('keydown', (e) => { if (e.key === 'Enter') search(); });
     const field = (label, input) => h('div', { class: 'field' }, h('label', null, label), input);
-    shut = dialog({ title: p ? 'Yerini düzelt' : 'Yer ekle', build: (b) => { b.append(field('Kitaptaki adı', name)); if (p) b.append(field('Aranacak ad', ask)); b.append(results); setTimeout(() => ask.focus(), 50); },
-      buttons: [{ label: 'Haritadan seç', run: pick }, { label: 'Ara', kind: 'primary', run: search }] });
+    shut = dialog({ title: p ? T('Yerini düzelt', 'Correct the place') : T('Yer ekle', 'Add a place'), build: (b) => { b.append(field(T('Kitaptaki adı', 'Name in the book'), name)); if (p) b.append(field(T('Aranacak ad', 'Name to search for'), ask)); b.append(results); setTimeout(() => ask.focus(), 50); },
+      buttons: [{ label: T('Haritadan seç', 'Pick on the map'), run: pick }, { label: T('Ara', 'Search'), kind: 'primary', run: search }] });
   }
 
   function close() { if (gone) return; gone = true; clearTimeout(timer); delete window.__okurMap; el.remove(); ctx.closed(); }

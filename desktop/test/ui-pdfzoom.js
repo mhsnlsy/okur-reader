@@ -8,7 +8,7 @@ module.exports = async ({ win, api }) => {
   const ok = (c, m) => { out.push((c ? 'OK   ' : 'FAIL ') + m); if (!c) bad++; };
   try {
     win.setSize(1180, 820);
-    await api.importPaths(['/home/claude/ereader/samples/test.pdf']);
+    await api.importPaths([require('path').join(__dirname, '../../samples/test.pdf')]);
     await ev('location.reload()'); await sleep(1200);
     await ev(`document.querySelector('.card').click()`); await sleep(3000);
     const info = () => ev(`(() => { const p = document.querySelector('.pdfpage'), w = document.querySelector('.pdfwrap'); return { pw: Math.round(p.getBoundingClientRect().width), label: document.querySelector('.pdftools .zl').textContent, sx: w.scrollWidth > w.clientWidth + 2, cw: document.querySelector('.pdfpage canvas').width }; })()`);
