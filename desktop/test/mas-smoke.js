@@ -19,12 +19,16 @@ module.exports = async ({ win, api, lib, sync, app }) => {
     ok(r.added.length === fs.readdirSync(books).length && !r.errors.length, 'books added: ' + JSON.stringify(r));
     await ev('location.reload()').catch(() => {}); await sleep(3000); await shot('1-library');
     ok(await ev(`!!document.querySelector('.card img')`), 'covers');
-    // a book: text, dictionary, settings, night
-    const book = lib.state.books.filter((b) => b.fileType === 'EPUB').sort((a, b) => b.fileSize - a.fileSize)[0];
-    await ev(`[...document.querySelectorAll('.card')].find((c)=>c.textContent.includes(${JSON.stringify(book.title)})).click()`); await sleep(4000);
-    for (let i = 0; i < 2; i++) { await click(L('Sonraki sayfa', 'Next page')); await sleep(900); }
-    ok(await ev(`(document.querySelector('.stage iframe')||{contentDocument:{body:{innerText:''}}}).contentDocument.body.innerText.length>200`), 'the page has text'); await shot('2-page');
-    await click(L('Okuma ayarları', 'Reading settings')); await shot('3-look'); await click(L('Gece', 'Night')); await sleep(900); await shot('4-night'); await click(L('Gündüz', 'Day')); await esc();
+    // a book: text, a note, the look of the page, night
+    { const c = lib.state.settings.reader; Object.assign(c.reader, { fontSize: 23, marginLeft: 130, marginRight: 130, marginTop: 24 }); api.setSettings({ reader: c }); }
+    await ev('location.reload()').catch(() => {}); await sleep(2500);
+    await ev(`[...document.querySelectorAll('.card')].find((c)=>/Harrow|Karataş/.test(c.textContent)).click()`); await sleep(4000);
+    const pageText = () => ev(`[...document.querySelectorAll('.stage iframe')].map((f)=>{try{return f.contentDocument.body.innerText}catch(e){return ''}}).join(' ')`);
+    for (let i = 0; i < 6 && !/Vapur|Boat/.test(await pageText()); i++) { await click(L('Sonraki sayfa', 'Next page')); await sleep(1200); }
+    ok((await pageText()).length > 400, 'the page has text: ' + (await pageText()).length); await shot('2-page');
+    await ev(`[...document.querySelectorAll('.stage iframe')].forEach((f)=>{const a=[...f.contentDocument.querySelectorAll('a')].find((x)=>/^\\W*1\\W*$/.test(x.textContent));if(a)a.click()})`); await sleep(1200); await shot('3-note'); await esc();
+    await click(L('Okuma ayarları', 'Reading settings')); await ev(`document.querySelectorAll('.swatch')[2].click()`); await sleep(1500);
+    ok(await ev(`document.querySelectorAll('.swatch')[2].classList.contains('on')`), 'night'); await shot('4-night'); await ev(`document.querySelectorAll('.swatch')[0].click()`); await sleep(800); await esc();
     await click(L('İçindekiler', 'Contents')); await shot('5-contents'); await esc();
     ok(!!api.dictLookup('lamp', 'en-en'), 'dictionary');
     const pdf = lib.state.books.find((b) => b.fileType === 'PDF');
