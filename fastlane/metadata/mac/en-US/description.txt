@@ -1,0 +1,35 @@
+Papyrio opens the books you already own and gets out of the way. No store, no ads, no account needed.
+
+FORMATS
+• EPUB, MOBI, AZW3, PDF, DOCX, DOC, RTF, TXT and HTML
+• Drag files or a whole folder onto the window
+• Books with DRM protection can't be opened
+
+READING
+• Pages that look like a printed book, with hyphenation and a slide, fade or curl when you turn them
+• Several books open side by side in tabs
+• Footnotes open in a small card over the page, so you never lose your place
+• Day, sepia, night and your own colors; a warm light filter for the evening
+• Choose the font, size, spacing and margins, or add your own TTF and OTF fonts
+
+PDF
+• Continuous scroll, single page or two pages
+• Highlight, add text boxes and save a copy with your notes in it
+
+NOTES AND WORDS
+• Highlight in color, add notes, save them as a text file
+• Bring in the highlights of your Kindle
+• Offline dictionaries: English–English, and English with Turkish, Spanish, French, German and Chinese
+• Words you look up are kept in a vocabulary notebook that you can export as CSV
+
+ALSO
+• Listen to a book with your Mac's own voices
+• See the places of a book on a map, only as far as you have read
+• Optional sync of books, position, notes and highlights through your own Google Drive or a shared folder
+• See your Goodreads shelves in the app
+• Reading time statistics
+
+PRIVACY
+Your books stay on your Mac. The internet is used only if you turn on Google Drive sync, open Goodreads, choose to open a text in Google Translate, or open the map of a book. For the map, only the place names found in the book are looked up, one by one, in Wikidata and OpenStreetMap; the text stays on your Mac.
+
+Papyrio speaks English and Turkish and follows the language of your Mac. It needs a Mac with Apple silicon.
