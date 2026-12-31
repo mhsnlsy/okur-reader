@@ -27,6 +27,9 @@ rm -rf "$C/Resources/default_app.asar" "$C/Library/LoginItems"
 mkdir -p "$C/Resources/en.lproj" "$C/Resources/es.lproj" "$C/Resources/tr.lproj"      # tells macOS which languages the app speaks
 mkdir -p "$C/Resources/app"
 cp -R src package.json node_modules "$C/Resources/app/"
+# pdf.js wants this drawing library only outside a browser. The app draws in the window, and the App Store refuses the signature of its native file.
+rm -rf "$C/Resources/app/node_modules/@napi-rs"
+[ -z "$(find "$C/Resources/app" -name '*.node')" ] || { echo "native files are left in the app"; exit 1; }
 cp -RL assets "$C/Resources/app/"      # assets/map is a link to the map page of the Android app
 test -s "$C/Resources/app/assets/map/map.js"
 if [ -n "${OKUR_GOOGLE_CLIENT_SECRET:-}" ]; then
