@@ -11,4 +11,4 @@ adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell am instrument -w app.papyrio.dil.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/r.txt
 echo SHOTS-BEGIN; adb logcat -d -s DILSHOT:I -v raw | grep '^[0-9]*-'; echo SHOTS-END
-grep -q "^OK (" /tmp/r.txt || { adb logcat -d | grep -E "AndroidRuntime|FATAL" | head -40; exit 1; }
+grep -q "^OK (" /tmp/r.txt || { echo CRASH-BEGIN; adb logcat -d -b crash | tail -60; adb logcat -d | grep -iE "papyrio|dalvik|libc  |DEBUG  |lowmemory|am_crash|ActivityManager: Process|TestRunner|art     " | tail -60; exit 1; }
