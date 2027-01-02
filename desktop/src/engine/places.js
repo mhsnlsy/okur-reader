@@ -70,10 +70,13 @@ function kindOf(about) {
 const KNOWN = new Set(W.known.split(' ').map(key));
 
 // ---------------------------------------------------------------- finding names in the text
+const loud = (s) => s.length > 2 && ![...s].some(lowerOnly);
 class Candidate {
-  constructor(k, base, name, kind, cueWord) { Object.assign(this, { key: k, base, name, kind, cueWord, mentions: [], lone: 0, place: 0, person: 0 }); }
+  constructor(k, base, name, kind, cueWord) { Object.assign(this, { key: k, base, name, kind, cueWord, mentions: [], lone: 0, place: 0, person: 0, never: false }); }
+  /** A heading writes a name in capitals; the spelling of the running text is the one to show and to ask for. */
+  respell(b, n) { if (this.base !== b && loud(this.base) && !loud(b)) { this.base = b; this.name = n; } }
   get isWord() { return !this.kind && this.place === 0 && this.lone === this.mentions.length && !KNOWN.has(key(this.base)); }
-  get isPerson() { return !this.kind && this.person >= 1.5 && this.person > f32(this.place * f32(1.2)); }
+  get isPerson() { return !this.kind && (this.never || (this.person >= 1.5 && this.person > f32(this.place * f32(1.2)))); }
 }
 const WORD = /((?:Mc|Mac(?=\p{Lu}))?\p{L}(?:[\p{Ll}\p{M}\p{Nd}]+|[\p{Lu}\p{Nd}]+(?!\p{Ll}))?)(?:['’‘ʼ`´](\p{Ll}+))?/gu;
 const full = (s) => new RegExp('^(?:' + s + ')$');
@@ -82,18 +85,25 @@ const OF_PLACE = full('l[iuü](y?d.*|lar.*|ler.*|k.*)?'), FROM_THERE = /^(.+)l[i
 const WITH = full('(y?l[ae]|gil.*)'), OF = full('n?[iuü]n');
 const [GO, LEAVE, BESIDE, SPEAK, SAID] = ['GO', 'LEAVE', 'BESIDE', 'SPEAK', 'SAID'].map((n) => words(W[n]));
 const [BODY, TITLES, TITLES_AFTER, BEGINNINGS, STOP] = ['BODY', 'TITLES', 'TITLES_AFTER', 'BEGINNINGS', 'STOP'].map((n) => setOf(W[n]));
+const NEVER = new Set(W.NEVER.split(' ').map(key));
 const JOIN = new Set(W.JOIN.split(' '));
 const starts = (w, stems) => stems.some((s) => w.startsWith(s));
 const BREAKS = /[.!?…:\n"“”«»—–•*]/;
 
 class Finder {
-  constructor(texts) { this.texts = texts; this.capitalInside = new Set(); this.small = new Set(BEGINNINGS); this.found = new Map(); }
+  constructor(texts) { this.texts = texts; this.capitalInside = new Set(); this.small = new Set(BEGINNINGS); this.smallCount = new Map(); this.authors = new Set(); this.found = new Map(); }
   find() {
     const chapters = this.texts.map((t) => this.words(t));
-    for (const list of chapters) for (const w of list) { if (!w.capital) this.small.add(w.folded); else if (!w.first) this.capitalInside.add(w.folded); }
+    for (const list of chapters) for (const w of list) { if (!w.capital) { this.small.add(w.folded); this.smallCount.set(w.folded, (this.smallCount.get(w.folded) || 0) + 1); } else if (!w.first && !loud(w.base)) this.capitalInside.add(w.folded); }
+    chapters.forEach((list) => this.findAuthors(list));
     chapters.forEach((list, c) => this.scan(c, list));
     const found = this.found, people = new Set();
-    for (const x of found.values()) if (x.isPerson) x.key.split(' ').forEach((k) => people.add(k));
+    for (const x of found.values()) if (!x.kind) {
+      const last = x.base.slice(x.base.lastIndexOf(' ') + 1), f = fold(x.base);
+      x.never = last !== x.base ? NEVER.has(key(last)) && x.place < 2
+        : NEVER.has(x.key) || (!KNOWN.has(key(x.base)) && ((this.authors.has(f) && x.place < 2) || ((this.smallCount.get(f) || 0) >= x.mentions.length && x.place < 2)));
+    }
+    for (const x of found.values()) if (x.isPerson && (!x.never || x.person >= 1.5)) x.key.split(' ').forEach((k) => people.add(k));
     for (const x of [...found.values()]) {
       if (!x.base.includes(' ')) continue;
       const parts = x.base.split(' '), first = parts[0], left = parts.slice(1);
@@ -102,7 +112,7 @@ class Finder {
       if (!rest) continue;
       const tail = x.cueWord ? '|' + x.kind : '';
       const alone = found.get(key(first)), named = found.get(key(rest) + tail) || found.get(key(rest));
-      if (!(people.has(key(first)) || (alone && alone.place === 0 && named && !named.isPerson))) continue;
+      if (!(people.has(key(first)) || (!x.cueWord && NEVER.has(key(first)) && !NEVER.has(key(rest))) || ((alone ? alone.place === 0 : !x.cueWord && !this.capitalInside.has(fold(first))) && named && !named.isPerson))) continue;
       if (x.cueWord || x.place >= 1 || (named && !named.isPerson)) {
         found.delete(x.key);
         const k = key(rest) + tail;
@@ -113,6 +123,16 @@ class Finder {
       } else x.person = f32(x.person + 3);
     }
     return [...found.values()];
+  }
+  /** The names of authors: "Uzunçarşılı, İ. H.", "H. İnalcık". */
+  findAuthors(list) {
+    const initial = (k) => !!list[k] && list[k].capital && list[k].base.length <= 2 && (!list[k + 1] || list[k + 1].gap.startsWith('.'));
+    list.forEach((x, i) => {
+      if (!x.capital || x.base.length < 3 || x.suffix || KNOWN.has(key(x.base))) return;
+      const next = list[i + 1];
+      const listed = next && next.capital && next.gap.startsWith(',') && !next.gap.includes('\n') && (initial(i + 1) || FROM_THERE.test(x.folded));
+      if (listed || (x.gap === '. ' && initial(i - 1))) this.authors.add(x.folded);
+    });
   }
   put(k, make) { let x = this.found.get(k); if (!x) this.found.set(k, (x = make())); return x; }
   words(t) {
@@ -149,6 +169,8 @@ class Finder {
     }
   }
   add(chapter, w, from, to) {
+    // "Sokollu Mehmed Paşa Edirne'ye gitti": only what stands behind the title is the place
+    if (w[to].suffix && !NEVER.has(key(w[to].base)) && !cueAfter(w[to].base, w[to].suffix)) while (from < to && NEVER.has(key(w[from].base))) from++;
     if (to - from > 5) return;
     const { small, capitalInside } = this;
     let end = to, nameEnd = to, cue = to > from ? cueAfter(w[to].base, w[to].suffix) : null;
@@ -160,10 +182,11 @@ class Finder {
     let base = word(from);
     for (let k = from + 1; k <= nameEnd; k++) base += (w[k].gap === '-' ? '-' : ' ') + word(k);
     if (base.length < 2) return;
-    const lonely = from === to && !cue && !w[from].suffix, f = w[from].folded;
+    const lonely = from === to && !cue && !w[from].suffix && !KNOWN.has(key(base)), bare = from === to && !cue && !w[from].suffix, f = w[from].folded;
     if (lonely) {
       const m = FROM_THERE.exec(f);
-      if (m) {
+      if (m && this.authors.has(f)) return;
+      if (m && !NEVER.has(key(base)) && !NEVER.has(key(base.slice(0, m[1].length)))) {
         const stem = base.slice(0, m[1].length);
         if (stem.length >= 4 && !small.has(fold(stem)) && !small.has(f)) {
           const k = key(stem), x = this.put(k, () => new Candidate(k, stem, stem, null, ''));
@@ -174,9 +197,10 @@ class Finder {
     }
     const name = cue ? base + w[end].gap + cue.word : base;
     const k = key(base) + (cue ? '|' + cue.kind : '');
-    const lone = lonely && w[from].first && !capitalInside.has(f);
+    const lone = bare && w[from].first && !capitalInside.has(f);
     if (lone && small.has(f)) return;
     const x = this.put(k, () => new Candidate(k, base, name, cue ? cue.kind : lead, cue ? cue.word : ''));
+    x.respell(base, name);
     x.mentions.push({ chapter, start: w[from].start, end: w[end].end });
     if (lone) { x.person = f32(x.person + f32(0.2)); x.lone++; }
     this.weigh(x, w, from, end);
@@ -260,6 +284,7 @@ function fallback(first, second) {
 }
 
 // ---------------------------------------------------------------- from names to points
+const TOWNLY = new Set(['DISTRICT', 'CITY', 'STATION']);
 const GROUND = new Set(['CITY', 'DISTRICT', 'COUNTRY', 'ISLAND']);
 const PAIRS = [['LANDMARK', 'PARK'], ['LANDMARK', 'WORSHIP'], ['LANDMARK', 'STREET'], ['SHOP', 'CAFE'], ['LANDMARK', 'CULTURE'], ['MOUNTAIN', 'PARK']];
 const fits = (a, b) => a === b || (GROUND.has(a) && GROUND.has(b)) || PAIRS.some(([x, y]) => (a === x && b === y) || (a === y && b === x));
@@ -277,40 +302,71 @@ class Stopped extends Error {}
 
 class Resolver {
   /** wiki, street: async (name, language, near) => options; they throw when there is no answer at all. */
-  constructor({ wiki, street, turkishBook, starts: at, progress = () => {}, stopped = () => false }) { Object.assign(this, { wiki, street, turkishBook, starts: at, progress, stopped, unanswered: 0, anchors: [], homes: [] }); }
+  constructor({ wiki, street, turkishBook, starts: at, progress = () => {}, stopped = () => false, partly = () => {} }) { Object.assign(this, { partly, wiki, street, turkishBook, starts: at, progress, stopped, unanswered: 0, anchors: [], homes: [] }); }
   check() { if (this.stopped()) throw new Stopped('stopped'); }
   variants(s) { return this.turkishBook ? variants(s) : []; }
 
   async resolve(all) {
     const weight = (c) => (c.kind ? 3 : 0) + c.place + Math.log(1 + c.mentions.length);
-    const wanted = all.filter((c) => !c.isPerson && !c.isWord && !isVenue(c.kind) && (c.kind || c.person < 1 || c.place > c.person)).sort(by(weight)).slice(0, MAX);
+    const wanted = all.filter((c) => !c.isPerson && !c.isWord && !isVenue(c.kind) && (c.kind || c.person < 1 || c.place > c.person) && (c.kind || c.place >= 0.5 || c.mentions.length > 1 || KNOWN.has(key(c.base)))).sort(by(weight)).slice(0, MAX);
     const total = wanted.length + Math.floor(wanted.length / 4), asked = [];
-    for (const c of wanted) { this.check(); this.progress(asked.length, total); asked.push(await this.ask(c)); }
+    for (const c of wanted) { this.check(); this.progress(asked.length, total); asked.push(await this.ask(c)); if (asked.length % 20 === 0) this.partly(this.certain(asked)); }
     for (let i = 0; i < asked.length; i++) if (asked[i].failed) { this.check(); asked[i] = await this.ask(asked[i].c); }
     this.unanswered += asked.filter((a) => a.failed).length;
-    this.anchors = asked.map((a) => this.anchor(a)).filter(Boolean);
-    const sum = Math.max(1, this.anchors.reduce((n, a) => n + a.weight, 0));
-    this.homes = this.anchors.filter((a) => this.anchors.filter((b) => km(b.lat, b.lon, a.lat, a.lon) < 60).reduce((n, b) => n + b.weight, 0) >= sum * 0.15);
-    const out = [], weak = new Map(); let open = [];
+    this.settle(asked);
+    const out = [], weak = new Map(), twins = new Map(); let open = [];
     for (const a of asked) {
       const p = this.choose(a);
       if (!p) { open.push(a); continue; }
       const o = a.options.find((x) => x.id === p.sourceId);
+      if (this.elsewhere(a.c, o)) { twins.set(a, p); open.push(a); continue; }
       const confirmed = a.c.cueWord && o.fame >= 15 && this.closeness(a.c, o) > 0;
       if (o.fame < 60 && !confirmed && o.kind !== 'COUNTRY' && this.closeness(a.c, o, true) === 0 && this.anchors.length) { weak.set(a, [p, o]); open.push(a); } else out.push(p);
     }
-    open = open.filter((a) => weak.has(a) || !this.notAPlace(a));
-    const local = open.filter((a) => weak.has(a) || a.c.kind || (a.c.place > 0 && a.c.person < 0.5)).sort(by((a) => a.c.mentions.length));
+    open = open.filter((a) => weak.has(a) || twins.has(a) || !this.notAPlace(a));
+    const local = open.filter((a) => weak.has(a) || twins.has(a) || a.c.kind || (a.c.place >= 1 && a.c.person < 0.5)).sort(by((a) => a.c.mentions.length));
     for (let i = 0; i < local.length; i++) {
       const a = local[i], w = weak.get(a);
       this.check(); this.progress(wanted.length + Math.floor(i * (total - wanted.length) / Math.max(1, local.length)), total);
       const s = await this.onStreet(a.c);
-      if (s.lat !== null) out.push(s);
-      else if (w && !a.c.cueWord && (w[1].fame >= 15 || this.closeness(a.c, w[1]) > 0)) out.push({ ...w[0], status: 'APPROX' });
+      const twin = twins.get(a), here = twin && this.near(a.c)[0];
+      // the quarter of that name among the streets the text is about, not the province far away
+      if (twin) out.push(s.lat !== null && TOWNLY.has(s.kind) && km(here.lat, here.lon, s.lat, s.lon) < 25 ? s : twin);
+      else if (s.lat !== null) out.push(s);
+      else if (w && !a.c.cueWord && (w[1].fame >= 15 || f32(a.c.place - a.c.person) >= 1 && this.closeness(a.c, w[1]) > 0)) out.push({ ...w[0], status: 'APPROX' });
       else if (a.c.kind || a.c.place >= 2 || w) out.push(s);
     }
     return this.merge(this.misprints(out));
   }
+
+  settle(asked) {
+    this.anchors = asked.map((a) => this.anchor(a)).filter(Boolean);
+    const sum = Math.max(1, this.anchors.reduce((n, a) => n + a.weight, 0));
+    this.homes = this.anchors.filter((a) => this.anchors.filter((b) => km(b.lat, b.lon, a.lat, a.lon) < 60).reduce((n, b) => n + b.weight, 0) >= sum * 0.15);
+  }
+  /** What can be said before everything has been asked. */
+  certain(asked) {
+    this.settle(asked);
+    if (this.anchors.length < 3) return [];
+    return this.merge(asked.map((a) => {
+      const p = this.choose(a); if (!p || p.status !== 'SURE') return null;
+      const o = a.options.find((x) => x.id === p.sourceId);
+      return !this.elsewhere(a.c, o) && (o.fame >= 60 || this.closeness(a.c, o, true) > 0) ? p : null;
+    }).filter(Boolean));
+  }
+  /** The anchors named close to a name, the nearest in the text first; the name itself is no witness. */
+  near(c) {
+    const here = this.at(c);
+    return this.anchors.filter((a) => a.at[0] !== here[0]).map((a) => [a, least(a.at.map((x) => least(here.map((y) => Math.abs(x - y)))))]).filter((x) => x[1] >= 1 && x[1] <= 600).sort((x, y) => x[1] - y[1]).map((x) => x[0]);
+  }
+  /** "Aksaray" between Fatih and Beyazıt: the text is in one town, and the famous namesake lies far from it. */
+  elsewhere(c, o) {
+    if (c.cueWord || !GROUND.has(o.kind) || o.kind === 'COUNTRY' || o.fame >= 150) return false;
+    const two = this.near(c).slice(0, 2);
+    return two.length === 2 && km(two[0].lat, two[0].lon, two[1].lat, two[1].lon) <= 30 && two.every((a) => km(a.lat, a.lon, o.lat, o.lon) > 100);
+  }
+  /** A palace is described as the museum it is today; asked for as a palace, it is one. */
+  shown(c, o) { return !isVenue(o.kind) || (c.kind === 'LANDMARK' && !!c.cueWord && (o.kind === 'CULTURE' || o.kind === 'WORSHIP')); }
 
   spellings(c) {
     const roman = romanize(c.base), kind = c.cueWord ? c.kind : null, ground = kind === 'DISTRICT' || kind === 'CITY';
@@ -351,9 +407,9 @@ class Resolver {
   }
   closeness(c, o, onlyNear = false) {
     const d = (list) => least(list.map((a) => km(a.lat, a.lon, o.lat, o.lon))), first = this.at(c)[0];
-    if (!c.near1500) c.near1500 = this.beside(c, 1500).map((x) => x.a);
+    const next = this.near(c).slice(0, 3), around = next.length ? 2 * next.filter((a) => km(a.lat, a.lon, o.lat, o.lon) < 60).length / next.length : 0;
     const score = (x, near, far) => (x === null ? 0 : x < 60 ? near : x < 400 && !onlyNear ? far : 0);
-    return score(d(c.near1500), 3, 1.5) + score(d(this.homes.filter((h) => h.at[0] !== first)), 2, 1);
+    return score(d(this.beside(c, 1500).map((x) => x.a).filter((a) => a.at[0] !== first)), 3, 1.5) + score(d(this.homes.filter((h) => h.at[0] !== first)), 2, 1) + around;
   }
   notAPlace(a) {
     if (a.c.cueWord) return false;
@@ -368,18 +424,18 @@ class Resolver {
     if (this.notAPlace(a)) return null;
     const cued = !!c.cueWord, more = this.variants(c.base), bases = [c.base, ...more].map(key);
     const longer = new Set(cued ? [] : a.options.filter((o) => placed(o) && !a.exact.has(o.id) && o.names.some((n) => bases.some((b) => extends_(key(n), b))) && this.closeness(c, o) >= 1.5).map((o) => o.id));
-    const ranked = a.options.filter((o) => placed(o) && !isVenue(o.kind) && (a.exact.has(o.id) || longer.has(o.id)) && (!cued || o.kind === 'PLACE' || fits(c.kind, o.kind))).map((o) => {
+    const ranked = a.options.filter((o) => placed(o) && this.shown(c, o) && (a.exact.has(o.id) || longer.has(o.id)) && (!cued || o.kind === 'PLACE' || fits(c.kind, o.kind))).map((o) => {
       let s = FAME * Math.log(1 + o.fame) + this.closeness(c, o) - (longer.has(o.id) ? 2 : 0);
       s += c.kind ? (fits(c.kind, o.kind) ? 2 : -1.5) : GROUND.has(o.kind) ? 1 : o.kind === 'PLACE' ? -0.5 : 0;
       return [o, s];
     }).sort((x, y) => y[1] - x[1]);
     if (!ranked.length) return null;
-    const [b, score] = ranked[0], rival = ranked.find(([o]) => km(o.lat, o.lon, b.lat, b.lon) > 30), near = this.closeness(c, b), evidence = f32(c.place - c.person);
+    const [b, score] = ranked[0], rival = ranked.find(([o]) => km(o.lat, o.lon, b.lat, b.lon) > 30), near = this.closeness(c, b), close = this.closeness(c, b, true), evidence = f32(c.place - c.person);
     const nowhere = a.options.filter((o) => !placed(o) && a.exact.has(o.id));
     if (cued && nowhere.some((o) => o.kind !== 'PLACE' && fits(c.kind, o.kind) && o.fame > b.fame * 2)) return null;
     if (cued && near === 0 && b.fame < 10) return null;
-    if (!cued && evidence < 1 && b.fame < 15 && near < 2) return null;
-    if (!cued && evidence < 0.5 && b.fame < 40 && near < 1) return null;
+    if (!cued && evidence < 1 && b.fame < 15 && close < 2) return null;
+    if (!cued && evidence < 0.5 && b.fame < 40 && close < 2) return null;
     if (!cued && evidence < 0.5 && !longer.has(b.id) && key(b.name) !== key(c.base) && !more.some((v) => key(v) === key(b.name))) return null;
     if (!cued && evidence < 1 && near < 2 && nowhere.some((o) => o.fame > b.fame)) return null;
     const clear = !rival || score - rival[1] >= 1.2, trusted = near >= 1 || b.fame >= 25;
@@ -398,7 +454,7 @@ class Resolver {
       try { list = await this.street(q, 'en', [spot.lat, spot.lon]); } catch (e) { this.unanswered++; return unknown; }
       const whole = (o) => o.names.some((n) => { const k = key(n); return same.includes(k) || k === key(q) || bag(k) === mine; });
       const part = (o) => c.kind && o.names.some((n) => same.some((s) => ` ${key(n)} `.includes(` ${s} `)));
-      const good = list.filter((o) => !isVenue(o.kind) && (whole(o) || part(o)) && (c.kind ? fits(c.kind, o.kind) : o.kind !== 'PLACE'));
+      const good = list.filter((o) => this.shown(c, o) && (whole(o) || part(o)) && (c.kind ? fits(c.kind, o.kind) : o.kind !== 'PLACE'));
       const b = best(good, (o) => -km(o.lat, o.lon, spot.lat, spot.lon));
       if (!b) continue;
       const d = km(b.lat, b.lon, spot.lat, spot.lon);

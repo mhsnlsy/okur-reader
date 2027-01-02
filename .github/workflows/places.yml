@@ -18,6 +18,12 @@ jobs:
           ./gradlew :engine:test --tests '*PlacesTest*' -i > out.txt 2>&1 || STATUS=1
           grep -E "PLACE |FAILED|BUILD|AssertionError|^e:" out.txt
           exit ${STATUS:-0}
+      - name: Ask for the answers the reference still lacks
+        if: always()
+        env: { PLACES_RECORD: '1' }
+        run: |
+          ./gradlew :engine:test --tests '*PlacesTest.reference' -q > rec.txt 2>&1 || tail -20 rec.txt
+          git diff --quiet samples/places/answers.json || { echo "ANSWERS-BEGIN"; git diff -U0 samples/places/answers.json | gzip | base64 -w 400; echo "ANSWERS-END"; }
 
   mac-map:
     # the map screen of the Mac app with the real map behind it, on Linux

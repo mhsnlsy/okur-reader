@@ -4,7 +4,14 @@ package app.okur.engine.places
 data class Mention(val chapter: Int, val start: Int, val end: Int)
 
 /** A name that may be a place. [place] and [person] add up what the sentences around it say. */
-class Candidate(val key: String, val base: String, val name: String, val kind: PlaceKind?, val cueWord: String) {
+class Candidate(val key: String, base: String, name: String, val kind: PlaceKind?, val cueWord: String) {
+    var base = base; private set
+    var name = name; private set
+    /** A heading writes a name in capitals; the spelling of the running text is the one to show and to ask for. */
+    fun respell(b: String, n: String) { if (base != b && loud(base) && !loud(b)) { base = b; name = n } }
+    private fun loud(s: String) = s.length > 2 && s.none { it.isLowerCase() }
+    /** A title, a people, a given name, an author or an ordinary word of this book: never a place, whatever village carries that name. */
+    var never = false
     val mentions = ArrayList<Mention>()
     /** Mentions that only begin a sentence, where every word has a capital. */
     var lone = 0
@@ -13,7 +20,7 @@ class Candidate(val key: String, val base: String, val name: String, val kind: P
     var place = 0f
     var person = 0f
     /** Somebody rather than somewhere. */
-    val isPerson get() = kind == null && person >= 1.5f && person > place * 1.2f
+    val isPerson get() = kind == null && (never || person >= 1.5f && person > place * 1.2f)
 }
 
 /**
@@ -26,17 +33,39 @@ class PlaceFinder(private val texts: List<String>) {
         val folded = PlaceNames.fold(base)
         /** "Arthur's Seat", "King's Cross": the ending belongs to the name when another capital follows. */
         val possessive get() = suffix == "s"
+        /** All in capitals, as in a heading. */
+        val loud get() = base.length > 2 && base.none { it.isLowerCase() }
     }
     private val capitalInside = HashSet<String>()
     /** Words the book also writes small, on top of the usual beginnings of sentences. */
     private val small = HashSet(BEGINNINGS)
 
+    /** How often the book writes a word small, and the names of authors ("Uzunçarşılı, İ. H.", "H. İnalcık"). */
+    private val smallCount = HashMap<String, Int>()
+    private val authors = HashSet<String>()
+
+    private fun authors(list: List<Word>) {
+        fun initial(k: Int) = k in list.indices && list[k].capital && list[k].base.length <= 2 && list.getOrNull(k + 1)?.gap?.startsWith(".") != false
+        for ((i, x) in list.withIndex()) {
+            if (!x.capital || x.base.length < 3 || x.suffix.isNotEmpty() || KnownPlaces.has(x.base)) continue
+            val next = list.getOrNull(i + 1)
+            val listed = next != null && next.capital && next.gap.startsWith(",") && next.gap.isNotBlank() && '\n' !in next.gap && (initial(i + 1) || FROM_THERE.matches(x.folded))
+            if (listed || x.gap == ". " && initial(i - 1)) authors += x.folded
+        }
+    }
+
     fun find(): List<Candidate> {
         val chapters = texts.map(::words)
-        for (list in chapters) for (w in list) if (!w.capital) small += w.folded else if (!w.first) capitalInside += w.folded
+        for (list in chapters) for (w in list) if (!w.capital) { small += w.folded; smallCount.merge(w.folded, 1, Int::plus) } else if (!w.first && !w.loud) capitalInside += w.folded
+        chapters.forEach(::authors)
         val found = LinkedHashMap<String, Candidate>()
         chapters.forEachIndexed { c, list -> scan(c, list, found) }
-        val people = found.values.filter { it.isPerson }.flatMap { it.key.split(' ') }.toSet()
+        for (x in found.values) if (x.kind == null) {
+            val last = x.base.substringAfterLast(' '); val f = PlaceNames.fold(x.base)
+            x.never = if (last !== x.base) PlaceNames.key(last) in NEVER && x.place < 2f
+            else x.key in NEVER || !KnownPlaces.has(x.base) && (f in authors && x.place < 2f || (smallCount[f] ?: 0) >= x.mentions.size && x.place < 2f)
+        }
+        val people = found.values.filter { it.isPerson && (!it.never || it.person >= 1.5f) }.flatMap { it.key.split(' ') }.toSet()
         for (x in found.values.toList()) {
             if (' ' !in x.base) continue
             val first = x.base.substringBefore(' ')
@@ -44,7 +73,7 @@ class PlaceFinder(private val texts: List<String>) {
             if (rest.isEmpty()) continue
             val alone = found[PlaceNames.key(first)]
             val named = found[PlaceNames.key(rest) + (if (x.cueWord.isNotEmpty()) "|" + x.kind else "")] ?: found[PlaceNames.key(rest)]
-            val someone = PlaceNames.key(first) in people || alone != null && alone.place == 0f && named != null && !named.isPerson
+            val someone = PlaceNames.key(first) in people || x.cueWord.isEmpty() && PlaceNames.key(first) in NEVER && PlaceNames.key(rest) !in NEVER || (alone != null && alone.place == 0f || alone == null && x.cueWord.isEmpty() && PlaceNames.fold(first) !in capitalInside) && named != null && !named.isPerson
             if (!someone) continue
             // "Mina Kyoto'ya taşındı": who and where stand side by side, and only the second is the place
             if (x.cueWord.isNotEmpty() || x.place >= 1f || named != null && !named.isPerson) {
@@ -95,7 +124,10 @@ class PlaceFinder(private val texts: List<String>) {
         }
     }
 
-    private fun add(chapter: Int, w: List<Word>, from: Int, to: Int, found: HashMap<String, Candidate>) {
+    private fun add(chapter: Int, w: List<Word>, start: Int, to: Int, found: HashMap<String, Candidate>) {
+        // "Sokollu Mehmed Paşa Edirne'ye gitti": only what stands behind the title is the place
+        var from = start
+        if (w[to].suffix.isNotEmpty() && PlaceNames.key(w[to].base) !in NEVER && PlaceNames.cueAfter(w[to].base, w[to].suffix) == null) while (from < to && PlaceNames.key(w[from].base) in NEVER) from++
         if (to - from > 5) return
         var end = to
         var cue: PlaceNames.Cue? = if (to > from) PlaceNames.cueAfter(w[to].base, w[to].suffix) else null
@@ -110,8 +142,10 @@ class PlaceFinder(private val texts: List<String>) {
         val base = join(w, from, nameEnd)
         if (base.all { it.isDigit() || !it.isLetter() } || base.length < 2) return
         // "Nagasakili", "Şikokulu": somebody or something from a place, written without an apostrophe
-        if (from == to && cue == null && w[from].suffix.isEmpty()) FROM_THERE.find(w[from].folded)?.let { m ->
+        if (from == to && cue == null && w[from].suffix.isEmpty() && !KnownPlaces.has(base)) FROM_THERE.find(w[from].folded)?.let { m ->
+            if (w[from].folded in authors) return
             val stem = base.take(m.groupValues[1].length)
+            if (PlaceNames.key(base) in NEVER || PlaceNames.key(stem) in NEVER) return@let
             if (stem.length >= 4 && PlaceNames.fold(stem) !in small && w[from].folded !in small) {
                 val key = PlaceNames.key(stem)
                 val x = found.getOrPut(key) { Candidate(key, stem, stem, null, "") }
@@ -125,6 +159,7 @@ class PlaceFinder(private val texts: List<String>) {
         val lone = from == to && w[from].first && w[from].suffix.isEmpty() && cue == null && w[from].folded !in capitalInside
         if (lone && w[from].folded in small) return
         val x = found.getOrPut(key) { Candidate(key, base, name, cue?.kind ?: lead, cue?.word.orEmpty()) }
+        x.respell(base, name)
         x.mentions += Mention(chapter, w[from].start, w[end].end)
         if (lone) { x.person += 0.2f; x.lone++ }
         weigh(x, w, from, end)
@@ -186,6 +221,8 @@ class PlaceFinder(private val texts: List<String>) {
         private val BESIDE = stems("yakın civar çevre kıyı sahil dolay")
         private val SPEAK = stems("dedi diye sordu güldü gülümse söyle anlat başını cevap yanıt ekledi fısılda bağır omuz iç said asked laughed smiled nodded replied sigara")
         private val SAID = stems("dedi sordu güldü söyledi yanıtladı cevapladı ekledi fısıldadı said asked replied")
+        /** Words that are never a place by themselves: titles, peoples, offices, given names, the parts of a book. "Mustafa Paşa Camii" is not touched by this. */
+        private val NEVER = ("osmanlı türk türkler arap araplar rum rumlar ermeni yahudi müslüman müslümanlar hristiyan hıristiyan islam islâm moğol moğollar tatar tatarlar kürt acem frenk selçuklu memluk memlûk safevi safevî abbasi emevi kızılbaş celali celâli bektaşi mevlevi sünni şii yeniçeri yeniçeriler sipahi devşirme kapıkulu paşa çelebi bey ağa efendi hatun hanım sultan padişah şah şehzade halife vezir vezîr veziriazam vezîriâzam sadrazam şeyh şeyhülislam şeyhülislâm kadı kazasker defterdar nişancı beylerbeyi sancakbeyi subaşı valide kanuni kanunî harem enderun divan dîvân ocak sancak tımar timar vakıf medrese ulema ulemâ reaya reâyâ devlet devleti hükümet imparatorluk imparatorluğu krallık cumhuriyet meclis saray tarih tarihi önsöz giriş sonuç kaynakça bibliyografya dizin içindekiler cilt sayfa makale kitap kitabı ansiklopedi ansiklopedisi yayınları yayınevi basımevi matbaası üniversite arşiv arşivi kuran kur'an peygamber hazret hazreti mustafa mehmed mehmet ahmed ahmet süleyman selim murad murat osman orhan bayezid beyazid ibrahim mahmud mahmut abdülhamid abdülmecid abdülaziz ali hasan hüseyin ömer yusuf halil ismail ismâil musa isa davud davut yakub yakup iskender ferhad kemal hamza bekir ebubekir salih rüstem sokollu köprülü sinan evliya ayşe fatma zeynep emine hatice kösem hürrem nurbanu safiye turhan ottoman ottomans janissary janissaries sultan pasha empire islam muslim muslims christian christians introduction preface bibliography index").split(' ').map(PlaceNames::key).toSet()
         private val BODY = set("eli elleri elini gözleri gözlerini yüzü yüzünü yüzüne saçı saçları sesi annesi babası odası omzu omzuna kolu kolunu yanına yanında mektubu ablası kardeşi sevgilisi face hand hands eyes voice mother father room hair letter")
         private val TITLES = set("bay bayan mr mrs miss ms dr doktor profesör madam sayın yüzbaşı albay kral prens lord sir")
         private val TITLES_AFTER = set("bey hanım san kun chan sensei efendi paşa abi abla")

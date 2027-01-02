@@ -20,6 +20,8 @@ class PlaceResolver(
     private val starts: IntArray,
     private val progress: (done: Int, total: Int) -> Unit = { _, _ -> },
     private val stopped: () -> Boolean = { false },
+    /** The places that are certain so far, now and then during a long search. */
+    private val partly: (List<FoundPlace>) -> Unit = {},
 ) {
     /** Names that could not be asked about because the connection failed. */
     var unanswered = 0
@@ -29,40 +31,75 @@ class PlaceResolver(
     private class Anchor(val at: List<Int>, val lat: Double, val lon: Double, val weight: Int)
 
     fun resolve(all: List<Candidate>): List<FoundPlace> {
-        val wanted = all.filter { !it.isPerson && !it.isWord && it.kind?.isVenue != true && (it.kind != null || it.person < 1f || it.place > it.person) }
+        val wanted = all.filter { !it.isPerson && !it.isWord && it.kind?.isVenue != true && (it.kind != null || it.person < 1f || it.place > it.person) &&
+            // one bare mention that nothing speaks for is hardly ever a place, and every question takes time
+            (it.kind != null || it.place >= 0.5f || it.mentions.size > 1 || KnownPlaces.has(it.base)) }
             .sortedByDescending { (if (it.kind != null) 3f else 0f) + it.place + ln(1f + it.mentions.size) }.take(MAX)
         val total = wanted.size + wanted.size / 4
         // a service that was too busy gets a second chance when all the others have been asked
-        val asked = wanted.mapIndexed { i, c -> check(); progress(i, total); ask(c) }.map { a -> if (a.failed) { check(); ask(a.c) } else a }
+        val first = ArrayList<Asked>()
+        wanted.forEachIndexed { i, c -> check(); progress(i, total); first += ask(c); if (first.size % 20 == 0) partly(certain(first)) }
+        val asked = first.map { a -> if (a.failed) { check(); ask(a.c) } else a }
         unanswered += asked.count { it.failed }
         val anchors = asked.mapNotNull(::anchor)
         val homes = homes(anchors)
         val out = ArrayList<FoundPlace>()
         val open = ArrayList<Asked>()
         val weak = HashMap<Asked, Pair<FoundPlace, Option>>()
+        val twins = HashMap<Asked, FoundPlace>()
         for (a in asked) {
             val p = choose(a, anchors, homes)
             if (p == null) { open.add(a); continue }
             // a little known namesake far from everything around it: the street map is asked for one nearby first
             val o = a.options.first { it.id == p.sourceId }
+            if (elsewhere(a.c, o, anchors) != null) { twins[a] = p; open.add(a); continue }
             val confirmed = a.c.cueWord.isNotEmpty() && o.fame >= 15 && closeness(a.c, o.lat, o.lon, anchors, homes) > 0
             if (o.fame < 60 && !confirmed && o.kind != PlaceKind.COUNTRY && closeness(a.c, o.lat, o.lon, anchors, homes, true) == 0.0 && anchors.isNotEmpty()) { weak[a] = p to o; open.add(a) } else out += p
         }
         // Mozart, Beatles, Noel: known all over the world, and not for being a place
-        open.removeAll { a -> a !in weak && notAPlace(a, anchors, homes) }
-        val local = open.filter { it in weak || it.c.kind != null || it.c.place > 0f && it.c.person < 0.5f }.sortedByDescending { it.c.mentions.size }
+        open.removeAll { a -> a !in weak && a !in twins && notAPlace(a, anchors, homes) }
+        val local = open.filter { it in weak || it in twins || it.c.kind != null || it.c.place >= 1f && it.c.person < 0.5f }.sortedByDescending { it.c.mentions.size }
         local.forEachIndexed { i, a ->
             check(); progress(wanted.size + i * (total - wanted.size) / max(1, local.size), total)
             val s = onStreet(a.c, anchors, homes)
             val w = weak[a]
+            val twin = twins[a]
             when {
+                // the quarter of that name among the streets the text is about, not the province far away
+                twin != null -> out += if (s.lat != null && s.kind in TOWNLY && near(a.c, anchors).firstOrNull()?.let { km(it.lat, it.lon, s.lat, s.lon!!) < 25 } == true) s else twin
                 s.lat != null -> out += s
-                w != null && a.c.cueWord.isEmpty() && (w.second.fame >= 15 || closeness(a.c, w.second.lat, w.second.lon, anchors, homes) > 0) -> out += FoundPlace(w.first.key, w.first.name, w.first.kind, w.first.lat, w.first.lon, PlaceStatus.APPROX, w.first.about, w.first.sourceId, w.first.mentions)
+                w != null && a.c.cueWord.isEmpty() && (w.second.fame >= 15 || a.c.place - a.c.person >= 1f && closeness(a.c, w.second.lat, w.second.lon, anchors, homes) > 0) -> out += FoundPlace(w.first.key, w.first.name, w.first.kind, w.first.lat, w.first.lon, PlaceStatus.APPROX, w.first.about, w.first.sourceId, w.first.mentions)
                 a.c.kind != null || a.c.place >= 2f || w != null -> out += s
             }
         }
         return merge(misprints(out))
     }
+
+    /** What can be said before everything has been asked. */
+    private fun certain(asked: List<Asked>): List<FoundPlace> {
+        val anchors = asked.mapNotNull(::anchor); val homes = homes(anchors)
+        if (anchors.size < 3) return emptyList()
+        return merge(asked.mapNotNull { a ->
+            val p = choose(a, anchors, homes)?.takeIf { it.status == PlaceStatus.SURE } ?: return@mapNotNull null
+            val o = a.options.first { it.id == p.sourceId }
+            p.takeIf { elsewhere(a.c, o, anchors) == null && (o.fame >= 60 || closeness(a.c, o.lat, o.lon, anchors, homes, true) > 0) }
+        })
+    }
+
+    /** The anchors named close to a name, the nearest in the text first; the name itself is no witness. */
+    private fun near(c: Candidate, anchors: List<Anchor>): List<Anchor> {
+        val here = c.mentions.map(::at)
+        return anchors.filter { it.at[0] != here[0] }.map { a -> a to a.at.minOf { x -> here.minOf { abs(it - x) } } }.filter { it.second in 1..600 }.sortedBy { it.second }.map { it.first }
+    }
+    /** "Aksaray" between Fatih and Beyazıt: the text is in one town, and the famous namesake lies far from it. Returns where the text is. */
+    private fun elsewhere(c: Candidate, o: Option, anchors: List<Anchor>): Anchor? {
+        if (c.cueWord.isNotEmpty() || o.kind !in GROUND || o.kind == PlaceKind.COUNTRY || o.fame >= 150) return null
+        val two = near(c, anchors).take(2)
+        if (two.size < 2 || km(two[0].lat, two[0].lon, two[1].lat, two[1].lon) > 30) return null
+        return two[0].takeIf { two.all { a -> km(a.lat, a.lon, o.lat, o.lon) > 100 } }
+    }
+    /** A palace is described as the museum it is today; asked for as a palace, it is one. */
+    private fun shown(c: Candidate, o: Option) = !o.kind.isVenue || c.kind == PlaceKind.LANDMARK && c.cueWord.isNotEmpty() && o.kind in setOf(PlaceKind.CULTURE, PlaceKind.WORSHIP)
 
     private fun check() { if (stopped()) throw InterruptedException() }
 
@@ -126,11 +163,14 @@ class PlaceResolver(
 
     private fun closeness(c: Candidate, lat: Double, lon: Double, anchors: List<Anchor>, homes: List<Anchor>, onlyNear: Boolean = false): Double {
         val here = c.mentions.map(::at)
-        val beside = anchors.filter { a -> a.at.any { x -> here.any { abs(it - x) in 1..1500 } } }.minOfOrNull { km(it.lat, it.lon, lat, lon) }
+        val beside = anchors.filter { a -> a.at[0] != here[0] && a.at.any { x -> here.any { abs(it - x) in 1..1500 } } }.minOfOrNull { km(it.lat, it.lon, lat, lon) }
         // a place is no witness for itself
         val home = homes.filter { it.at[0] != here[0] }.minOfOrNull { km(it.lat, it.lon, lat, lon) }
         fun score(d: Double?, near: Double, far: Double) = when { d == null -> 0.0; d < 60 -> near; d < 400 && !onlyNear -> far; else -> 0.0 }
-        return score(beside, 3.0, 1.5) + score(home, 2.0, 1.0)
+        // the places named right beside it count once more
+        val next = near(c, anchors).take(3)
+        val around = if (next.isEmpty()) 0.0 else 2.0 * next.count { km(it.lat, it.lon, lat, lon) < 60 } / next.size
+        return score(beside, 3.0, 1.5) + score(home, 2.0, 1.0) + around
     }
 
     private fun fits(wanted: PlaceKind, found: PlaceKind): Boolean = wanted == found || wanted in GROUND && found in GROUND ||
@@ -156,7 +196,7 @@ class PlaceResolver(
         val bases = (listOf(c.base) + if (turkishBook) PlaceNames.variants(c.base) else emptyList()).map(PlaceNames::key)
         val longer = if (cued) emptySet() else a.options.filter { o -> o.placed && o.id !in a.exact && o.names.any { n -> bases.any { PlaceNames.extends(PlaceNames.key(n), it) } } &&
             closeness(c, o.lat, o.lon, anchors, homes) >= 1.5 }.map { it.id }.toSet()
-        val ranked = a.options.filter { it.placed && !it.kind.isVenue && (it.id in a.exact || it.id in longer) && (!cued || it.kind == PlaceKind.PLACE || fits(c.kind!!, it.kind)) }.map { o ->
+        val ranked = a.options.filter { it.placed && shown(c, it) && (it.id in a.exact || it.id in longer) && (!cued || it.kind == PlaceKind.PLACE || fits(c.kind!!, it.kind)) }.map { o ->
             var s = FAME * ln(1.0 + o.fame) + closeness(c, o.lat, o.lon, anchors, homes) - if (o.id in longer) 2.0 else 0.0
             if (c.kind != null) s += if (fits(c.kind, o.kind)) 2.0 else -1.5
             // a bare name is the town or the district, seldom the station or the school that carries it
@@ -166,13 +206,14 @@ class PlaceResolver(
         val (best, score) = ranked.firstOrNull() ?: return null
         val rival = ranked.firstOrNull { km(it.first.lat, it.first.lon, best.lat, best.lon) > 30 }
         val near = closeness(c, best.lat, best.lon, anchors, homes)
+        val close = closeness(c, best.lat, best.lon, anchors, homes, true)
         val evidence = c.place - c.person
         // the one everybody means has no point here (Kyoto's Kamo River): the street map may have it, its small namesakes are wrong
         if (cued && a.options.any { !it.placed && it.kind != PlaceKind.PLACE && it.id in a.exact && fits(c.kind!!, it.kind) && it.fame > best.fame * 2 }) return null
         if (cued && near == 0.0 && best.fame < 10) return null
         // a word with a capital that merely happens to be a village somewhere
-        if (!cued && evidence < 1f && best.fame < 15 && near < 2) return null
-        if (!cued && evidence < 0.5f && best.fame < 40 && near < 1) return null
+        if (!cued && evidence < 1f && best.fame < 15 && close < 2) return null
+        if (!cued && evidence < 0.5f && best.fame < 40 && close < 2) return null
         // without a word in the text that speaks for a place, a by-name is not enough
         if (!cued && evidence < 0.5f && best.id !in longer && PlaceNames.key(best.name) != PlaceNames.key(c.base) && PlaceNames.variants(c.base).none { PlaceNames.key(it) == PlaceNames.key(best.name) }) return null
         // the name means somebody or something else to the world, and the book says nothing that points to a place (Racine, Brahms)
@@ -200,7 +241,7 @@ class PlaceResolver(
             fun whole(o: Option) = o.names.any { n -> PlaceNames.key(n).let { it in same || it == PlaceNames.key(q) || words(it) == words(PlaceNames.key(c.name)) } }
             val best = list.filter { o ->
                 val part = c.kind != null && o.names.any { n -> same.any { (" ${PlaceNames.key(n)} ").contains(" $it ") } }
-                !o.kind.isVenue && (whole(o) || part) && (if (c.kind == null) o.kind != PlaceKind.PLACE else fits(c.kind, o.kind))
+                shown(c, o) && (whole(o) || part) && (if (c.kind == null) o.kind != PlaceKind.PLACE else fits(c.kind, o.kind))
             }.minByOrNull { km(it.lat, it.lon, beside.lat, beside.lon) } ?: continue
             val d = km(best.lat, best.lon, beside.lat, beside.lon)
             if (d < 25 && whole(best) && c.kind != null) return place(c, best, PlaceStatus.SURE)
@@ -241,6 +282,7 @@ class PlaceResolver(
         const val MAX = 450
         /** How much being known weighs against being close: Berlin stays in Germany even beside Boston, Cambridge does not stay in England. */
         private const val FAME = 1.6
+        private val TOWNLY = setOf(PlaceKind.DISTRICT, PlaceKind.CITY, PlaceKind.STATION)
         private val GROUND = setOf(PlaceKind.CITY, PlaceKind.DISTRICT, PlaceKind.COUNTRY, PlaceKind.ISLAND)
         fun km(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double {
             val r = Math.PI / 180

@@ -7,7 +7,7 @@ const path = require('path');
 const P = require('../engine/places');
 
 /** Raised together with BookPlaces.VERSION on Android when the finder improves enough to search every book again. */
-const VERSION = 4;
+const VERSION = 5;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const limit = (promise, ms) => { let t; return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(new Error('no answer')), ms); })]).finally(() => clearTimeout(t)); };
 const first = (p) => p.mentions.split(';')[0];
@@ -71,15 +71,17 @@ class BookPlaces {
     const letters = index.texts.reduce((n, t) => n + (t.match(/[ığşİĞŞ]/g) || []).length, 0);
     const turkishBook = /^tr/i.test(book.language || '') || (!(book.language || '').trim() && letters > index.total / 200);
     await sleep(0);
+    const rows = (list) => list.map((p) => ({ key: p.key, name: p.name, kind: p.kind, lat: p.lat, lon: p.lon, status: p.status, about: p.about, mentions: p.mentions.map((m) => `${m.chapter}:${m.start}`).join(';') }));
     const resolver = new P.Resolver({
       wiki: over('wd', P.wikidata(this.http(350))), street: over('osm', P.fallback(P.photon(this.http(700)), P.nominatim(this.http(1200)))), turkishBook, starts: index.starts,
       progress: (done, total) => { if (this.serial === id) this.running.part = total ? done / total : 0; }, stopped: () => this.serial !== id,
+      partly: (list) => { if (list.length && this.serial === id) this.replace(fp, rows(list), { v: VERSION, state: 'running', at: Date.now() }); },
     });
     let found;
     try { found = await resolver.resolve(P.find(index.texts)); } finally { if (fresh && !(this.serial === id && found && !resolver.unanswered)) keep(); }
     if (this.serial !== id) return;
     const state = resolver.unanswered ? 'offline' : 'done';
-    this.replace(fp, found.map((p) => ({ key: p.key, name: p.name, kind: p.kind, lat: p.lat, lon: p.lon, status: p.status, about: p.about, mentions: p.mentions.map((m) => `${m.chapter}:${m.start}`).join(';') })), { v: VERSION, state, at: Date.now() });
+    this.replace(fp, rows(found), { v: VERSION, state, at: Date.now() });
     if (state === 'done') try { fs.unlinkSync(this.answersFile(fp)); } catch (e) { /* there was none */ }
   }
   /** New results; what the reader changed or removed stays as it is. */
@@ -94,9 +96,9 @@ class BookPlaces {
     return async (url) => {
       const wait = last + pause - Date.now();
       if (wait > 0) await sleep(wait);
+      last = Date.now();   // one question at a time, and no more than one per pause
       for (let attempt = 0; attempt < 2; attempt++) {
         const r = await limit(fetch(url, { headers: { 'user-agent': this.agent } }), 25000);
-        last = Date.now();
         if (r.ok) return limit(r.text(), 25000);
         // asked to slow down: wait as told, once
         if ((r.status === 429 || r.status === 503) && attempt === 0 && pause) await sleep(Math.min(60, Math.max(1, parseInt(r.headers.get('retry-after'), 10) || 10)) * 1000);
