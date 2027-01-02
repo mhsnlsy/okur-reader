@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        CompositionLocalProvider(LocalWarmTint provides rememberWarmTint(current)) { OkurTheme(dark) {
+        CompositionLocalProvider(LocalWarmTint provides rememberWarmTint(current)) { OkurTheme(dark, nightSky = stack.last() == "library") {
             NightLight()
             BackHandler(enabled = stack.size > 1) { back() }
             val route = stack.last()

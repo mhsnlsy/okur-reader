@@ -78,14 +78,14 @@ fun SchemeTheme(colors: ColorScheme, content: @Composable () -> Unit) =
     ), content = content)
 
 @Composable
-fun OkurTheme(dark: Boolean, content: @Composable () -> Unit) {
+fun OkurTheme(dark: Boolean, /** The screen starts with the night sky, whatever the theme. */ nightSky: Boolean = false, content: @Composable () -> Unit) {
     val colors = if (dark) paperScheme(Color(0xFF0E1A2B), Color(0xFFE8EEF5), darkAccent, true)
     else paperScheme(Color(0xFFFFFFFF), Color(0xFF14202E), lightAccent, false)
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = !dark
+            isAppearanceLightStatusBars = !dark && !nightSky
             isAppearanceLightNavigationBars = !dark
         }
     }

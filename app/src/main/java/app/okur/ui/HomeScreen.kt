@@ -24,7 +24,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,14 +71,6 @@ fun HomeScreen(app: OkurApp, settings: AppSettings, onOpen: (Book) -> Unit, onDe
     var busy by remember { mutableStateOf(false) }
     var errors by remember { mutableStateOf<List<String>>(emptyList()) }
     var more by remember { mutableStateOf(false) }
-    // the clock stands on the night sky here, whatever the theme
-    val dark = MaterialTheme.colorScheme.surface.luminance() < .5f
-    DisposableEffect(dark) {
-        val window = (context as android.app.Activity).window
-        val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
-        bars.isAppearanceLightStatusBars = false
-        onDispose { bars.isAppearanceLightStatusBars = !dark }
-    }
     fun import(block: suspend () -> ImportResult) = app.scope.launch {
         busy = true
         val r = block()

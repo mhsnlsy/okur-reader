@@ -8,7 +8,7 @@ import java.io.File
 /** Every link of notes.epub with what reader.js measured on it (written by ios/core/test/notes_test.py). */
 class FootnotesTest {
     @Test fun notesOpenAndLinksAreFollowed() {
-        val epub = File("../app/src/androidTest/assets/notes.epub")
+        val epub = File("src/test/resources/notes.epub")
         val cases = Json.parseToJsonElement(javaClass.getResource("/notes.json")!!.readText()).jsonArray
         assertTrue(cases.size > 15)
         EpubBook.open(epub).use { book ->

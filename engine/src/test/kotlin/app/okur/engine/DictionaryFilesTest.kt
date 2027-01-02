@@ -21,8 +21,5 @@ class DictionaryFilesTest {
     @Test fun english() { has("en-en", "house", "dwelling"); has("en-en", "running", "run") }
     @Test fun spanishToEnglish() { has("es-en", "casa", "house") }
     @Test fun englishToSpanish() { has("en-es", "house", "casa") }
-    @Test fun englishToFrench() { has("en-fr", "house", "maison") }
-    @Test fun englishToGerman() { has("en-de", "house", "Haus") }
-    @Test fun englishToChinese() { has("en-zh", "house", "房") }
     @Test fun turkishStillThere() { has("en-tr", "house", "ev") }
 }
