@@ -97,6 +97,19 @@ class PlacesTest {
         assertTrue(n.toString(), n.containsAll(listOf("İstanbul", "Topkapı Sarayı", "Aksaray", "Fatih", "Beyazıt", "Laleli", "Galata", "Üsküdar", "Edirne", "Bursa")))
     }
 
+    /** The rule has to hold for names no list knows: a station called after a writer, a battle, a painting, a language, a country code. */
+    @Test fun noListNeeded() {
+        fun o(id: String, name: String, about: String, lat: Double, lon: Double, fame: Int) = Option(id, name, listOf(name), lat, lon, about, fame, PlaceNames.kindOf(about))
+        val no = Option.NOWHERE
+        val world = listOf(o("1", "Paris", "capital of France", 48.85, 2.35, 300), o("2", "Lyon", "city of France", 45.76, 4.84, 150), o("3", "Voltaire", "Paris Métro station", 48.857, 2.38, 12), o("4", "Voltaire", "French writer (1694–1778)", no, no, 180),
+            o("5", "Sarı Ev", "painting by Vincent van Gogh", 52.3, 4.88, 20), o("6", "Lehçe", "West Slavic language", 52.0, 20.0, 190), o("7", "TV", "country in Oceania", -8.0, 179.0, 200), o("8", "Umut", "village in Turkey", 39.0, 35.0, 3), o("9", "Umut", "male given name", no, no, 6),
+            o("10", "Karadeniz", "sea between Europe and Asia", 43.0, 34.0, 190), o("11", "Cambridge", "city in Cambridgeshire, England", 52.2, 0.12, 140))
+        val source = object : PlaceSource { override fun search(name: String, language: String, near: Pair<Double, Double>?) = world.filter { it.name == name } }
+        val t = "Paris'te yaşardık, Lyon'a giderdik. Orada Voltaire okurduk. Duvarda Sarı Ev asılıydı, Lehçe konuşulurdu. Akşam TV açıktı. O gün Umut geldi, sonra Umut gitti. Biz yazın Karadeniz'e, kışın Cambridge'e giderdik."
+        val f = PlaceResolver(source, source, true, starts(listOf(t))).resolve(PlaceFinder(listOf(t), false).find()).filter { it.lat != null }
+        assertEquals(setOf("Paris", "Lyon", "Karadeniz", "Cambridge"), f.map { it.name }.toSet()); assertEquals(PlaceKind.CITY, f.first { it.name == "Cambridge" }.kind)
+    }
+
     /** "Aksaray" between Fatih and Beyazıt is the quarter; beside Konya it is the town. */
     @Test fun theQuarterNotTheProvince() {
         fun o(id: String, name: String, lat: Double, lon: Double, fame: Int, k: PlaceKind) = Option(id, name, listOf(name), lat, lon, "", fame, k)
@@ -205,6 +218,34 @@ class PlacesTest {
         }
         found.filter { it.key !in used }.forEach { println("PLACE EXTRA\t${it.name}\t${it.status}\t${it.lat},${it.lon}\t${it.sourceId} ${it.about}") }
         println("PLACE TOTAL $language right=$right wrong=$wrong missed=$missed unanswered=${r.unanswered}")
+    }
+    /** With PLACES_WILD=1: articles on very different subjects, with and without the list of words, to see what slips through. */
+    @Test fun wild() {
+        val part = System.getenv("PLACES_WILD")?.toIntOrNull(); val kept = File(System.getenv("PLACES_KEPT") ?: "none")
+        assumeTrue(part != null)
+        // with PLACES_KEPT the texts and answers of an earlier run are used again, and nothing is asked
+        val type = MapSerializer(String.serializer(), ListSerializer(Option.serializer()))
+        val seen = HashMap<String, List<Option>>(); val offline = kept.isDirectory
+        if (offline) kept.listFiles()!!.filter { it.name.endsWith(".answers.json") }.forEach { f -> seen += Json.decodeFromString(type, f.readText()).mapValues { (k, v) -> if (k.startsWith("wd|")) v.map { it.copy(kind = PlaceNames.kindOf(it.about)) } else v } }
+        var unknown = 0
+        fun over(tag: String, s: PlaceSource) = object : PlaceSource { override fun search(name: String, language: String, near: Pair<Double, Double>?) = seen.getOrPut("$tag|$language|$name|${near?.let { "%.1f,%.1f".format(java.util.Locale.US, it.first, it.second) }}") { if (offline) { unknown++; emptyList() } else s.search(name, language, near) } }
+        val wiki = over("wd", Wikidata(fetch(150))); val street = over("osm", Fallback(Photon(fetch(500)), Nominatim(fetch(1200))))
+        val out = File("build/wild").apply { mkdirs() }
+        for ((n, line) in File(dir, "wild.txt").readLines().filter { it.isNotBlank() }.withIndex()) {
+            if (!offline && n % 5 != part) continue
+            val (l, title) = line.split('|')
+            val o by lazy { Json.parseToJsonElement(fetch(300).get("https://$l.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=extracts&explaintext=1&redirects=1&titles=" + java.net.URLEncoder.encode(title, "UTF-8"))).jsonObject }
+            val text = if (offline) File(kept, "$n.txt").takeIf { it.exists() }?.readText().orEmpty() else o["query"]!!.jsonObject["pages"]!!.jsonArray[0].jsonObject["extract"]?.jsonPrimitive?.content.orEmpty().take(40000).also { File(out, "$n.txt").writeText(it) }
+            val t = text.split(Regex("(?=\n== )")).filter { it.isNotBlank() }
+            if (t.isEmpty()) { println("WILD $line EMPTY"); continue }
+            for (with in listOf(true, false)) {
+                val names = PlaceFinder(t, with).find(); val r = PlaceResolver(wiki, street, l == "tr", starts(t)); val f = r.resolve(names)
+                println("WILD ## $line list=$with chars=${text.length} shown=${f.count { it.lat != null }} unanswered=${r.unanswered} unknown=$unknown")
+                if (!offline) File(out, "$part.answers.json").writeText(Json.encodeToString(type, seen))
+                for (p in f.filter { it.lat != null }.sortedBy { it.status }) { val c = names.firstOrNull { it.key == p.key }; val m = p.mentions[0]
+                    println("WILD ${if (p.status == PlaceStatus.SURE) "S" else "A"} ${p.name} | ${p.kind} | ${p.about.take(60)} | p=${c?.place} h=${c?.person} n=${p.mentions.size} | ${Sentences.around(t[m.chapter], m.start, m.end, 70)}") }
+            }
+        }
     }
     private fun fetch(pause: Long) = Fetch { url ->
         Thread.sleep(pause)

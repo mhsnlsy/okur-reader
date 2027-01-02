@@ -27,7 +27,7 @@ class Candidate(val key: String, base: String, name: String, val kind: PlaceKind
  * Finds names of places in the text itself, on the device. Nothing is looked up here: capital letters, endings ("'da", "'daki"), words such as
  * "istasyonu" and the verbs around a name decide what is worth asking about.
  */
-class PlaceFinder(private val texts: List<String>) {
+class PlaceFinder(private val texts: List<String>, /** Off only in tests, to see what the rules are worth without the list. */ private val list: Boolean = true) {
     private class Word(val start: Int, val end: Int, val base: String, val suffix: String, val first: Boolean, val gap: String) {
         val capital get() = base[0].isUpperCase()
         val folded = PlaceNames.fold(base)
@@ -62,8 +62,8 @@ class PlaceFinder(private val texts: List<String>) {
         chapters.forEachIndexed { c, list -> scan(c, list, found) }
         for (x in found.values) if (x.kind == null) {
             val last = x.base.substringAfterLast(' '); val f = PlaceNames.fold(x.base)
-            x.never = if (last !== x.base) PlaceNames.key(last) in NEVER && x.place < 2f
-            else x.key in NEVER || !KnownPlaces.has(x.base) && (f in authors && x.place < 2f || (smallCount[f] ?: 0) >= x.mentions.size && x.place < 2f)
+            x.never = if (last !== x.base) never(last) && x.place < 2f
+            else never(x.base) || x.key in SIDES || !KnownPlaces.has(x.base) && (f in authors && x.place < 2f || (smallCount[f] ?: 0) >= x.mentions.size && x.place < 2f)
         }
         val people = found.values.filter { it.isPerson && (!it.never || it.person >= 1.5f) }.flatMap { it.key.split(' ') }.toSet()
         for (x in found.values.toList()) {
@@ -73,7 +73,7 @@ class PlaceFinder(private val texts: List<String>) {
             if (rest.isEmpty()) continue
             val alone = found[PlaceNames.key(first)]
             val named = found[PlaceNames.key(rest) + (if (x.cueWord.isNotEmpty()) "|" + x.kind else "")] ?: found[PlaceNames.key(rest)]
-            val someone = PlaceNames.key(first) in people || x.cueWord.isEmpty() && PlaceNames.key(first) in NEVER && PlaceNames.key(rest) !in NEVER || (alone != null && alone.place == 0f || alone == null && x.cueWord.isEmpty() && PlaceNames.fold(first) !in capitalInside) && named != null && !named.isPerson
+            val someone = PlaceNames.key(first) in people || x.cueWord.isEmpty() && never(first) && !never(rest) || (alone != null && alone.place == 0f || alone == null && x.cueWord.isEmpty() && PlaceNames.fold(first) !in capitalInside) && named != null && !named.isPerson
             if (!someone) continue
             // "Mina Kyoto'ya taşındı": who and where stand side by side, and only the second is the place
             if (x.cueWord.isNotEmpty() || x.place >= 1f || named != null && !named.isPerson) {
@@ -86,6 +86,8 @@ class PlaceFinder(private val texts: List<String>) {
         }
         return found.values.toList()
     }
+
+    private fun never(word: String) = list && PlaceNames.key(word) in NEVER
 
     private fun words(t: String): List<Word> {
         val out = ArrayList<Word>()
@@ -127,7 +129,7 @@ class PlaceFinder(private val texts: List<String>) {
     private fun add(chapter: Int, w: List<Word>, start: Int, to: Int, found: HashMap<String, Candidate>) {
         // "Sokollu Mehmed Paşa Edirne'ye gitti": only what stands behind the title is the place
         var from = start
-        if (w[to].suffix.isNotEmpty() && PlaceNames.key(w[to].base) !in NEVER && PlaceNames.cueAfter(w[to].base, w[to].suffix) == null) while (from < to && PlaceNames.key(w[from].base) in NEVER) from++
+        if (w[to].suffix.isNotEmpty() && !never(w[to].base) && PlaceNames.cueAfter(w[to].base, w[to].suffix) == null) while (from < to && never(w[from].base)) from++
         if (to - from > 5) return
         var end = to
         var cue: PlaceNames.Cue? = if (to > from) PlaceNames.cueAfter(w[to].base, w[to].suffix) else null
@@ -145,7 +147,7 @@ class PlaceFinder(private val texts: List<String>) {
         if (from == to && cue == null && w[from].suffix.isEmpty() && !KnownPlaces.has(base)) FROM_THERE.find(w[from].folded)?.let { m ->
             if (w[from].folded in authors) return
             val stem = base.take(m.groupValues[1].length)
-            if (PlaceNames.key(base) in NEVER || PlaceNames.key(stem) in NEVER) return@let
+            if (never(base) || never(stem)) return@let
             if (stem.length >= 4 && PlaceNames.fold(stem) !in small && w[from].folded !in small) {
                 val key = PlaceNames.key(stem)
                 val x = found.getOrPut(key) { Candidate(key, stem, stem, null, "") }
@@ -221,8 +223,9 @@ class PlaceFinder(private val texts: List<String>) {
         private val BESIDE = stems("yakın civar çevre kıyı sahil dolay")
         private val SPEAK = stems("dedi diye sordu güldü gülümse söyle anlat başını cevap yanıt ekledi fısılda bağır omuz iç said asked laughed smiled nodded replied sigara")
         private val SAID = stems("dedi sordu güldü söyledi yanıtladı cevapladı ekledi fısıldadı said asked replied")
+        private val SIDES = set("batı doğu kuzey güney west east north south").map(PlaceNames::key).toSet()
         /** Words that are never a place by themselves: titles, peoples, offices, given names, the parts of a book. "Mustafa Paşa Camii" is not touched by this. */
-        private val NEVER = ("osmanlı türk türkler arap araplar rum rumlar ermeni yahudi müslüman müslümanlar hristiyan hıristiyan islam islâm moğol moğollar tatar tatarlar kürt acem frenk selçuklu memluk memlûk safevi safevî abbasi emevi kızılbaş celali celâli bektaşi mevlevi sünni şii yeniçeri yeniçeriler sipahi devşirme kapıkulu paşa çelebi bey ağa efendi hatun hanım sultan padişah şah şehzade halife vezir vezîr veziriazam vezîriâzam sadrazam şeyh şeyhülislam şeyhülislâm kadı kazasker defterdar nişancı beylerbeyi sancakbeyi subaşı valide kanuni kanunî harem enderun divan dîvân ocak sancak tımar timar vakıf medrese ulema ulemâ reaya reâyâ devlet devleti hükümet imparatorluk imparatorluğu krallık cumhuriyet meclis saray tarih tarihi önsöz giriş sonuç kaynakça bibliyografya dizin içindekiler cilt sayfa makale kitap kitabı ansiklopedi ansiklopedisi yayınları yayınevi basımevi matbaası üniversite arşiv arşivi kuran kur'an peygamber hazret hazreti mustafa mehmed mehmet ahmed ahmet süleyman selim murad murat osman orhan bayezid beyazid ibrahim mahmud mahmut abdülhamid abdülmecid abdülaziz ali hasan hüseyin ömer yusuf halil ismail ismâil musa isa davud davut yakub yakup iskender ferhad kemal hamza bekir ebubekir salih rüstem sokollu köprülü sinan evliya ayşe fatma zeynep emine hatice kösem hürrem nurbanu safiye turhan ottoman ottomans janissary janissaries sultan pasha empire islam muslim muslims christian christians introduction preface bibliography index").split(' ').map(PlaceNames::key).toSet()
+        private val NEVER = ("yunan yunanlar rus ruslar tümen tugay alay osmanlı türk türkler arap araplar rum rumlar ermeni yahudi müslüman müslümanlar hristiyan hıristiyan islam islâm moğol moğollar tatar tatarlar kürt acem frenk selçuklu memluk memlûk safevi safevî abbasi emevi kızılbaş celali celâli bektaşi mevlevi sünni şii yeniçeri yeniçeriler sipahi devşirme kapıkulu paşa çelebi bey ağa efendi hatun hanım sultan padişah şah şehzade halife vezir vezîr veziriazam vezîriâzam sadrazam şeyh şeyhülislam şeyhülislâm kadı kazasker defterdar nişancı beylerbeyi sancakbeyi subaşı valide kanuni kanunî harem enderun divan dîvân ocak sancak tımar timar vakıf medrese ulema ulemâ reaya reâyâ devlet devleti hükümet imparatorluk imparatorluğu krallık cumhuriyet meclis saray tarih tarihi önsöz giriş sonuç kaynakça bibliyografya dizin içindekiler cilt sayfa makale kitap kitabı ansiklopedi ansiklopedisi yayınları yayınevi basımevi matbaası üniversite arşiv arşivi kuran kur'an peygamber hazret hazreti mustafa mehmed mehmet ahmed ahmet süleyman selim murad murat osman orhan bayezid beyazid ibrahim mahmud mahmut abdülhamid abdülmecid abdülaziz ali hasan hüseyin ömer yusuf halil ismail ismâil musa isa davud davut yakub yakup iskender ferhad kemal hamza bekir ebubekir salih rüstem sokollu köprülü sinan evliya ayşe fatma zeynep emine hatice kösem hürrem nurbanu safiye turhan ottoman ottomans janissary janissaries sultan pasha empire islam muslim muslims christian christians introduction preface bibliography index").split(' ').map(PlaceNames::key).toSet()
         private val BODY = set("eli elleri elini gözleri gözlerini yüzü yüzünü yüzüne saçı saçları sesi annesi babası odası omzu omzuna kolu kolunu yanına yanında mektubu ablası kardeşi sevgilisi face hand hands eyes voice mother father room hair letter")
         private val TITLES = set("bay bayan mr mrs miss ms dr doktor profesör madam sayın yüzbaşı albay kral prens lord sir")
         private val TITLES_AFTER = set("bey hanım san kun chan sensei efendi paşa abi abla")

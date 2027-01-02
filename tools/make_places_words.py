@@ -18,7 +18,11 @@ out = {
     'known': joined(known[known.index('private val names'):known.index('.split')]),
 }
 for n in ('GO', 'LEAVE', 'BESIDE', 'SPEAK', 'SAID'): out[n] = re.search(r'val %s = stems\("([^"]+)"\)' % n, finder)[1]
-for n in ('BODY', 'TITLES', 'TITLES_AFTER'): out[n] = re.search(r'val %s = set\("([^"]+)"\)' % n, finder)[1]
+for n in ('SIDES', 'BODY', 'TITLES', 'TITLES_AFTER'): out[n] = re.search(r'val %s = set\("([^"]+)"\)' % n, finder)[1]
+for n in ('HEAD', 'OTHER', 'SOMEBODY', 'LAND'): out[n] = re.search(r'private val %s = Regex\("""(.+?)"""[,)]' % n, names)[1]
+resolver = open(K + 'PlaceResolver.kt', encoding='utf-8').read()
+out['SIGNS'] = re.search(r'val SIGNS = "([^"]+)"', resolver)[1]
+out['NATURAL'] = re.findall(r'PlaceKind\.(\w+)', re.search(r'val NATURAL = setOf\(([^\n]+)\)', resolver)[1])
 out['NEVER'] = re.search(r'val NEVER = \("([^"]+)"\)', finder)[1]
 for n in ('BEGINNINGS', 'STOP'):
     a = finder.index('val %s = set(' % n); out[n] = joined(finder[a:finder.index('")\n', a) + 1])

@@ -58,7 +58,8 @@ class PlaceResolver(
         }
         // Mozart, Beatles, Noel: known all over the world, and not for being a place
         open.removeAll { a -> a !in weak && a !in twins && notAPlace(a, anchors, homes) }
-        val local = open.filter { it in weak || it in twins || it.c.kind != null || it.c.place >= 1f && it.c.person < 0.5f }.sortedByDescending { it.c.mentions.size }
+        val local = open.filter { it in weak || it in twins || it.c.kind != null || it.c.place >= 2f && it.c.person < 0.5f && !seldom(it.c) && !isSign(it.c) &&
+            it.options.none { o -> !o.placed && o.id in it.exact && PlaceNames.isSomebody(o.about) } }.sortedByDescending { it.c.mentions.size }
         local.forEachIndexed { i, a ->
             check(); progress(wanted.size + i * (total - wanted.size) / max(1, local.size), total)
             val s = onStreet(a.c, anchors, homes)
@@ -188,21 +189,52 @@ class PlaceResolver(
 
     // ---------- choosing ----------
 
+    /** "TV", "MS", "CAF": signs that somewhere are the code of a country. */
+    private fun isSign(c: Candidate) = c.base.length <= 2 || c.base.length <= 4 && c.base.none { it.isLowerCase() } && PlaceNames.key(c.base) !in SIGNS
+
+    /**
+     * The map would rather miss a place than show one that is none. A bare name needs more than a village that is called so: the book has to speak
+     * of it as of a place, and the world must not know something else by it. None of this depends on a list of names, so it holds for any book.
+     */
+    private fun doubted(a: Asked, o: Option, evidence: Float, close: Double, near: Double): Boolean {
+        val c = a.c
+        val told = evidence >= 2f && close >= 3 || evidence >= 3f && o.fame >= 60 || evidence >= 1f && KnownPlaces.has(c.base)
+        // a square, a station or a street is called so after somebody; by the bare name that somebody is meant
+        if (o.kind !in NATURAL && !told) return true
+        if (o.kind == PlaceKind.COUNTRY || o.fame >= 150) return false
+        val others = a.options.filter { !it.placed && it.id in a.exact }
+        val other = others.maxOfOrNull { it.fame } ?: 0
+        val meant = told || evidence >= 1f && close >= 3
+        if (o.fame < 60 && !meant && others.any { it.fame >= o.fame && PlaceNames.isSomebody(it.about) }) return true
+        if (!meant && other > o.fame) return true
+        if (evidence <= 0f && close < 2 && other * 4 > o.fame) return true
+        // nothing in the book points there, neither the words around the name nor the other places
+        if (evidence <= 0f && near == 0.0 && o.fame < 120 && !KnownPlaces.has(c.base)) return true
+        return o.fame < 60 && seldom(c)
+    }
+    /** Named again and again, and hardly ever as a place. */
+    private fun seldom(c: Candidate) = ' ' !in c.base && c.mentions.size >= 5 && c.place < c.mentions.size * 0.25f
+
     private fun choose(a: Asked, anchors: List<Anchor>, homes: List<Anchor>): FoundPlace? {
         val c = a.c
         if (notAPlace(a, anchors, homes)) return null
         val cued = c.cueWord.isNotEmpty()
+        if (!cued && isSign(c)) return null
         // "Şimokita" may be known only as a peninsula, "Myogadani" only as a station; such a longer name counts when it lies where the text is
         val bases = (listOf(c.base) + if (turkishBook) PlaceNames.variants(c.base) else emptyList()).map(PlaceNames::key)
         val longer = if (cued) emptySet() else a.options.filter { o -> o.placed && o.id !in a.exact && o.names.any { n -> bases.any { PlaceNames.extends(PlaceNames.key(n), it) } } &&
             closeness(c, o.lat, o.lon, anchors, homes) >= 1.5 }.map { it.id }.toSet()
-        val ranked = a.options.filter { it.placed && shown(c, it) && (it.id in a.exact || it.id in longer) && (!cued || it.kind == PlaceKind.PLACE || fits(c.kind!!, it.kind)) }.map { o ->
+        val ranked = a.options.filter { it.placed && shown(c, it) && PlaceNames.isLand(it.about, it.kind) && (it.id in a.exact || it.id in longer) && (!cued || it.kind == PlaceKind.PLACE || fits(c.kind!!, it.kind)) }.map { o ->
             var s = FAME * ln(1.0 + o.fame) + closeness(c, o.lat, o.lon, anchors, homes) - if (o.id in longer) 2.0 else 0.0
             if (c.kind != null) s += if (fits(c.kind, o.kind)) 2.0 else -1.5
             // a bare name is the town or the district, seldom the station or the school that carries it
             else s += if (o.kind in GROUND) 1.0 else if (o.kind == PlaceKind.PLACE) -0.5 else 0.0
             o to s
-        }.sortedByDescending { it.second }
+        }.sortedByDescending { it.second }.let { r ->
+            // the Black Sea, not a quarter called "Karadeniz": what the whole world knows by a name is meant by it
+            val top = r.firstOrNull()?.first; val known = r.firstOrNull { it.first.fame >= 150 && it.first.kind in NATURAL && it.first.id in a.exact }
+            if (!cued && top != null && known != null && top.fame * 5 < known.first.fame) listOf(known) + (r - known) else r
+        }
         val (best, score) = ranked.firstOrNull() ?: return null
         val rival = ranked.firstOrNull { km(it.first.lat, it.first.lon, best.lat, best.lon) > 30 }
         val near = closeness(c, best.lat, best.lon, anchors, homes)
@@ -216,6 +248,7 @@ class PlaceResolver(
         if (!cued && evidence < 0.5f && best.fame < 40 && close < 2) return null
         // without a word in the text that speaks for a place, a by-name is not enough
         if (!cued && evidence < 0.5f && best.id !in longer && PlaceNames.key(best.name) != PlaceNames.key(c.base) && PlaceNames.variants(c.base).none { PlaceNames.key(it) == PlaceNames.key(best.name) }) return null
+        if (!cued && doubted(a, best, evidence, close, near)) return null
         // the name means somebody or something else to the world, and the book says nothing that points to a place (Racine, Brahms)
         if (!cued && evidence < 1f && near < 2 && a.options.any { !it.placed && it.id in a.exact && it.fame > best.fame }) return null
         val clear = rival == null || score - rival.second >= 1.2
@@ -241,7 +274,7 @@ class PlaceResolver(
             fun whole(o: Option) = o.names.any { n -> PlaceNames.key(n).let { it in same || it == PlaceNames.key(q) || words(it) == words(PlaceNames.key(c.name)) } }
             val best = list.filter { o ->
                 val part = c.kind != null && o.names.any { n -> same.any { (" ${PlaceNames.key(n)} ").contains(" $it ") } }
-                shown(c, o) && (whole(o) || part) && (if (c.kind == null) o.kind != PlaceKind.PLACE else fits(c.kind, o.kind))
+                shown(c, o) && (whole(o) || part) && (if (c.kind == null) o.kind in NATURAL && o.kind != PlaceKind.PLACE || o.kind == PlaceKind.STATION && PlaceNames.key(o.name) == PlaceNames.key(c.base) && c.place < 2f else fits(c.kind, o.kind))
             }.minByOrNull { km(it.lat, it.lon, beside.lat, beside.lon) } ?: continue
             val d = km(best.lat, best.lon, beside.lat, beside.lon)
             if (d < 25 && whole(best) && c.kind != null) return place(c, best, PlaceStatus.SURE)
@@ -284,6 +317,8 @@ class PlaceResolver(
         /** How much being known weighs against being close: Berlin stays in Germany even beside Boston, Cambridge does not stay in England. */
         private const val FAME = 1.6
         private val TOWNLY = setOf(PlaceKind.DISTRICT, PlaceKind.CITY, PlaceKind.STATION)
+        private val NATURAL = setOf(PlaceKind.CITY, PlaceKind.DISTRICT, PlaceKind.COUNTRY, PlaceKind.ISLAND, PlaceKind.MOUNTAIN, PlaceKind.WATER, PlaceKind.PLACE)
+        private val SIGNS = "ABD USA SSCB USSR KKTC BAE UAE KKTC NYC".split(' ').map(PlaceNames::key).toSet()
         private val GROUND = setOf(PlaceKind.CITY, PlaceKind.DISTRICT, PlaceKind.COUNTRY, PlaceKind.ISLAND)
         fun km(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double {
             val r = Math.PI / 180

@@ -124,6 +124,21 @@ object PlaceNames {
 
     /** Kind of a found place, from the one line that describes it (Wikidata, in English) or its OpenStreetMap tag. */
     fun kindOf(description: String): PlaceKind {
+        // "city in Cambridgeshire" is a city and no bridge: what stands before "in" or "of" says what it is, the rest only where
+        val head = HEAD.find(description)?.groupValues?.get(1).orEmpty()
+        val kind = if (head.isEmpty()) PlaceKind.PLACE else kindIn(head)
+        return if (kind != PlaceKind.PLACE) kind else kindIn(description)
+    }
+    private val HEAD = Regex("""^(.+?)(?: in | of | on | at | from | near | between | located |,|\(|:)""")
+    /** Words of a description that tell of something else than a spot on the earth, wherever its point may lie. */
+    private val OTHER = Regex("""\b(battle|war|campaign|siege|treaty|revolution|revolt|event|massacre|painting|sculpture|statue|film|novel|book|poem|album|song|band|series|newspaper|magazine|journal|language|dialect|languages|alphabet|script|company|firm|corporation|bank|brand|manufacturer|organi[sz]ation|agency|association|federation|confederation|party|union|broadcaster|broadcasting|network|body for|institution|parliament|ministry|court|police|headquarters|army|regiment|division|ship|brig|sloop|brig-sloop|frigate|submarine|championship|tournament|club|team|league|award|prize|declaration|document|law|caliphate|empire|dynasty|civili[sz]ation|culture|people|tribe|ethnic|religion|think tank|festival|exhibition|music hall|software|website|asteroid|crater|spacecraft|given name|family name|surname)\b""", RegexOption.IGNORE_CASE)
+    private val SOMEBODY = Regex("""\b(given name|first name|family name|surname|nickname|title|honorific|character|deity|god|goddess|prophet|saint|king|queen|emperor|sultan|prince|princess|politician|statesman|president|general|officer|writer|author|novelist|poet|playwright|philosopher|scientist|physicist|chemist|biologist|naturalist|mathematician|painter|artist|composer|musician|singer|actor|actress|director|footballer|player|historian|journalist|revolutionary|architect|engineer|physician|economist|explorer|lawyer|theologian)\b|\(\d{3,4}\s*[–-]|\bborn\b""", RegexOption.IGNORE_CASE)
+    private val LAND = Regex("""\b(continent|subcontinent|region|area|department|locality|place|land|mainland|possessions|desert|cape|plain|plateau|cave|islands|countries|country|county|territory|settlement|site|inlet|waterway|basin|coast|steppe|oasis)\b""", RegexOption.IGNORE_CASE)
+    private fun headOf(d: String) = HEAD.find(d)?.groupValues?.get(1) ?: d
+    /** A spot on the earth by its description; battles, paintings, languages and companies have a point as well. */
+    fun isLand(description: String, kind: PlaceKind) = !OTHER.containsMatchIn(headOf(description)) && (kind != PlaceKind.PLACE || LAND.containsMatchIn(description))
+    fun isSomebody(description: String) = SOMEBODY.containsMatchIn(description)
+    private fun kindIn(description: String): PlaceKind {
         val d = " " + description.lowercase() + " "
         fun has(vararg w: String) = w.any { it in d }
         return when {
@@ -136,13 +151,14 @@ object PlaceNames {
             has("museum", "theatre", "theater", "library", "cinema", "stadium", "gallery", "concert hall", "arts_centre") -> PlaceKind.CULTURE
             has("temple", "shrine", "church", "cathedral", "mosque", "monastery", "place_of_worship", "abbey") -> PlaceKind.WORSHIP
             has("store", "shop", "mall", "market") -> PlaceKind.SHOP
-            has("bridge", "tower", "castle", "palace", "cemetery", "square", "monument", "building", "port ", "harbour", "harbor") -> PlaceKind.LANDMARK
+            has("bridge", "tower", "castle", "palace", "cemetery", "square", "monument", "building", "harbour", "harbor") -> PlaceKind.LANDMARK
+            "port " in d && "city" !in d && "town" !in d -> PlaceKind.LANDMARK
             has("mountain", "volcano", " hill", " peak", "valley", "summit") -> PlaceKind.MOUNTAIN
             has("river", " lake", " sea ", " bay", "strait", "ocean", "stream", "canal", "beach", "gulf") -> PlaceKind.WATER
             has("park", "garden", "forest", "wood ") -> PlaceKind.PARK
             has("country", "sovereign state", "republic in", "nation ") -> PlaceKind.COUNTRY
             has("island", "archipelago", "peninsula") -> PlaceKind.ISLAND
-            has("ward", "neighborhood", "neighbourhood", "district", "quarter", "suburb", "borough", "quarter ") -> PlaceKind.DISTRICT
+            has("mahalle", "ward", "neighborhood", "neighbourhood", "district", "quarter", "suburb", "borough", "quarter ") -> PlaceKind.DISTRICT
             has("city", "town", "village", "capital", "municipality", "metropolis", "settlement", "hamlet", "prefecture", "province", "region", "state", "county", "commune") -> PlaceKind.CITY
             else -> PlaceKind.PLACE
         }
