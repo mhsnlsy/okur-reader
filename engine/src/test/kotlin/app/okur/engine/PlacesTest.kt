@@ -90,6 +90,28 @@ class PlacesTest {
         assertTrue("ordinary words are not looked up", find("Taştan bir duvar. Kancayı çekti. Baksana buraya.").all { it.isWord })
     }
 
+    /** A history book: titles, peoples, given names and authors are no places, whatever villages are called so. */
+    @Test fun historyBook() {
+        val c = find(*chapters(File(dir, "osmanli.txt")).toTypedArray()); val n = wanted(c).filter { w -> c.any { it.name == w && !it.isWord } }
+        for (x in listOf("Osmanlı", "Osman", "Yeniçeri", "Çelebi", "Kâtib Çelebi", "Kanunî", "Mustafa", "Paşa", "Sokollu Mehmed Paşa", "Harem", "DEVLET", "Uzunçarşı", "Uzunçarşılı", "Epçe", "Epçeli", "İnalcık")) assertFalse("$x in $n", x in n)
+        assertTrue(n.toString(), n.containsAll(listOf("İstanbul", "Topkapı Sarayı", "Aksaray", "Fatih", "Beyazıt", "Laleli", "Galata", "Üsküdar", "Edirne", "Bursa")))
+    }
+
+    /** "Aksaray" between Fatih and Beyazıt is the quarter; beside Konya it is the town. */
+    @Test fun theQuarterNotTheProvince() {
+        fun o(id: String, name: String, lat: Double, lon: Double, fame: Int, k: PlaceKind) = Option(id, name, listOf(name), lat, lon, "", fame, k)
+        val towns = listOf(o("1", "İstanbul", 41.01, 28.96, 250, PlaceKind.CITY), o("2", "Fatih", 41.017, 28.945, 50, PlaceKind.DISTRICT), o("3", "Beyazıt", 41.01, 28.964, 20, PlaceKind.DISTRICT), o("4", "Aksaray", 38.37, 34.03, 100, PlaceKind.CITY),
+            o("6", "Konya", 37.87, 32.48, 110, PlaceKind.CITY), o("7", "Nevşehir", 38.62, 34.71, 90, PlaceKind.CITY), o("8", "Topkapı Sarayı", 41.0115, 28.983, 90, PlaceKind.CULTURE))
+        val quarter = o("5", "Aksaray", 41.01, 28.95, 8, PlaceKind.DISTRICT); val street = quarter.copy(id = "osm:5", fame = 0)
+        fun source(l: List<Option>) = object : PlaceSource { override fun search(name: String, language: String, near: Pair<Double, Double>?) = l.filter { it.name == name } }
+        fun solve(t: String, wiki: List<Option>) = PlaceResolver(source(wiki), source(listOf(street)), true, starts(listOf(t))).resolve(find(t)).associateBy { it.name }
+        val city = "İstanbul'da gezdik. Fatih'ten Aksaray'a indik. Aksaray'da çarşı vardı, Aksaray kalabalıktı. Beyazıt'ta durduk. Topkapı Sarayı'na gittik."
+        assertEquals("both are known", 41.01, solve(city, towns + quarter)["Aksaray"]!!.lat!!, 0.01)
+        assertEquals("only the map knows the quarter", 41.01, solve(city, towns)["Aksaray"]!!.lat!!, 0.01)
+        assertEquals("a palace that is a museum today", 41.0115, solve(city, towns)["Topkapı Sarayı"]!!.lat!!, 0.001)
+        assertEquals(38.37, solve("Konya'da kaldık. Oradan Aksaray'a geçtik, Aksaray'da yedik. Nevşehir'e vardık.", towns + quarter)["Aksaray"]!!.lat!!, 0.01)
+    }
+
     /** A little world: two towns share a name, and the one near the others is meant. */
     @Test fun surroundingsDecide() {
         fun o(id: String, name: String, lat: Double, lon: Double, fame: Int, k: PlaceKind = PlaceKind.CITY) = Option(id, name, listOf(name), lat, lon, "", fame, k)
@@ -165,10 +187,10 @@ class PlacesTest {
     }
 
     /** With PLACES_LIVE=1: the sample story against the real services. The numbers go to the log. */
-    @Test fun live() { assumeTrue(System.getenv("PLACES_LIVE") == "1"); live("tr"); live("en") }
+    @Test fun live() { assumeTrue(System.getenv("PLACES_LIVE") == "1"); live("tr"); live("en"); live("osmanli") }
     private fun live(language: String) {
         val texts = chapters(File(dir, "$language.txt"))
-        val r = PlaceResolver(Wikidata(fetch(340)), Fallback(Photon(fetch(600)), Nominatim(fetch(1200))), language == "tr", starts(texts))
+        val r = PlaceResolver(Wikidata(fetch(340)), Fallback(Photon(fetch(600)), Nominatim(fetch(1200))), language != "en", starts(texts))
         val found = r.resolve(PlaceFinder(texts).find())
         var right = 0; var wrong = 0; var missed = 0; val used = HashSet<String>()
         for (line in File(dir, "$language.gold.tsv").readLines()) {

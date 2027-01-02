@@ -18,6 +18,12 @@ jobs:
           ./gradlew :engine:test --tests '*PlacesTest*' -i > out.txt 2>&1 || STATUS=1
           grep -E "PLACE |FAILED|BUILD|AssertionError|^e:" out.txt
           exit ${STATUS:-0}
+      - name: Ask for the answers the reference still lacks
+        if: always()
+        env: { PLACES_RECORD: '1' }
+        run: |
+          ./gradlew :engine:test --tests '*PlacesTest.reference' -q > rec.txt 2>&1 || tail -20 rec.txt
+          git diff --quiet samples/places/answers.json || { echo "ANSWERS-BEGIN"; git diff -U0 samples/places/answers.json | gzip | base64 -w 400; echo "ANSWERS-END"; }
 
   mac-map:
     # the map screen of the Mac app with the real map behind it, on Linux
@@ -29,7 +35,7 @@ jobs:
         with: { node-version: 22 }
       - run: cd desktop && npm ci --no-audit --no-fund
       - run: |
-          cd desktop && OKUR_DATA=/tmp/okurM OKUR_SCRIPT=$PWD/test/ui-map.js timeout 200 xvfb-run -a npx electron . --no-sandbox --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist > /tmp/ui.log 2>&1 || true
+          cd desktop && OKUR_LANG=tr OKUR_DATA=/tmp/okurM OKUR_SCRIPT=$PWD/test/ui-map.js timeout 200 xvfb-run -a npx electron . --no-sandbox --use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist > /tmp/ui.log 2>&1 || true
           cat /tmp/ui-map.txt || tail -40 /tmp/ui.log
           mkdir shots && pip install --quiet --break-system-packages pillow && for f in /tmp/shots-map/*.png; do python3 -c "import sys;from PIL import Image;i=Image.open(sys.argv[1]).convert('RGB');i.thumbnail((1000,800));i.save(sys.argv[2],quality=60)" "$f" "shots/$(basename "${f%.png}").jpg"; done
           tar czf shots.tgz shots && echo "SHOTS-BEGIN" && base64 -w 400 shots.tgz && echo "SHOTS-END"

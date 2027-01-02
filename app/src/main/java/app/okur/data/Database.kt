@@ -124,9 +124,9 @@ interface LibraryDao {
     @Query("DELETE FROM places WHERE bookId = :id AND user = 0 AND hidden = 0") suspend fun clearFoundPlaces(id: Long)
     /** New results of a search; what the reader changed or removed stays as it is. */
     @Transaction suspend fun replaceFoundPlaces(id: Long, list: List<BookPlace>) {
-        val old = placesNow(id); val mine = old.filter { it.user || it.hidden }.map { it.key }.toSet(); val at = old.associate { it.key to it.at }
+        val old = placesNow(id); val mine = old.filter { it.user || it.hidden }.map { it.key }.toSet(); val before = old.associateBy { it.key }
         clearFoundPlaces(id)
-        list.filter { it.key !in mine }.forEach { insert(it.copy(at = at[it.key] ?: 0)) }
+        list.filter { it.key !in mine }.forEach { insert(it.copy(id = before[it.key]?.id ?: 0, at = before[it.key]?.at ?: 0)) }
     }
     @Query("SELECT * FROM place_scans WHERE bookId = :id") fun placeScan(id: Long): Flow<PlaceScan?>
     @Query("SELECT * FROM place_scans WHERE bookId = :id") suspend fun placeScanNow(id: Long): PlaceScan?

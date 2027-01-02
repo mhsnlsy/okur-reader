@@ -19,6 +19,7 @@ out = {
 }
 for n in ('GO', 'LEAVE', 'BESIDE', 'SPEAK', 'SAID'): out[n] = re.search(r'val %s = stems\("([^"]+)"\)' % n, finder)[1]
 for n in ('BODY', 'TITLES', 'TITLES_AFTER'): out[n] = re.search(r'val %s = set\("([^"]+)"\)' % n, finder)[1]
+out['NEVER'] = re.search(r'val NEVER = \("([^"]+)"\)', finder)[1]
 for n in ('BEGINNINGS', 'STOP'):
     a = finder.index('val %s = set(' % n); out[n] = joined(finder[a:finder.index('")\n', a) + 1])
 out['JOIN'] = ' '.join(re.findall(r'"(\w+)"', re.search(r'val JOIN = setOf\(([^)]+)\)', finder)[1]))

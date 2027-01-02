@@ -80,20 +80,23 @@ class BookPlaces(private val app: OkurApp) {
             val resolver = PlaceResolver(
                 answers.over("wd", Wikidata(http(350))), answers.over("osm", Fallback(Photon(http(700)), Nominatim(http(1200)))), turkishBook, index.starts,
                 progress = { done, total -> _running.value = Running(book.id, if (total == 0) 0f else done.toFloat() / total) }, stopped = { !context.isActive },
+                partly = { list -> if (list.isNotEmpty()) kotlinx.coroutines.runBlocking { dao.replaceFoundPlaces(book.id, rows(book, index, list)) } },
             )
             val found = try { runInterruptible { resolver.resolve(PlaceFinder(index.texts).find()) } } catch (e: InterruptedException) { throw CancellationException() }
             val offline = resolver.unanswered > 0
-            dao.replaceFoundPlaces(book.id, found.map { p ->
-                val m = p.mentions[0]
-                BookPlace(bookId = book.id, key = p.key, name = p.name, kind = p.kind.name, lat = p.lat, lon = p.lon, status = p.status.name, about = p.about,
-                    mentions = p.mentions.joinToString(";") { "${it.chapter}:${it.start}" }, sentence = Sentences.around(index.texts[m.chapter], m.start, m.end))
-            })
+            dao.replaceFoundPlaces(book.id, rows(book, index, found))
             if (!offline) answers.delete()
             return if (offline) "offline" else "done"
         } finally {
             answers.save()
             thread.priority = priority
         }
+    }
+
+    private fun rows(book: Book, index: TextIndex, found: List<FoundPlace>) = found.map { p ->
+        val m = p.mentions[0]
+        BookPlace(bookId = book.id, key = p.key, name = p.name, kind = p.kind.name, lat = p.lat, lon = p.lon, status = p.status.name, about = p.about,
+            mentions = p.mentions.joinToString(";") { "${it.chapter}:${it.start}" }, sentence = Sentences.around(index.texts[m.chapter], m.start, m.end))
     }
 
     /** Answers already given for a book, so that a search that was interrupted does not ask again. Gone once the search is complete. */
@@ -191,13 +194,13 @@ class BookPlaces(private val app: OkurApp) {
         return Fetch { url ->
             val wait = last + pause - System.currentTimeMillis()
             if (wait > 0) Thread.sleep(wait)
+            last = System.currentTimeMillis()   // one question at a time, and no more than one per pause
             for (attempt in 0..1) {
                 val c = URL(url).openConnection() as HttpURLConnection
                 try {
                     c.connectTimeout = 12_000; c.readTimeout = 20_000
                     c.setRequestProperty("User-Agent", AGENT); c.setRequestProperty("Accept-Encoding", "gzip")
                     val code = c.responseCode
-                    last = System.currentTimeMillis()
                     if (code == 200) {
                         val raw = c.inputStream.use { it.readBytes() }
                         return@Fetch (if (c.contentEncoding == "gzip") java.util.zip.GZIPInputStream(raw.inputStream()).readBytes() else raw).toString(Charsets.UTF_8)
@@ -213,7 +216,7 @@ class BookPlaces(private val app: OkurApp) {
 
     companion object {
         /** Raised when the finder improves enough to search every book again; the reader's own changes stay. */
-        const val VERSION = 4
+        const val VERSION = 5
         private val AGENT = "PapyrioReader/${BuildConfig.VERSION_NAME} (Android; https://github.com/mhsnlsy/okur-reader)"
     }
 }
