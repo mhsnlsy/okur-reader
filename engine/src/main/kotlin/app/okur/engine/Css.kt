@@ -33,6 +33,9 @@ object Css {
             append(":root{--mr-mt:${s.marginTop}px;--mr-mb:${s.marginBottom}px;--mr-ml:${s.marginLeft}px;--mr-mr:${s.marginRight}px;}\n")
             val image = if (s.theme == Theme.IMAGE && !backgroundUrl.isNullOrEmpty()) "background-image:url(\"$backgroundUrl\") !important;background-size:cover !important;background-position:center !important;" else ""
             append("html{background-color:$bg !important;$image}\n")
+            // words of the other language: one blue for light paper, one for dark
+            val light = bg.drop(1).take(6).chunked(2).map { it.toInt(16) }.let { (r, g, b) -> r * 3 + g * 6 + b > 1275 }
+            append("#mr-view #mr-flow [data-pd]{color:${if (light) "#0B57B0" else "#9CCBFF"} !important;}\n")
             append("body{background:transparent !important;color:$fg !important;}\n")
 
             append("$root{font-family:${family(s.fontFamily)}$i;font-size:${s.fontSize}px$i;line-height:${s.lineSpacing}$i;")

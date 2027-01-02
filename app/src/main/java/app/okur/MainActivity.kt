@@ -101,10 +101,11 @@ class MainActivity : ComponentActivity() {
                     "settings" -> GlobalSettingsScreen(app, onBack = ::back)
                     "goodreads" -> GoodreadsScreen(app, onBack = ::back, onWeb = { open("goodreadsweb") })
                     "goodreadsweb" -> GoodreadsWebScreen(app, onBack = ::back)
+                    "words" -> WordsScreen(app, onBack = ::back)
                     "vocab" -> VocabScreen(app, onBack = ::back)
                     else -> LibraryScreen(app, current, onOpen = { open("reader/$it") }, onDetails = { open("detail/$it") },
                         onStats = { open("stats") }, onSettings = { open("settings") }, onGoodreads = { lifecycleScope.launch { open(if (app.prefs.goodreads.first().userId.isEmpty()) "goodreadsweb" else "goodreads") } },
-                        onGoodreadsLogin = { open("goodreadsweb") }, onVocab = { open("vocab") })
+                        onGoodreadsLogin = { open("goodreadsweb") }, onVocab = { open("vocab") }, onWords = { open("words") })
                 }
             }
         } }

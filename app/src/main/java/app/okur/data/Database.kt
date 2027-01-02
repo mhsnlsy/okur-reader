@@ -40,6 +40,8 @@ data class Book(
     val visited: String = "",
     /** The end of what has been read, "chapter:offset"; the map of the book shows nothing beyond it. */
     @ColumnInfo(defaultValue = "") val reach: String = "",
+    /** How words of another language are mixed in ([app.okur.engine.weave.WeavePlan] as JSON); "" for the plain text. Places stay those of the plain text either way. */
+    @ColumnInfo(defaultValue = "") val weave: String = "",
 )
 
 private const val BOOK = "bookId"
@@ -117,6 +119,11 @@ interface LibraryDao {
     @Query("UPDATE books SET visited = :visited WHERE id = :id") suspend fun setVisited(id: Long, visited: String)
 
     @Query("UPDATE books SET reach = :reach WHERE id = :id") suspend fun setReach(id: Long, reach: String)
+    @Query("UPDATE books SET weave = :weave WHERE id = :id") suspend fun setWeave(id: Long, weave: String)
+    @Query("SELECT * FROM words ORDER BY lastAt DESC") fun words(): Flow<List<Word>>
+    @Query("SELECT * FROM words WHERE id = :id") suspend fun word(id: String): Word?
+    @Query("SELECT * FROM words WHERE target = :target") suspend fun wordsIn(target: String): List<Word>
+    @Upsert suspend fun save(w: Word)
     @Query("SELECT * FROM places WHERE bookId = :id") fun places(id: Long): Flow<List<BookPlace>>
     @Query("SELECT * FROM places WHERE bookId = :id") suspend fun placesNow(id: Long): List<BookPlace>
     @Insert suspend fun insert(p: BookPlace): Long
@@ -181,6 +188,10 @@ data class VocabEntry(
     val bookId: Long, val bookTitle: String, val createdAt: Long, val lastAt: Long, val count: Int = 1,
 )
 
+/** A word of the built-in list the reader has met in a mixed book. [id] is "language|entry"; [right] counts right answers in a row when practising. */
+@Entity(tableName = "words")
+data class Word(@PrimaryKey val id: String, val target: String, val entry: String, val seen: Int = 0, val taps: Int = 0, val right: Int = 0, val known: Boolean = false, val firstAt: Long, val lastAt: Long)
+
 /** A book of the user's public Goodreads shelves (RSS). Kept apart from the local library: nothing here is a file of the app. */
 @Entity(tableName = "goodreads_books")
 data class GoodreadsBook(
@@ -200,8 +211,8 @@ fun app.okur.engine.GoodreadsRss.Stored.entity(now: Long) = item.let {
 
 /** Schema changes need a Migration here; exported schemas are kept in app/schemas. */
 @Database(
-    entities = [Book::class, Bookmark::class, Highlight::class, ReadingHistory::class, BookSettings::class, ThemeProfile::class, Shelf::class, BookShelf::class, GoodreadsBook::class, VocabEntry::class, BookPlace::class, PlaceScan::class],
-    version = 6, exportSchema = true, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5), AutoMigration(5, 6)],
+    entities = [Book::class, Bookmark::class, Highlight::class, ReadingHistory::class, BookSettings::class, ThemeProfile::class, Shelf::class, BookShelf::class, GoodreadsBook::class, VocabEntry::class, BookPlace::class, PlaceScan::class, Word::class],
+    version = 7, exportSchema = true, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5), AutoMigration(5, 6), AutoMigration(6, 7)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): LibraryDao

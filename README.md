@@ -23,6 +23,14 @@ Depo → Settings → Secrets and variables → Actions içine: `OKUR_KEYSTORE_B
 ## Çevrimdışı sözlükler (1.14.0)
 İngilizce→Türkçe/İngilizce/İspanyolca/Çince/Fransızca/Almanca ve İspanyolca→İngilizce sözlükleri uygulamanın içinde. Android: Ayarlar ▸ Çevrimdışı sözlük (ve Çevir penceresinde); Mac: Ayarlar ▸ Çevrimdışı sözlük. Kaynaklar ve lisanslar `assets/dict/LICENSE-*.txt`; dosyalar `tools/make_dicts.py` ile üretilir (Wiktionary verisi CC BY-SA 4.0, WordNet, FreeDict GPL).
 
+## Dil karışımı (Android, 1.26.0)
+Türkçe ya da İngilizce bir kitabın kelimeleri okudukça İspanyolcaya (Türkçe kitapta İngilizceye de) döner. Kitap açıkken alt paneldeki ⋮ ▸ "Kitaba başka dil karıştır". PDF'te yoktur. Her şey telefonda olur, internete bir şey sorulmaz.
+- Motor `engine/.../weave`: `Lexicon` 1.600 kelimelik listeyi ve çekimleri, `Weaver` hangi kelimenin nerede değişeceğini, `WovenBook` değişmiş kitabı verir. Aynı `WeavePlan` hep aynı metni üretir; plan `books.weave` sütunundadır.
+- **Veritabanına ve eşitlemeye her zaman kitabın asıl konumu yazılır.** Ekrandaki konum `ReaderController.toPage` / `toBook` ile çevrilir. Karışımı açmak, değiştirmek ya da kapatmak bu yüzden yer imlerini, notları, haritayı ve öbür cihazları etkilemez. Yeni bir konum kaydeden kod da `toBook` kullanmalıdır.
+- Karışım açıldığı sayfadan başlar (`WeavePlan.start`). Sesli okuma, karışık cümleyi yazarın yazdığı gibi okur.
+- Kelime listesi `tools/make_words.py` ile `tools/words/` dosyalarından üretilir (`pip install wordfreq`; sıklık verisi CC BY-SA 4.0).
+- Mac ve iPhone'da henüz yok; o cihazlar kitabı karışımsız gösterir.
+
 ## Kitabın haritası (Android, Mac, iPhone; EPUB)
 Kitapta geçen yerler `engine/.../places` içinde bulunur ve ekrana bağlı değildir. `PlaceFinder` adları metinden telefonda ayıklar, `PlaceResolver` konumları seçer, `PlaceSources` yalnızca yer adını Wikidata'ya, orada yoksa OpenStreetMap'e (Photon, yanıt vermezse Nominatim) sorar. Harita sayfası `app/src/main/assets/map` (MapLibre, OpenFreeMap) `reader.js` gibi ortaktır.
 - Harita şehir, semt, mahalle, sokak, istasyon, park ve doğal yerleri gösterir. Kafe, otel, mağaza, okul, hastane, müze ve ibadet yeri aranmaz (`PlaceKind.isVenue`).

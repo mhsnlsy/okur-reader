@@ -198,7 +198,7 @@ fun ContentsSheet(app: OkurApp, controller: ReaderController, bookmarks: List<Bo
             1 -> LazyColumn(Modifier.fillMaxSize()) {
                 if (bookmarks.isEmpty()) item { Text(tr("Henüz yer imi yok.", "No bookmarks yet.", "Todavía no hay marcadores."), Modifier.padding(24.dp)) }
                 items(bookmarks, key = { it.id }) { b ->
-                    ListItem({ Text(b.title, maxLines = 2) }, Modifier.clickable { go(b.location) }.testTag("bookmarkItem"),
+                    ListItem({ Text(b.title, maxLines = 2) }, Modifier.clickable { go(controller.toPage(b.location)) }.testTag("bookmarkItem"),
                         supportingContent = { Text(formatDate(b.createdAt)) },
                         trailingContent = { IconButton({ app.scope.launch { app.db.dao().delete(b) } }) { Icon(Icons.Default.Delete, tr("Yer imini sil", "Delete bookmark", "Eliminar marcador")) } })
                 }
@@ -207,7 +207,7 @@ fun ContentsSheet(app: OkurApp, controller: ReaderController, bookmarks: List<Bo
                 if (highlights.isEmpty()) item { Text(tr("Metne uzun basıp seçerek vurgu ve not ekleyebilirsin.", "Press and hold text to select it, then highlight it or add a note.", "Mantén pulsado el texto para seleccionarlo y después resáltalo o añade una nota."), Modifier.padding(24.dp)) }
                 items(highlights, key = { it.id }) { h ->
                     ListItem({ Text(h.selectedText, maxLines = 3) }, Modifier.clickable {
-                        val p = h.location.split(':'); go("${p[0]}:${if (controller is PdfController) 0 else p[1]}")
+                        val p = controller.toPage(h.location).split(':'); go("${p[0]}:${if (controller is PdfController) 0 else p[1]}")
                     },
                         supportingContent = { if (h.note.isNotEmpty()) Text(h.note) },
                         leadingContent = { Box(Modifier.size(16.dp).clip(CircleShape).background(hexColor(h.color))) },

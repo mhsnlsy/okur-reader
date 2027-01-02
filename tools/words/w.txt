@@ -1,0 +1,140 @@
+çok iyi;very good;muy bien;
+çok teşekkürler;many thanks;muchas gracias;
+teşekkürler;thanks;gracias;
+iyi akşamlar;good evening;buenas tardes;
+iyi günler;good day;buenos días;
+afiyet olsun;enjoy your meal;buen provecho;
+özür dilerim;I'm sorry;lo siento;
+affedersiniz;excuse me;perdone;
+affedersin;excuse me;perdona;
+hoş geldiniz;welcome;bienvenidos;
+hoş geldin;welcome;bienvenido;
+görüşürüz;see you;hasta luego;
+tamam;all right;de acuerdo;
+peki;all right;está bien;^
+tabii/tabii ki;of course;claro;
+nasılsın;how are you;cómo estás;
+nasılsınız;how are you;cómo está usted;
+nasıl;how;cómo;-e
+ne zaman;when;cuándo;-e
+kim;who;quién;-e
+hangi;which;qué;-e
+bu yüzden/bu nedenle;therefore;por eso;
+örneğin/mesela;for example;por ejemplo;
+yani;that is;es decir;
+ayrıca/üstelik;besides;además;
+ama yine de/yine de;nevertheless;sin embargo;
+aslında;in fact;en realidad;
+nihayet/sonunda;finally;por fin;
+genellikle/çoğunlukla;usually;normalmente;
+sık sık;often;a menudo;
+ara sıra/arada bir;from time to time;de vez en cuando;
+nadiren;rarely;raras veces;
+neredeyse/hemen hemen;almost;casi;
+tam olarak;exactly;exactamente;
+kesinlikle;absolutely;absolutamente;
+muhtemelen;probably;probablemente;
+galiba/sanırım;I think;creo que;
+elbette ki;of course;desde luego;
+mutlaka;without fail;sin falta;
+özellikle;especially;sobre todo;
+en azından/hiç olmazsa;at least;al menos;
+aşağı yukarı/yaklaşık;approximately;más o menos;
+dışarıda/dışarda;outside;fuera;-e
+içeride/içerde;inside;dentro;-e
+yukarıda;upstairs;arriba;
+aşağıda;downstairs;abajo;
+uzakta/uzaklarda;far away;lejos;-e
+yakında;soon;pronto;
+her yerde/her yer;everywhere;en todas partes;
+hiçbir yerde;nowhere;en ninguna parte;
+bir yerde;somewhere;en algún lugar;
+evde;at home;en casa;
+birazdan;in a while;dentro de poco;
+az önce/demin;just now;hace un momento;
+henüz;not yet;todavía no;-e
+artık;now;ya;-e
+önce;first;primero;^-e
+ilk önce/öncelikle;first of all;ante todo;
+bundan sonra;from now on;a partir de ahora;
+o zaman;then;entonces;
+o sırada/o anda;at that moment;en ese momento;
+bu sırada/bu arada;meanwhile;mientras tanto;
+bir gün;one day;un día;
+bütün gün;all day;todo el día;
+bütün gece;all night;toda la noche;
+her gün;every day;todos los días;
+her gece;every night;todas las noches;
+her sabah;every morning;todas las mañanas;
+ertesi gün;the next day;al día siguiente;
+ertesi sabah;the next morning;a la mañana siguiente;
+dün gece;last night;anoche;
+geçen yıl/geçen sene;last year;el año pasado;
+geçen hafta;last week;la semana pasada;
+gelecek hafta/haftaya;next week;la semana que viene;
+gelecek yıl;next year;el año que viene;
+öğleden sonra;in the afternoon;por la tarde;
+sabahleyin;in the morning;por la mañana;
+geceleyin;at night;por la noche;
+bir kez/bir kere/bir defa;once;una vez;-e
+iki kez/iki kere;twice;dos veces;
+birkaç kez/birkaç kere;several times;varias veces;
+ilk kez/ilk defa;for the first time;por primera vez;
+son kez/son defa;for the last time;por última vez;
+birçok/pek çok;many;muchos;-e
+birkaç;some;algunos;-e
+çok fazla;too much;demasiado;
+daha fazla;more;más;-e
+daha az;less;menos;-e
+yeterince;enough;suficiente;-e
+hepsi;all of them;todos;-e
+her ikisi/ikisi de;both;los dos;-e
+kimse;nobody;nadie;-e
+başka bir şey;something else;otra cosa;
+böyle/böylece;thus;así;-e
+öyleyse;in that case;en ese caso;
+aksine/tersine;on the contrary;al contrario;
+ne yazık ki/maalesef;unfortunately;por desgracia;
+neyse ki/çok şükür;fortunately;por suerte;
+acaba;I wonder;me pregunto si;
+gerçi;although;aunque;^
+eğer;if;si;-e
+sanki;as if;como si;
+tek başına/yalnız başına;on his own;a solas;-e
+yavaş yavaş;little by little;poco a poco;
+sessizce;silently;en silencio;
+çabucak/hızla;quickly;rápidamente;
+dikkatle/dikkatlice;carefully;con cuidado;
+kolayca;easily;fácilmente;
+tamamen/bütünüyle;completely;completamente;
+aynı zamanda;at the same time;al mismo tiempo;
+bir an;for a moment;por un momento;
+uzun süre/uzun zaman;for a long time;durante mucho tiempo;
+kısa süre sonra/az sonra;shortly afterwards;poco después;
+yıllar sonra;years later;años después;-e
+yıllar önce;years ago;hace años;-e
+uzun zaman önce;long ago;hace mucho tiempo;-e
+ne oldu;what happened;qué pasó;
+ne var;what is it;qué hay;
+bilmem;who knows;quién sabe;
+ben de;me too;yo también;
+sen de;you too;tú también;
+dolayısıyla;consequently;por lo tanto;
+kısacası;in short;en resumen;
+genel olarak;in general;en general;
+bazı;some;algunos;-e
+doğal olarak;naturally;naturalmente;
+açıkçası;frankly;francamente;
+ne güzel;how lovely;qué bonito;
+bravo/aferin;well done;muy bien hecho;
+imdat;help;socorro;^-e
+dikkat et;watch out;cuidado;
+on bir;eleven;once;n
+on iki;twelve;doce;n
+on beş;fifteen;quince;n
+otuz;thirty;treinta;n
+kırk;forty;cuarenta;nf
+elli;fifty;cincuenta;nf
+yüz;a hundred;cien;-enf
+bin;a thousand;mil;-enf
+milyon;a million;un millón de;n

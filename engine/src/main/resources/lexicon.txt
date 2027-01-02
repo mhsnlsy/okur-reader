@@ -1,0 +1,1602 @@
+# Written by tools/make_words.py, the most useful word first. kind;Turkish;English;Spanish;gender or flags
+# Order from wordfreq (CC BY-SA 4.0).
+W;ve;and;y;
+W;hayır;no;no;p
+W;ama/fakat/ancak;but;pero;^
+W;ben;I;yo;-e
+W;veya/ya da;or;o;
+W;daha fazla;more;más;-e
+W;eğer;if;si;-e
+V;sahip olmak;have;tener;
+W;artık;now;ya;-e
+W;iki;two;dos;n
+N;yıl;year;año;m
+N;gün;day;día;m
+W;sadece/yalnızca;only;solo;
+W;sonra;then;después;^
+W;her şey;everything;todo;
+W;çünkü;because;porque;
+W;şimdi;now;ahora;
+V;yapmak;do;hacer;l
+W;hangi;which;qué;-e
+W;nasıl;how;cómo;-e
+N;şey;thing;cosa;f
+W;hepsi;all of them;todos;-e
+V;gitmek;go;ir;
+W;her zaman/daima;always;siempre;
+W;biz;we;nosotros;-e
+W;herkes;everyone/everybody;todos;
+W;sen;you;tú;-e
+N;devlet;state;estado;m
+N;dünya;world;mundo;m
+W;o zaman;then;entonces;
+N;yer;place;lugar;m
+N;insan;person/people;persona;f
+N;kişi;person/people;persona;f
+N;adam;man/men;hombre;m
+W;bazı;some;algunos;-e
+W;böyle/böylece;thus;así;-e
+N;hayat;life/lives;vida;f
+A;başka;other;otro;
+W;hiçbir şey;nothing;nada;
+W;burada;here;aquí;
+W;asla;never;nunca;
+N;iş;job;trabajo;m
+V;görmek;see;ver;
+A;iyi;good;bueno;
+N;doğu~;east;este;m
+W;önce;first;primero;^-e
+A;yeni;new;nuevo;
+W;üç;three;tres;n
+W;birkaç;some;algunos;-e
+W;birisi/biri;someone/somebody;alguien;^
+W;teşekkürler;thanks;gracias;
+N;ev;house;casa;f
+W;daha az;less;menos;-e
+N;halk;people/people;pueblo;m
+W;bugün;today;hoy;
+W;birçok/pek çok;many;muchos;-e
+V;demek/söylemek;say;decir;
+W;kim;who;quién;-e
+V;istemek;want;querer;
+W;evet;yes;sí;
+V;bilmek;know;saber;
+N;gece;night;noche;f
+N;hak:hakk;right;derecho;m
+A;aynı;same;mismo;
+N;saat;hour;hora;f
+N;ülke;country;país;m
+N;an~;moment;momento;m
+N;parti;party;partido;m
+N;hafta;week;semana;f
+W;teşekkür ederim;thank you;gracias;
+N;grup:grub;group;grupo;m
+N;şehir:şehr;city;ciudad;f
+N;oyun;game;juego;m
+N;su;water;agua;F
+N;sorun;problem;problema;m
+N;el~;hand;mano;f
+N;kadın;woman/women;mujer;f
+N;para;money;dinero;m
+A;ilk;first;primero;
+N;tür;kind;tipo;m
+N;dava;case;caso;m
+N;takım;team;equipo;m
+N;aile;family;familia;f
+N;çocuk;child/children;niño;m
+A;büyük;big;grande;
+V;çalışmak;work;trabajar;
+N;isim:ism;name;nombre;m
+N;hükümet;government;gobierno;m
+W;neredeyse/hemen hemen;almost;casi;
+N;arkadaş;friend;amigo;m
+W;çok fazla;too much;demasiado;
+V;vermek;give;dar;l
+N;neden~;reason;razón;f
+W;orada;there;allí;-e
+N;hava durumu~;weather;tiempo;m
+N;başkan;president;presidente;m
+W;kimse;nobody;nadie;-e
+V;yemek;eat;comer;
+N;maç;match;partido;m
+V;düşünmek;think;pensar;
+V;tanımak;know;conocer;
+N;aşk;love;amor;m
+N;savaş;war;guerra;f
+N;yardım;help;ayuda;f
+N;kitap;book;libro;m
+N;sistem;system;sistema;m
+N;bilgi;information;información;f
+A;son;last;último;
+W;hiç kimse;nobody/no one;nadie;
+W;dört;four;cuatro;n
+N;sabah~;morning;mañana;f
+N;okul;school;escuela;f
+N;şirket;company;empresa;f
+N;nokta;point;punto;m
+N;haber;news/news;noticia;f
+N;tanrı;god;dios;m
+N;alan~;area;área;F
+V;götürmek;take;llevar;l
+W;ayrıca/üstelik;besides;además;
+N;anne;mother;madre;f
+N;baba;father;padre;m
+N;sayı;number;número;m
+N;soru;question;pregunta;f
+N;ölüm;death;muerte;f
+N;kız;girl;chica;f
+V;ihtiyaç duymak;need;necesitar;
+N;numara;number;número;m
+N;eğitim;education;educación;f
+W;birlikte/beraber;together;juntos;
+N;dost;friend;amigo;m
+N;destek:desteğ;support;apoyo;m
+V;almak;take;tomar;l
+V;bulmak;find;encontrar;l
+V;çıkmak;go out;salir;l
+W;tabii/tabii ki;of course;claro;
+N;fikir:fikr;idea;idea;f
+N;yol;road;camino;m
+N;ay~;month;mes;m
+W;yarın;tomorrow;mañana;
+W;beş;five;cinco;n
+W;hâlâ;still;todavía;-e
+N;kelime;word;palabra;f
+W;nerede;where;dónde;-e
+A;önemli;important;importante;
+A;genel;general;general;
+N;kanun;law;ley;f
+V;kullanmak;use;usar;
+N;örnek:örneğ;example;ejemplo;m
+W;gerçi;although;aunque;^
+N;müzik;music;música;f
+N;taraf;side;lado;m
+N;saniye;second;segundo;m
+N;değişiklik;change;cambio;m
+N;konu;subject;tema;m
+N;biçim;form;forma;f
+N;hikâye;story;historia;f
+N;sağlık;health;salud;f
+N;film;film;película;f
+N;adım;step;paso;m
+V;koymak;put;poner;l
+V;gelmek;come;venir;l
+N;göz;eye;ojo;m
+V;inanmak;believe;creer;
+N;akşam~;evening;tarde;f
+N;merkez;centre;centro;m
+N;güvenlik;security;seguridad;f
+V;hissetmek;feel;sentir;
+V;anlatmak;tell;contar;l
+N;cevap;answer;respuesta;f
+N;yemek~;food;comida;f
+N;dakika;minute;minuto;m
+N;kafa;head;cabeza;f
+N;durum;situation;situación;f
+N;dikkat;attention;atención;f
+N;üniversite;university;universidad;f
+A;uzun;long;largo;
+N;yaş~;age;edad;f
+N;proje;project;proyecto;m
+N;temmuz~;July;julio;m
+N;toprak;earth;tierra;f
+N;evlat:evlad;son;hijo;m
+V;giymek;put on;ponerse;
+N;toplam~;total;total;m
+A;farklı;different;diferente;
+A;yüksek;high;alto;
+N;sanat;art;arte;m
+V;inmek;go down;bajar;
+N;sonuç;result;resultado;m
+W;belki;maybe/perhaps;quizás;
+N;polis;police officer;policía;m
+W;bin;a thousand;mil;-enf
+N;ihtiyaç:ihtiyac;need;necesidad;f
+N;anlaşma;agreement;acuerdo;m
+N;sokak;street;calle;f
+A;gerçek;real;real;
+N;çizgi;line;línea;f
+V;yardım etmek;help;ayudar;
+N;hareket;movement;movimiento;m
+W;dışarıda/dışarda;outside;fuera;-e
+N;ışık;light;luz;f
+N;şekil:şekl;shape;forma;f
+V;binmek;get on;subir;
+N;kültür;culture;cultura;f
+A;ikinci;second;segundo;
+N;sebep:sebeb;cause;causa;f
+N;vücut:vücud;body;cuerpo;m
+N;güney~;south;sur;m
+V;aramak;look for;buscar;
+N;kasaba;town;pueblo;m
+W;ne zaman;when;cuándo;-e
+N;toplum;society;sociedad;f
+N;üye;member;miembro;m
+V;yaşamak;live;vivir;
+A;ulusal;national;nacional;
+N;kuzey~;north;norte;m
+N;kalp:kalb;heart;corazón;m
+N;eylül~;September;septiembre;m
+A;orta;average;medio;
+N;beden;body;cuerpo;m
+N;oğul:oğl;son;hijo;m
+V;değişmek;change;cambiar;
+V;değiştirmek;change;cambiar;
+N;fark;difference;diferencia;f
+N;barış;peace;paz;f
+V;oynamak;play;jugar;
+V;bakmak;look;mirar;
+N;gelişme;development;desarrollo;m
+N;mesaj;message;mensaje;m
+N;oy;vote;voto;m
+A;küçük;small;pequeño;
+V;çağırmak;call;llamar;
+N;kral;king;rey;m
+A;sosyal;social;social;
+N;deniz;sea;mar;m
+N;şarkı;song;canción;f
+N;ağustos~;August;agosto;m
+V;bırakmak;leave;dejar;l
+A;eski;old;viejo;
+N;politika;politics/politics;política;f
+N;seviye;level;nivel;m
+V;geçmek;pass;pasar;l
+N;internet;internet;internet;m
+W;içeride/içerde;inside;dentro;-e
+N;plan;plan;plan;m
+N;süreç:sürec;process;proceso;m
+N;bilim;science;ciencia;f
+N;karar;decision;decisión;f
+N;yaz~;summer;verano;m
+N;düzen;order;orden;m
+N;ilişki;relationship;relación;f
+N;kapı;door;puerta;f
+W;on;ten;diez;n
+N;uzay;space;espacio;m
+V;ummak;hope;esperar;
+V;umut etmek;hope;esperar;
+A;emin;sure;seguro;
+N;altın;gold;oro;m
+N;kan;blood;sangre;f
+N;bölge;region;región;f
+W;tam olarak;exactly;exactamente;
+W;merhaba;hello;hola;
+V;çıkarmak;take out;sacar;l
+N;ateş;fire;fuego;m
+N;enerji;energy;energía;f
+N;liste;list;lista;f
+N;makale;article;artículo;m
+N;adalet;justice;justicia;f
+W;yakında;soon;pronto;
+W;dün;yesterday;ayer;
+A;özel;special;especial;
+V;başlamak;start;empezar;
+V;bitmek;end;acabar;
+V;göstermek;show;mostrar;l
+N;cephe;front;frente;m
+N;güneş;sun;sol;m
+N;futbol;football;fútbol;m
+N;sayfa;page;página;f
+N;rol;role;papel;m
+N;satır;line;línea;f
+N;hayal;dream;sueño;m
+V;kalmak;stay;quedarse;l
+V;sevmek;love;amar;
+V;evlenmek;get married;casarse;
+N;program;programme;programa;m
+N;yiyecek~;food;comida;f
+N;fiyat;price;precio;m
+N;ilgi;interest;interés;m
+V;beklemek;wait;esperar;
+N;ziyaret;visit;visita;f
+V;karşılaşmak;meet;encontrarse;
+W;dikkat et;watch out;cuidado;
+N;korku;fear;miedo;m
+A;kötü;bad;malo;
+V;okumak;read;leer;
+N;rapor;report;informe;m
+V;takip etmek;follow;seguir;
+V;kazanmak;win;ganar;
+W;yeterince;enough;suficiente;-e
+W;tamamen/bütünüyle;completely;completamente;
+N;başarı;success;éxito;m
+A;siyasi;political;político;
+N;akıl:akl;mind;mente;f
+A;mümkün;possible;posible;
+A;uluslararası;international;internacional;
+N;köpek;dog;perro;m
+N;yıldız;star;estrella;f
+N;öğrenci;student;estudiante;m
+N;araba;car;coche;m
+N;etki;effect;efecto;m
+N;saldırı;attack;ataque;m
+N;şans;luck;suerte;f
+N;zarar;damage;daño;m
+N;mücadele;struggle;lucha;f
+N;bina;building;edificio;m
+N;umut:umud;hope;esperanza;f
+V;sormak;ask;preguntar;
+N;düşünce;thought;pensamiento;m
+A;güçlü;strong;fuerte;
+W;muhtemelen;probably;probablemente;
+N;ürün;product;producto;m
+N;bakış;look;mirada;f
+N;ekonomi;economy;economía;f
+N;banka;bank;banco;m
+V;anlamak;understand;entender;
+N;ayak;foot/feet;pie;m
+N;ordu;army;ejército;m
+N;sanayi;industry;industria;f
+N;metin:metn;text;texto;m
+V;yaratmak;create;crear;
+N;dil~;language;idioma;m
+N;müdür;director;director;m
+N;teknoloji;technology;tecnología;f
+N;kilise;church;iglesia;f
+N;aralık ayı~;December;diciembre;m
+A;genç;young;joven/jóvenes;
+N;doktor;doctor;médico;m
+A;doğru;true;verdadero;
+A;beyaz;white;blanco;
+A;özgür;free;libre;
+N;fırsat;opportunity;oportunidad;f
+N;seçim;election;elección;f
+A;kolay;easy;fácil;
+N;bebek;baby;bebé;m
+N;park!;park;parque;m
+N;yarış;race;carrera;f
+N;saygı;respect;respeto;m
+N;uyku;sleep;sueño;m
+N;pazar günü~;Sunday;domingo;m
+N;ocak ayı~;January;enero;m
+V;tanışmak;meet;conocerse;
+N;ticaret;trade;comercio;m
+N;zarf;envelope;sobre;m
+V;konuşmak;speak;hablar;
+N;karakter;character;personaje;m
+N;spor;sport;deporte;m
+N;silah;weapon;arma;F
+N;özgürlük;freedom;libertad;f
+N;ofis;office;oficina;f
+N;surat;face;cara;f
+N;güven;trust;confianza;f
+V;denemek;try;intentar;
+N;derece;degree;grado;m
+V;dönmek;return;volver;
+N;ağırlık;weight;peso;m
+A;zor;difficult;difícil;
+N;ada;island;isla;f
+V;ödemek;pay;pagar;
+V;hatırlamak;remember;recordar;
+N;şüphe;doubt;duda;f
+A;mutlu;happy;feliz/felices;
+A;toplumsal;social;social;
+N;deneyim;experience;experiencia;f
+N;amaç;purpose;objetivo;m
+N;miktar;amount;cantidad;f
+N;rüya;dream;sueño;m
+A;ana;main;principal;
+N;meydan;square;plaza;f
+N;yüzyıl;century;siglo;m
+N;topluluk;community;comunidad;f
+N;millet;nation;nación;f
+N;hediye;present;regalo;m
+N;öğretmen;teacher;maestro;m
+N;kamera;camera;cámara;f
+N;radyo;radio;radio;f
+A;alçak;low;bajo;
+V;açmak;open;abrir;l
+N;başkent;capital;capital;f
+N;mahkeme;court;tribunal;m
+N;mektup;letter;carta;f
+W;uzakta/uzaklarda;far away;lejos;-e
+A;siyah;black;negro;
+N;yalan;lie;mentira;f
+N;resim:resm;picture;cuadro;m
+N;vergi;tax;impuesto;m
+N;tarla;field;campo;m
+N;oda;room;habitación;f
+N;yolculuk;journey;viaje;m
+W;sekiz;eight;ocho;n
+V;saymak;count;contar;
+N;anı;memory;recuerdo;m
+N;nehir:nehr;river;río;m
+N;taş;stone;piedra;f
+N;usta;master;maestro;m
+N;suç;crime;delito;m
+A;güvenli;safe;seguro;
+V;kalkmak;get up;levantarse;
+N;yön;direction;dirección;f
+N;cuma~;Friday;viernes/viernes;m
+N;duygu;feeling;sentimiento;m
+N;adres;address;dirección;f
+N;telefon;telephone;teléfono;m
+V;satın almak;buy;comprar;
+N;ruh;soul;alma;F
+N;bayram;holiday;fiesta;f
+N;şef;chief;jefe;m
+N;savunma;defence;defensa;f
+V;katılmak;take part;participar;
+N;eş~;partner;pareja;f
+N;ağrı;pain;dolor;m
+N;oğlan;boy;chico;m
+N;yatak;bed;cama;f
+N;ödül;prize;premio;m
+W;dün gece;last night;anoche;
+N;televizyon;television;televisión;f
+A;kişisel;personal;personal;
+N;bölüm;chapter;capítulo;m
+N;at~;horse;caballo;m
+N;kanıt;proof;prueba;f
+N;başlık;title;título;m
+N;bitki;plant;planta;f
+N;saç;hair;pelo;m
+N;sahne;scene;escena;f
+V;açılmak;open;abrirse;
+A;açık;open;abierto;
+A;tam;complete;completo;
+N;gümüş;silver;plata;f
+N;hata;mistake;error;m
+N;risk;risk;riesgo;m
+N;kanal;channel;canal;m
+N;tedavi;treatment;tratamiento;m
+N;kat~;floor;piso;m
+N;sırt;back;espalda;f
+V;taşımak;carry;llevar;
+W;sanki;as if;como si;
+N;kahve;coffee;café;m
+N;doğa;nature;naturaleza;f
+A;yerel;local;local;
+N;sanatçı;artist;artista;m
+N;karı~;wife/wives;esposa;f
+W;genellikle/çoğunlukla;usually;normalmente;
+N;otel;hotel;hotel;m
+N;masa;table;mesa;f
+A;ölü;dead;muerto;
+N;zihin:zihn;mind;mente;f
+N;dilek:dileğ;wish;deseo;m
+N;çözüm;solution;solución;f
+N;kavga;fight;pelea;f
+N;toplantı;meeting;reunión;f
+N;zafer;victory;victoria;f
+N;hedef;goal;meta;f
+A;hızlı;fast;rápido;
+N;hastane;hospital;hospital;m
+N;batı~;west;oeste;m
+A;dolu;full;lleno;
+N;ifade;expression;expresión;f
+N;renk;colour;color;m
+N;kâğıt;paper;papel;m
+N;öykü;story;cuento;m
+N;kural;rule;regla;f
+N;istek:isteğ;wish;deseo;m
+N;apartman;building;edificio;m
+N;evlilik;marriage;matrimonio;m
+V;kaybetmek;lose;perder;
+N;kurban;victim;víctima;f
+A;günlük;daily;diario;
+W;kesinlikle;absolutely;absolutamente;
+N;cumartesi~;Saturday;sábado;m
+A;kısa;short;corto;
+N;çaba;effort;esfuerzo;m
+N;mevsim;season;estación;f
+W;ne var;what is it;qué hay;
+A;ciddi;serious;serio;
+N;kart;card;tarjeta;f
+N;gol;goal;gol;m
+N;artış;increase;aumento;m
+N;ağız:ağz;mouth;boca;f
+N;hatıra;memory;recuerdo;m
+N;düşman;enemy;enemigo;m
+V;ölmek;die;morir;
+N;kutu;box;caja;f
+A;İngiliz;English;inglés/ingleses;
+N;eyalet;province;provincia;f
+V;yazmak;write;escribir;
+V;merak etmek;wonder;preguntarse;
+A;canlı;alive;vivo;
+N;yabancı;stranger;extraño;m
+N;asker;soldier;soldado;m
+N;patron;boss;jefe;m
+N;sınır;border;frontera;f
+N;gül~;rose;rosa;f
+V;savaşmak;fight;luchar;
+N;liman;port;puerto;m
+N;şarap;wine;vino;m
+N;işaret;sign;señal;f
+N;nefret;hatred;odio;m
+N;zemin;floor;suelo;m
+N;araç:arac;vehicle;vehículo;m
+N;mesafe;distance;distancia;f
+V;koşmak;run;correr;
+W;ben de;me too;yo también;
+N;harf;letter;letra;f
+N;din~;religion;religión;f
+N;doğum;birth;nacimiento;m
+N;cesaret;courage;valor;m
+N;hız;speed;velocidad;f
+W;neden/niçin/niye;why;por qué;
+N;gemi;ship;barco;m
+N;olay;event;suceso;m
+N;kaza;accident;accidente;m
+N;pazartesi~;Monday;lunes;m
+W;yani;that is;es decir;
+N;beyin:beyn;brain;cerebro;m
+N;kış;winter;invierno;m
+V;getirmek;bring;traer;l
+A;güzel;beautiful;hermoso;
+W;dokuz;nine;nueve;n
+A;ekonomik;economic;económico;
+A;bütün;whole;entero;
+N;avukat;lawyer;abogado;m
+A;kırmızı;red;rojo;
+N;vatandaş;citizen;ciudadano;m
+A;sert;hard;duro;
+V;kapamak;close;cerrar;l
+V;kapatmak;close;cerrar;l
+N;doğum günü~;birthday;cumpleaños/cumpleaños;m
+N;kardeş;sibling;hermano;m
+N;kedi;cat;gato;m
+N;büyüme;growth;crecimiento;m
+A;mükemmel;perfect;perfecto;
+N;hayvan;animal;animal;m
+W;çabucak/hızla;quickly;rápidamente;
+A;gerekli;necessary;necesario;
+N;boy~;height;altura;f
+N;top;ball;pelota;f
+N;kıyı;coast;costa;f
+N;yangın;fire;incendio;m
+V;yürümek;walk;caminar;
+N;tren;train;tren;m
+N;fayda;benefit;beneficio;m
+N;gazete;newspaper;periódico;m
+N;gençlik;youth;juventud;f
+N;yağmur;rain;lluvia;f
+N;ilaç;medicine;medicina;f
+N;ameliyat;operation;operación;f
+N;sır:sırr;secret;secreto;m
+N;gazeteci;journalist;periodista;m
+N;makine;machine;máquina;f
+N;komisyon;commission;comisión;f
+N;dergi;magazine;revista;f
+N;deri;skin;piel;f
+N;yöntem;method;método;m
+N;ekran;screen;pantalla;f
+N;rüzgâr/rüzgar;wind;viento;m
+N;belge;document;documento;m
+V;kesmek;cut;cortar;l
+N;kaptan;captain;capitán;m
+N;havalimanı~;airport;aeropuerto;m
+N;bank!;bench;banco;m
+N;uçak;plane;avión;m
+A;deli;crazy;loco;
+N;sahil;beach;playa;f
+N;devrim;revolution;revolución;f
+V;dinlemek;listen;escuchar;
+N;metro;underground;metro;m
+N;tatil;holiday;vacaciones/vacaciones;f
+V;ayrılmak;leave;marcharse;
+N;kol;arm;brazo;m
+N;dosya;file;archivo;m
+V;düşmek;fall;caer;l
+N;daire~;flat;piso;m
+V;vazgeçmek;give up;renunciar;
+N;kaya;rock;roca;f
+V;öğrenmek;learn;aprender;
+N;dans;dance;baile;m
+N;tiyatro;theatre;teatro;m
+N;orman;forest;bosque;m
+N;hanımefendi;lady;señora;f
+A;normal;normal;normal;
+N;hafıza;memory;memoria;f
+N;sinema;cinema;cine;m
+N;konuşma;conversation;conversación;f
+N;boyut;size;tamaño;m
+N;gökyüzü~;sky;cielo;m
+N;güzellik;beauty;belleza;f
+V;izin vermek;allow;permitir;
+N;ücret;fee;pago;m
+N;arzu;desire;deseo;m
+V;bitirmek;finish;terminar;
+N;köprü;bridge;puente;m
+N;müşteri;customer;cliente;m
+N;petrol;oil;petróleo;m
+A;yeşil;green;verde;
+N;kraliçe;queen;reina;f
+N;ısı;heat;calor;m
+W;bir gün;one day;un día;
+A;zengin;rich;rico;
+N;fotoğraf;photograph;fotografía;f
+N;roman;novel;novela;f
+N;sorumluluk;responsibility;responsabilidad;f
+N;bayrak;flag;bandera;f
+N;bekleyiş;wait;espera;f
+N;ekmek;bread;pan;m
+W;yüz;a hundred;cien;-enf
+V;durmak;stop;detenerse;d
+N;tehlike;danger;peligro;m
+N;anlam;meaning;significado;m
+V;geri dönmek;return;regresar;
+V;öldürmek;kill;matar;
+V;paylaşmak;share;compartir;
+A;ilginç;interesting;interesante;
+N;motor;engine;motor;m
+N;dağ;mountain;montaña;f
+V;artırmak;increase;aumentar;
+N;sürpriz;surprise;sorpresa;f
+N;görev;duty;deber;m
+V;cevap vermek;answer;responder;
+V;kapanmak;close;cerrarse;
+W;çok iyi;very good;muy bien;
+A;Amerikan;American;americano;
+N;yumurta;egg;huevo;m
+N;alev;flame;llama;f
+N;süt;milk;leche;f
+N;genç kız~;young woman;muchacha;f
+N;borç:borc;debt;deuda;f
+N;eşya;object;objeto;m
+N;gelin;bride;novia;f
+V;göndermek;send;enviar;
+N;oyuncu;actor;actor;m
+N;kahraman;hero/heroes;héroe;m
+N;bomba;bomb;bomba;f
+V;duymak;hear;oír;
+V;işitmek;hear;oír;
+N;alet;tool;herramienta;f
+A;erken;early;temprano;
+N;tepki;reaction;reacción;f
+N;banyo;bathroom;baño;m
+N;imza;signature;firma;f
+V;ziyaret etmek;visit;visitar;
+N;ajan;agent;agente;m
+N;cümle;sentence;frase;f
+N;hâkim;judge;juez;m
+N;elbise;dress;vestido;m
+N;anahtar;key;llave;f
+N;hastalık;illness;enfermedad;f
+N;düğün;wedding;boda;f
+N;trafik;traffic;tráfico;m
+V;girmek;enter;entrar;l
+N;istasyon;station;estación;f
+N;şaka;joke;broma;f
+N;dükkân/dükkan;shop;tienda;f
+N;yağ;oil;aceite;m
+V;oturmak;sit down;sentarse;d
+V;ulaşmak;arrive;llegar;
+V;emretmek;order;ordenar;
+N;ağaç;tree;árbol;m
+V;beğenmek;like;apreciar;
+N;havaalanı~;airport;aeropuerto;m
+A;resmî;official;oficial;
+N;harita;map;mapa;m
+N;selam;greeting;saludo;m
+N;kütüphane;library;biblioteca;f
+V;var olmak;exist;existir;
+N;parmak;finger;dedo;m
+N;zevk;pleasure;placer;m
+N;nesne;object;objeto;m
+N;kader;fate;destino;m
+N;yetişkin;adult;adulto;m
+W;yukarıda;upstairs;arriba;
+N;mahalle;neighbourhood;barrio;m
+N;demir;iron;hierro;m
+V;kurtarmak;save;salvar;
+V;doğmak;be born;nacer;
+N;konser;concert;concierto;m
+N;duvar;wall;pared;f
+V;teşekkür etmek;thank;agradecer;
+V;nefret etmek;hate;odiar;
+V;devam etmek;continue;continuar;
+N;buz;ice;hielo;m
+V;kırmak;break;romper;
+A;mavi;blue;azul;
+V;fark etmek;notice;notar;
+V;yüzmek;swim;nadar;
+A;bağımsız;independent;independiente;
+W;on iki;twelve;doce;n
+A;fakir/yoksul;poor;pobre;
+N;yargıç;judge;juez;m
+N;ahşap:ahşab;wood;madera;f
+W;kolayca;easily;fácilmente;
+V;izlemek;watch;observar;
+N;prens;prince;príncipe;m
+V;unutmak;forget;olvidar;
+N;çeşit:çeşid;variety;variedad;f
+N;salon;living room;salón;m
+N;gezegen;planet;planeta;m
+N;perşembe~;Thursday;jueves/jueves;m
+N;pencere;window;ventana;f
+A;gizli;secret;secreto;
+A;tatlı;sweet;dulce;
+N;müze;museum;museo;m
+N;kıyafet;outfit;ropa/ropas;f
+N;salı~;Tuesday;martes/martes;m
+N;zincir;chain;cadena;f
+N;köy;village;aldea;f
+N;krallık;kingdom;reino;m
+N;saray;palace;palacio;m
+N;tablo;painting;cuadro;m
+N;memur;clerk;empleado;m
+N;sıcaklık;temperature;temperatura;f
+V;görünmek;appear;aparecer;
+N;metal;metal;metal;m
+N;misafir;guest;invitado;m
+V;uyumak;sleep;dormir;
+A;ünlü;famous;famoso;
+N;sessizlik;silence;silencio;m
+N;olasılık;possibility;posibilidad;f
+A;sıcak;hot;caliente;
+N;gurur;pride;orgullo;m
+A;zavallı;poor;pobre;
+A;üçüncü;third;tercero;
+V;dövüşmek;fight;pelear;
+V;yaklaşmak;approach;acercarse;
+N;bilim insanı~;scientist;científico;m
+N;cehennem;hell;infierno;m
+N;iklim;climate;clima;m
+A;yasal;legal;legal;
+N;dalga;wave;ola;f
+N;kar~;snow;nieve;f
+N;tuvalet;toilet;baño;m
+N;boyun:boyn;neck;cuello;m
+W;aşağıda;downstairs;abajo;
+A;yanlış;wrong;equivocado;
+N;elektrik:elektriğ;electricity;electricidad;f
+N;yürüyüş;walk;paseo;m
+V;buluşmak;meet;reunirse;
+N;şeker;sugar;azúcar;m
+N;mutfak;kitchen;cocina;f
+N;köşe;corner;esquina;f
+N;sevgili;lover;amante;m
+A;sevgili;dear;querido;
+A;basit;simple;sencillo;
+N;bira;beer;cerveza;f
+N;şiir;poem;poema;m
+A;kocaman;huge;enorme;
+V;dokunmak;touch;tocar;
+N;manzara;view;paisaje;m
+A;İspanyol;Spanish;español/españoles;
+A;soğuk;cold;frío;
+W;bir kez/bir kere/bir defa;once;una vez;-e
+N;tanık;witness;testigo;m
+N;tartışma;argument;discusión;f
+N;aslan;lion;león;m
+N;parça;piece;trozo;m
+V;açıklamak;explain;explicar;
+N;göl;lake;lago;m
+V;seçmek;choose;elegir;
+V;satmak;sell;vender;
+N;çarşamba~;Wednesday;miércoles/miércoles;m
+A;benzersiz;unique;único;
+V;karar vermek;decide;decidir;
+A;Fransız;French;francés/franceses;
+N;çay;tea;té;m
+N;bardak;glass;vaso;m
+N;bilgisayar;computer;ordenador;m
+N;evren;universe;universo;m
+N;açlık;hunger;hambre;F
+N;mutluluk;happiness;felicidad;f
+V;kırılmak;break;romperse;
+N;sınav;exam;examen/exámenes;m
+N;bacak;leg;pierna;f
+N;göğüs:göğs;chest;pecho;m
+V;kurmak;build;construir;l
+N;balık;fish/fish;pez;m
+N;ders;lesson;lección;f
+W;bütün gün;all day;todo el día;
+N;yetenek:yeteneğ;talent;talento;m
+W;biraz;a little;un poco;-e
+N;sohbet;chat;charla;f
+N;akşam yemeği~;dinner;cena;f
+W;yirmi;twenty;veinte;n
+N;davranış;behaviour;comportamiento;m
+W;hemen;immediately;enseguida;
+V;basmak;press;pisar;l
+A;kültürel;cultural;cultural;
+N;kule;tower;torre;f
+N;avantaj;advantage;ventaja;f
+N;ceza;punishment;castigo;m
+A;sıradan;ordinary;común;
+W;on bir;eleven;once;n
+A;yakın;nearby;cercano;
+N;içki;drink;bebida;f
+N;çiçek;flower;flor;f
+N;takım elbise~;suit;traje;m
+N;içecek~;drink;bebida;f
+N;şair;poet;poeta;m
+N;işçi;worker;trabajador;m
+N;bahçe;garden;jardín;m
+N;cep:ceb;pocket;bolsillo;m
+N;amca;uncle;tío;m
+N;yaprak;leaf/leaves;hoja;f
+N;kale;castle;castillo;m
+N;kanat:kanad;wing;ala;F
+N;reklam;advertisement;anuncio;m
+N;masal;tale;cuento;m
+V;kabul etmek;accept;aceptar;
+N;sandalye;chair;silla;f
+N;uç~;tip;punta;f
+N;meyve;fruit;fruta;f
+N;tuz;salt;sal;f
+N;melek:meleğ;angel;ángel;m
+N;yıldırım;lightning;rayo;m
+N;kahvaltı;breakfast;desayuno;m
+N;bedel;cost;coste;m
+V;dinlenmek;rest;descansar;
+V;yükselmek;rise;subir;
+V;üretmek;produce;producir;
+N;restoran;restaurant;restaurante;m
+N;hapishane;prison;prisión;f
+N;kum;sand;arena;f
+A;modern;modern;moderno;
+N;komşu;neighbour;vecino;m
+N;paket;package;paquete;m
+N;otobüs;bus;autobús;m
+A;Rus;Russian;ruso;
+V;tutmak;hold;sostener;l
+N;fırtına;storm;tormenta;f
+W;hoş geldin;welcome;bienvenido;
+N;özür:özr;apology;disculpa;f
+N;yayın;broadcast;emisión;f
+V;sanmak;suppose;suponer;
+N;bilet;ticket;billete;m
+N;utanç:utanc;shame;vergüenza;f
+V;rüya görmek;dream;soñar;
+N;pilot;pilot;piloto;m
+N;mal~;goods/goods;mercancía;f
+N;endişe;worry;preocupación;f
+N;tavuk;chicken;pollo;m
+N;ilkbahar;spring;primavera;f
+N;rehber;guide;guía;m
+N;kare;square;cuadrado;m
+N;yolcu;passenger;pasajero;m
+V;vurmak;hit;golpear;l
+W;ara sıra/arada bir;from time to time;de vez en cuando;
+A;askerî;military;militar;
+V;saldırmak;attack;atacar;
+N;dua;prayer;oración;f
+N;yara;wound;herida;f
+V;seyahat etmek;travel;viajar;
+N;prenses;princess;princesa;f
+A;kapalı;closed;cerrado;
+N;mühendis;engineer;ingeniero;m
+V;atmak;throw;tirar;l
+N;daire şekli~;circle;círculo;m
+N;bekçi;guard;guardia;m
+N;ödev;homework/homework;tarea;f
+N;huzur;calm;calma;f
+N;merak;curiosity;curiosidad;f
+N;kalabalık;crowd;multitud;f
+N;büyü~;magic;magia;f
+A;derin;deep;profundo;
+V;cevaplamak;answer;contestar;
+N;cihaz;device;aparato;m
+N;dostluk;friendship;amistad;f
+N;maaş;salary;sueldo;m
+W;galiba/sanırım;I think;creo que;
+A;hasta;sick;enfermo;
+W;gerçekten;really;de verdad;
+N;kuş;bird;pájaro;m
+W;her ikisi/ikisi de;both;los dos;-e
+N;ayakkabı;shoe;zapato;m
+W;peki;all right;está bien;^
+W;yine/tekrar;again;otra vez;
+A;garip/tuhaf;strange;raro;
+N;fabrika;factory;fábrica;f
+N;sevgi;affection;cariño;m
+N;gürültü;noise;ruido;m
+N;kamp;camp;campamento;m
+V;birleşmek;unite;unirse;
+N;sevinç:sevinc;joy;alegría;f
+N;şeytan;devil;diablo;m
+N;huy;character;carácter/caracteres;m
+V;büyümek;grow;crecer;
+N;vadi;valley;valle;m
+N;macera;adventure;aventura;f
+V;giyinmek;get dressed;vestirse;
+V;hayal etmek;imagine;imaginar;
+W;sen de;you too;tú también;
+N;zekâ;intelligence;inteligencia;f
+V;ilgilenmek;be interested;interesarse;
+N;yoksulluk;poverty;pobreza;f
+A;inanılmaz;incredible;increíble;
+V;kontrol etmek;check;comprobar;
+N;kuyu;well;pozo;m
+A;antik;ancient;antiguo;
+W;doğal olarak;naturally;naturalmente;
+N;çikolata;chocolate;chocolate;m
+N;gölge;shadow;sombra;f
+N;peynir;cheese;queso;m
+N;diş;tooth/teeth;diente;m
+V;kanıtlamak;prove;demostrar;
+A;karanlık;dark;oscuro;
+N;çizim;drawing;dibujo;m
+N;kemik;bone;hueso;m
+V;doldurmak;fill;llenar;
+V;gülmek;laugh;reír;
+N;gelenek:geleneğ;tradition;tradición;f
+N;çocukluk;childhood;infancia;f
+N;efsane;legend;leyenda;f
+N;duman;smoke;humo;m
+N;bulut;cloud;nube;f
+V;temizlemek;clean;limpiar;
+A;bilimsel;scientific;científico;
+N;dal;branch;rama;f
+N;kılıç;sword;espada;f
+N;neşe;joy;alegría;f
+A;Alman;German;alemán/alemanes;
+N;nefes;breath;aliento;m
+A;boş;empty;vacío;
+N;inanç:inanc;belief;creencia;f
+W;her gün;every day;todos los días;
+W;az önce/demin;just now;hace un momento;
+N;toz;dust;polvo;m
+N;imparatorluk;empire;imperio;m
+N;eşitlik;equality;igualdad;f
+V;söndürmek;put out;apagar;
+V;harcamak;spend;gastar;
+N;kurt:kurd;wolf/wolves;lobo;m
+N;yüzük;ring;anillo;m
+A;geleneksel;traditional;tradicional;
+N;elma;apple;manzana;f
+W;on beş;fifteen;quince;n
+N;kulak;ear;oreja;f
+W;özellikle;especially;sobre todo;
+W;ilk önce/öncelikle;first of all;ante todo;
+N;koku;smell;olor;m
+N;dede;grandfather;abuelo;m
+N;şişe;bottle;botella;f
+A;ağır;heavy;pesado;
+W;evde;at home;en casa;
+N;duyuru;announcement;anuncio;m
+A;harika;wonderful;maravilloso;
+N;günah;sin;pecado;m
+N;tabak;plate;plato;m
+A;akıllı;clever;listo;
+A;yaşlı;old;anciano;
+N;kuyruk~;tail;cola;f
+N;ayna;mirror;espejo;m
+A;geniş;wide;ancho;
+N;koşul;condition;condición;f
+N;virüs;virus;virus/virus;m
+N;denge;balance;equilibrio;m
+N;portakal;orange;naranja;f
+V;korumak;protect;proteger;
+N;kenar;edge;borde;m
+W;hoş geldiniz;welcome;bienvenidos;
+N;davet;invitation;invitación;f
+W;genel olarak;in general;en general;
+W;otuz;thirty;treinta;n
+N;gülümseme;smile;sonrisa;f
+N;plastik:plastiğ;plastic;plástico;m
+N;taç;crown;corona;f
+A;üzgün;sad;triste;
+N;katil;murderer;asesino;m
+W;bu yüzden/bu nedenle;therefore;por eso;
+V;önermek;suggest;proponer;
+V;yakmak;light;encender;l
+N;beyefendi;gentleman/gentlemen;caballero;m
+A;sahte;fake;falso;
+N;şoför;driver;conductor;m
+A;tehlikeli;dangerous;peligroso;
+A;evli;married;casado;
+W;ilk kez/ilk defa;for the first time;por primera vez;
+A;imkânsız;impossible;imposible;
+A;yavaş;slow;lento;
+N;kök;root;raíz;f
+A;temiz;clean;limpio;
+N;alışkanlık;habit;costumbre;f
+N;tavan;ceiling;techo;m
+N;bağ;bond;lazo;m
+N;savaşçı;warrior;guerrero;m
+A;komik;funny;gracioso;
+A;düz;flat;plano;
+N;öpücük;kiss;beso;m
+N;başarısızlık;failure;fracaso;m
+N;mahkûm;prisoner;preso;m
+N;cadde;avenue;avenida;f
+N;tören;ceremony;ceremonia;f
+A;korkunç;terrible;terrible;
+N;omuz;shoulder;hombro;m
+A;zeki;intelligent;inteligente;
+V;uzaklaşmak;move away;alejarse;
+N;heyecan;excitement;emoción;f
+A;aptal;stupid;tonto;
+A;sakin;calm;tranquilo;
+N;ipucu~;clue;pista;f
+N;esir;prisoner;prisionero;m
+N;burun:burn;nose;nariz;f
+N;okyanus;ocean;océano;m
+V;uçmak;fly;volar;
+W;tamam;all right;de acuerdo;
+N;fıkra;joke;chiste;m
+N;tekerlek:tekerleğ;wheel;rueda;f
+N;çığlık;scream;grito;m
+N;tepe;hill;colina;f
+V;ortaya çıkmak;appear;surgir;
+A;pembe;pink;rosa;
+V;uyandırmak;wake;despertar;
+N;gömlek;shirt;camisa;f
+N;diz;knee;rodilla;f
+N;mucize;miracle;milagro;m
+V;içmek;drink;beber;
+W;aynı zamanda;at the same time;al mismo tiempo;
+N;kutlama;celebration;celebración;f
+N;tişört;T-shirt;camiseta;f
+N;dondurma;ice cream;helado;m
+V;taşınmak;move house;mudarse;
+V;seyretmek;watch;contemplar;
+N;indirim;discount;descuento;m
+N;bisiklet;bicycle;bicicleta;f
+V;başarmak;succeed;lograr;
+W;lütfen;please;por favor;
+N;boğa;bull;toro;m
+N;öfke;anger;ira;f
+N;mezar;grave;tumba;f
+N;sembol;symbol;símbolo;m
+N;fincan;cup;taza;f
+N;gizem;mystery;misterio;m
+N;çiftlik;farm;granja;f
+N;delik:deliğ;hole;agujero;m
+W;bir an;for a moment;por un momento;
+N;mermi;bullet;bala;f
+V;öğretmek;teach;enseñar;
+N;iz;trace;huella;f
+N;delikanlı;lad;muchacho;m
+N;papaz;priest;sacerdote;m
+N;hazine;treasure;tesoro;m
+N;taksi;taxi;taxi;m
+N;gitar;guitar;guitarra;f
+N;deprem;earthquake;terremoto;m
+N;sanık;accused;acusado;m
+N;çanta;bag;bolso;m
+W;uzun süre/uzun zaman;for a long time;durante mucho tiempo;
+N;mısır;corn;maíz;m
+V;dans etmek;dance;bailar;
+V;âşık olmak;fall in love;enamorarse;
+N;öğle yemeği~;lunch;almuerzo;m
+A;sarı;yellow;amarillo;
+N;oyuncak;toy;juguete;m
+A;parlak;bright;brillante;
+N;kaplan;tiger;tigre;m
+N;pil;battery;pila;f
+A;dev;giant;gigante;
+N;engel;obstacle;obstáculo;m
+N;yenilgi;defeat;derrota;f
+N;kuzen;cousin;primo;m
+V;benzemek;resemble;parecerse;
+N;servet;fortune;fortuna;f
+N;bal;honey;miel;f
+N;bıçak;knife/knives;cuchillo;m
+N;teyze;aunt;tía;f
+N;gözyaşı;tear;lágrima;f
+N;un;flour;harina;f
+N;tohum;seed;semilla;f
+V;acı çekmek;suffer;sufrir;
+V;uyanmak;wake up;despertarse;
+V;atlamak;jump;saltar;
+V;zıplamak;jump;saltar;
+N;göçmen;immigrant;inmigrante;m
+V;tercih etmek;prefer;preferir;
+A;hafif;light;ligero;
+N;dudak;lip;labio;m
+N;sabır:sabr;patience;paciencia;f
+N;gülüş;laugh;risa;f
+N;çöl;desert;desierto;m
+V;pişirmek;cook;cocinar;
+N;hayalet;ghost;fantasma;m
+N;cennet;paradise;paraíso;m
+W;bazen;sometimes;a veces;
+W;yavaşça;slowly;lentamente;
+N;pilav;rice;arroz;m
+A;ucuz;cheap;barato;
+V;şarkı söylemek;sing;cantar;
+V;keşfetmek;discover;descubrir;
+N;turist;tourist;turista;m
+N;imparator;emperor;emperador;m
+V;söz vermek;promise;prometer;
+A;İtalyan;Italian;italiano;
+W;elli;fifty;cincuenta;nf
+A;suçlu;guilty;culpable;
+N;sonbahar;autumn;otoño;m
+N;suçlu;culprit;culpable;m
+N;derinlik;depth;profundidad;f
+V;yalan söylemek;lie;mentir;
+N;dere~;stream;arroyo;m
+A;nazik;kind;amable;
+N;iplik;thread;hilo;m
+N;canavar;monster;monstruo;m
+N;ip;rope;cuerda;f
+V;kaldırmak;lift;levantar;l
+A;pahalı;expensive;caro;
+N;sigara;cigarette;cigarrillo;m
+A;sağlıklı;healthy;sano;
+N;tatlı;dessert;postre;m
+N;takvim;calendar;calendario;m
+W;kırk;forty;cuarenta;nf
+W;çok teşekkürler;many thanks;muchas gracias;
+N;merdiven;stairs/stairs;escalera;f
+A;altın;golden;dorado;
+N;şapka;hat;sombrero;m
+W;yıllar önce;years ago;hace años;-e
+V;çizmek;draw;dibujar;
+W;en azından/hiç olmazsa;at least;al menos;
+N;uzunluk;length;longitud;f
+A;masum;innocent;inocente;
+A;kuru;dry;seco;
+N;mimar;architect;arquitecto;m
+N;zorluk;difficulty;dificultad;f
+N;koyun;sheep/sheep;oveja;f
+N;domuz;pig;cerdo;m
+N;ot;grass;hierba;f
+N;motosiklet;motorcycle;moto;f
+N;piyano;piano;piano;m
+A;Japon;Japanese;japonés/japoneses;
+N;yelken;sail;vela;f
+N;inek;cow;vaca;f
+A;kırık;broken;roto;
+N;cenaze;funeral;funeral;m
+W;uzun zaman önce;long ago;hace mucho tiempo;-e
+W;yıllar sonra;years later;años después;-e
+N;ayrılık;separation;separación;f
+A;zayıf;weak;débil;
+W;aslında;in fact;en realidad;
+V;tarif etmek;describe;describir;
+N;mağara;cave;cueva;f
+W;geçen yıl/geçen sene;last year;el año pasado;
+V;ağlamak;cry;llorar;
+W;nihayet/sonunda;finally;por fin;
+A;dinî;religious;religioso;
+A;faydalı;useful;útil;
+N;kaos;chaos/chaos;caos/caos;m
+N;müzisyen;musician;músico;m
+W;bu gece;tonight;esta noche;
+V;ilerlemek;advance;avanzar;
+N;kek:kek;cake;pastel;m
+V;korkmak;be afraid;temer;
+N;yılan;snake;serpiente;f
+A;Yunan;Greek;griego;
+W;bütün gece;all night;toda la noche;
+N;panik:paniğ;panic;pánico;m
+A;yararlı;useful;útil;
+N;maske;mask;máscara;f
+A;taze;fresh;fresco;
+N;kartal;eagle;águila;F
+N;sinek;fly;mosca;f
+A;vahşi;wild;salvaje;
+A;cesur;brave;valiente;
+A;karmaşık;complicated;complicado;
+N;heykel;statue;estatua;f
+N;pul;stamp;sello;m
+A;tarihî;historic;histórico;
+N;elmas;diamond;diamante;m
+N;mum;candle;vela;f
+A;sağlam;solid;sólido;
+V;tekrar etmek;repeat;repetir;
+V;tekrarlamak;repeat;repetir;
+W;o sırada/o anda;at that moment;en ese momento;
+N;hemşire;nurse;enfermera;f
+W;başka bir şey;something else;otra cosa;
+V;çözmek;solve;resolver;
+N;körfez;gulf;golfo;m
+N;veda;farewell;despedida;f
+N;beceri;skill;habilidad;f
+N;pasaport;passport;pasaporte;m
+A;yorgun;tired;cansado;
+N;pasta;cake;tarta;f
+W;bu sabah;this morning;esta mañana;
+N;çan;bell;campana;f
+N;büyükanne;grandmother;abuela;f
+N;düğme;button;botón;m
+V;ait olmak;belong;pertenecer;
+V;boşaltmak;empty;vaciar;
+N;maymun;monkey;mono;m
+N;çorba;soup;sopa;f
+N;kemer;belt;cinturón;m
+N;tekne;boat;barca;f
+W;bundan sonra;from now on;a partir de ahora;
+W;son kez/son defa;for the last time;por última vez;
+W;hoşça kal;goodbye;adiós;
+N;üniforma;uniform;uniforme;m
+V;yok etmek;destroy;destruir;
+V;yıkmak;destroy;destruir;
+N;gümrük;customs/customs;aduana;f
+N;mülteci;refugee;refugiado;m
+A;kör;blind;ciego;
+A;şişman;fat;gordo;
+A;Türk;Turkish;turco;
+A;çirkin;ugly;feo;
+V;ölçmek;measure;medir;
+N;kumaş;fabric;tela;f
+V;hastalanmak;fall ill;enfermar;
+N;isyan;rebellion;rebelión;f
+N;benzin;petrol;gasolina;f
+N;miras;inheritance;herencia;f
+N;örümcek:örümceğ;spider;araña;f
+W;elbette ki;of course;desde luego;
+N;klavye;keyboard;teclado;m
+W;iki kez/iki kere;twice;dos veces;
+A;dürüst;honest;honesto;
+N;benzerlik;similarity;parecido;m
+N;makarna;pasta;pasta;f
+N;cadı;witch;bruja;f
+V;gizlemek;hide;ocultar;
+V;yorulmak;get tired;cansarse;
+N;kül;ash;ceniza;f
+V;öpmek;kiss;besar;
+N;patates;potato/potatoes;patata;f
+N;kampüs;campus;campus/campus;m
+W;ne oldu;what happened;qué pasó;
+W;aşağı yukarı/yaklaşık;approximately;más o menos;
+V;davet etmek;invite;invitar;
+W;imdat;help;socorro;^-e
+N;çamur;mud;barro;m
+W;henüz;not yet;todavía no;-e
+N;kaygı;anxiety;ansiedad;f
+A;yalnız;lonely;solitario;
+A;kutsal;sacred;sagrado;
+N;hırsız;thief/thieves;ladrón;m
+V;yatmak;go to bed;acostarse;d
+N;üzüntü;sadness;tristeza;f
+N;öğlen~;noon;mediodía;m
+N;casus;spy;espía;m
+V;başvurmak;apply;recurrir;
+N;ejderha;dragon;dragón;m
+N;halı;carpet;alfombra;f
+N;sarılma;hug;abrazo;m
+N;limon;lemon;limón;m
+V;yakalamak;catch;atrapar;
+A;ince;thin;fino;
+N;yalnızlık;loneliness;soledad;f
+N;gezi;trip;excursión;f
+N;dedektif;detective;detective;m
+N;çimen;grass;hierba;f
+N;zehir:zehr;poison;veneno;m
+N;perde;curtain;cortina;f
+N;tabanca;pistol;pistola;f
+A;nadir;rare;escaso;
+W;görüşürüz;see you;hasta luego;
+W;yavaş yavaş;little by little;poco a poco;
+N;çatı;roof;tejado;m
+N;tünel;tunnel;túnel;m
+W;iyi günler;good day;buenos días;
+N;gözlük;glasses/glasses;gafas/gafas;f
+A;kirli;dirty;sucio;
+W;örneğin/mesela;for example;por ejemplo;
+N;tuğla;brick;ladrillo;m
+A;gururlu;proud;orgulloso;
+V;saklamak;hide;esconder;
+W;gelecek yıl;next year;el año que viene;
+N;domates;tomato/tomatoes;tomate;m
+N;tilki;fox;zorro;m
+N;cami;mosque;mezquita;f
+N;ceket;jacket;chaqueta;f
+N;fare;mouse/mice;ratón;m
+V;karşılaştırmak;compare;comparar;
+N;sakal;beard;barba;f
+N;cüzdan;wallet;cartera;f
+N;mezarlık;cemetery;cementerio;m
+N;ikiz;twin;gemelo;m
+A;gri;grey;gris;
+N;böcek:böceğ;insect;insecto;m
+N;yuva;nest;nido;m
+N;iğne;needle;aguja;f
+A;uzak;distant;lejano;
+A;olağanüstü;extraordinary;extraordinario;
+A;turuncu;orange;naranja;
+N;kelebek;butterfly;mariposa;f
+W;birazdan;in a while;dentro de poco;
+N;tavşan;rabbit;conejo;m
+A;sıkıcı;boring;aburrido;
+N;zil;bell;timbre;m
+V;yıkamak;wash;lavar;
+A;sadık;loyal;fiel;
+N;etek:eteğ;skirt;falda;f
+N;sebze;vegetable;verdura;f
+N;bilgelik;wisdom;sabiduría;f
+V;saklanmak;hide;esconderse;
+N;çukur;pit;hoyo;m
+N;keçi;goat;cabra;f
+V;şikâyet etmek;complain;quejarse;
+N;fil;elephant;elefante;m
+W;bu akşam;this evening;esta tarde;
+V;itmek;push;empujar;
+N;asansör;lift;ascensor;m
+N;nişanlı~;fiancé;novio;m
+A;dar;narrow;estrecho;
+A;çıplak;naked;desnudo;
+V;gülümsemek;smile;sonreír;
+N;patika;path;sendero;m
+N;ördek:ördeğ;duck;pato;m
+V;kaybolmak;disappear;desaparecer;
+N;satıcı;seller;vendedor;m
+N;ressam;painter;pintor;m
+V;toplamak;gather;recoger;l
+W;kısa süre sonra/az sonra;shortly afterwards;poco después;
+N;market;supermarket;supermercado;m
+W;açıkçası;frankly;francamente;
+N;tencere;pot;olla;f
+N;soğan;onion;cebolla;f
+N;kilit:kilid;lock;cerradura;f
+N;arı;bee;abeja;f
+A;kalın;thick;grueso;
+N;mücevher;jewel;joya;f
+V;araştırmak;investigate;investigar;
+N;çizme;boot;bota;f
+A;meraklı;curious;curioso;
+N;salata;salad;ensalada;f
+V;terk etmek;abandon;abandonar;
+V;kovalamak;chase;perseguir;
+W;öyleyse;in that case;en ese caso;
+A;romantik;romantic;romántico;
+N;bilek;wrist;muñeca;f
+N;avlu;courtyard;patio;m
+V;tırmanmak;climb;escalar;
+N;çivi;nail;clavo;m
+N;fasulye;bean;judía;f
+W;ama yine de/yine de;nevertheless;sin embargo;
+A;bilge;wise;sabio;
+N;üzüm;grape;uva;f
+N;tüy;feather;pluma;f
+W;günaydın;good morning;buenos días;
+V;gözlemek;observe;observar;
+A;derinden;profound;profundo;
+W;nasılsın;how are you;cómo estás;
+N;bodrum;basement;sótano;m
+A;muhteşem;magnificent;magnífico;
+N;kamyon;lorry;camión;m
+W;bir yerde;somewhere;en algún lugar;
+V;iyileşmek;recover;curarse;
+A;sinirli;nervous;nervioso;
+W;her gece;every night;todas las noches;
+N;tereyağı~;butter;mantequilla;f
+N;sürü;herd;manada;f
+A;şanslı;lucky;afortunado;
+N;sel~;flood;inundación;f
+A;boşuna;useless;inútil;
+A;kahverengi;brown;marrón;
+A;yuvarlak;round;redondo;
+N;havlu;towel;toalla;f
+V;bağırmak;shout;gritar;
+N;meyve suyu~;juice;zumo;m
+N;ter;sweat;sudor;m
+A;sonsuz;infinite;infinito;
+V;reddetmek;reject;rechazar;
+N;tarihçi;historian;historiador;m
+W;bravo/aferin;well done;muy bien hecho;
+N;aşçı;cook;cocinero;m
+N;tüfek:tüfeğ;rifle;rifle;m
+N;sabun;soap;jabón;m
+W;bu sırada/bu arada;meanwhile;mientras tanto;
+N;giysi;garment;prenda;f
+N;sis;fog;niebla;f
+W;affedersin;excuse me;perdona;
+W;her yerde/her yer;everywhere;en todas partes;
+N;fatura;invoice;factura;f
+N;gezgin;traveller;viajero;m
+W;birkaç kez/birkaç kere;several times;varias veces;
+N;defter;notebook;cuaderno;m
+W;gelecek hafta/haftaya;next week;la semana que viene;
+N;filozof;philosopher;filósofo;m
+N;iskele;pier;muelle;m
+V;akmak;flow;fluir;
+V;yerleşmek;settle;instalarse;
+N;torun;grandchild/grandchildren;nieto;m
+N;pantolon;trousers/trousers;pantalón;m
+N;lamba;lamp;lámpara;f
+N;kâbus;nightmare;pesadilla;f
+N;hizmetçi;servant;criado;m
+N;battaniye;blanket;manta;f
+N;koridor;corridor;pasillo;m
+N;çarşaf;sheet;sábana;f
+N;eşek;donkey;burro;m
+N;kol saati~;wristwatch;reloj;m
+N;yastık;pillow;almohada;f
+N;yeğen;nephew;sobrino;m
+N;kayık;boat;barca;f
+V;susmak;fall silent;callarse;
+N;güvercin;pigeon;paloma;f
+W;ertesi gün;the next day;al día siguiente;
+N;muz;banana;plátano;m
+A;acımasız;cruel;cruel;
+N;çit;fence;valla;f
+N;kafes;cage;jaula;f
+A;şaşkın;surprised;sorprendido;
+A;lezzetli;delicious;delicioso;
+V;affetmek;forgive;perdonar;
+N;otoyol;motorway;autopista;f
+N;şimşek:şimşeğ;lightning;relámpago;m
+W;elbette;of course;por supuesto;
+N;kazak;jumper;jersey;m
+N;balina;whale;ballena;f
+N;eczane;pharmacy;farmacia;f
+V;sarılmak;hug;abrazar;
+A;sessiz;quiet;silencioso;
+A;yumuşak;soft;blando;
+N;çekiç;hammer;martillo;m
+A;çiğ;raw;crudo;
+V;bölmek;divide;dividir;
+N;kravat;tie;corbata;f
+N;palto;coat;abrigo;m
+N;seyirci;spectator;espectador;m
+N;çiftçi;farmer;granjero;m
+W;dolayısıyla;consequently;por lo tanto;
+V;bağlamak;tie;atar;
+N;biber;pepper;pimiento;m
+W;mutlaka;without fail;sin falta;
+N;kıskançlık;jealousy;celos/celos;m
+A;büyülü;magical;mágico;
+N;kolye;necklace;collar;m
+N;denizci;sailor;marinero;m
+N;eldiven;glove;guante;m
+W;özür dilerim;I'm sorry;lo siento;
+N;melodi;melody;melodía;f
+N;karınca;ant;hormiga;f
+N;dünya savaşı~;world war;guerra mundial;f
+N;basamak:basamağ;step;escalón;m
+N;kurbağa;frog;rana;f
+W;nasılsınız;how are you;cómo está usted;
+A;ekşi;sour;ácido;
+N;sarımsak;garlic;ajo;m
+N;kaşık;spoon;cuchara;f
+V;ısrar etmek;insist;insistir;
+N;zeytin;olive;aceituna;f
+N;balkon;balcony;balcón;m
+N;davul;drum;tambor;m
+A;ıslak;wet;mojado;
+N;dirsek;elbow;codo;m
+A;bekâr;single;soltero;
+W;hiçbir yerde;nowhere;en ninguna parte;
+N;horoz;rooster;gallo;m
+N;bisküvi;biscuit;galleta;f
+V;yanmak;burn;arder;
+W;geceleyin;at night;por la noche;
+N;kiraz;cherry;cereza;f
+N;geyik:geyiğ;deer/deer;ciervo;m
+N;bavul;suitcase;maleta;f
+N;karga;crow;cuervo;m
+A;gizemli;mysterious;misterioso;
+A;görünmez;invisible;invisible;
+N;yaşlılık;old age;vejez;f
+V;parlamak;shine;brillar;
+W;affedersiniz;excuse me;perdone;
+N;şemsiye;umbrella;paraguas/paraguas;m
+N;çilek:çileğ;strawberry;fresa;f
+V;silmek;wipe;borrar;
+N;buzdolabı~;fridge;nevera;f
+W;bilmem;who knows;quién sabe;
+N;öksürük;cough;tos/toses;f
+N;susuzluk;thirst;sed;f
+N;kahkaha;laughter;carcajada;f
+N;dolap;cupboard;armario;m
+W;iyi geceler;good night;buenas noches;
+N;kalem;pen;bolígrafo;m
+W;milyon;a million;un millón de;n
+N;karabiber;pepper;pimienta;f
+N;yunus;dolphin;delfín;m
+V;suçlamak;accuse;acusar;
+A;aç;hungry;hambriento;
+W;ertesi sabah;the next morning;a la mañana siguiente;
+A;aydınlık;bright;luminoso;
+N;tırnak;fingernail;uña;f
+N;iç çekiş~;sigh;suspiro;m
+N;kaplumbağa;tortoise;tortuga;f
+W;sık sık;often;a menudo;
+V;kaçmak;flee;huir;
+N;köpekbalığı~;shark;tiburón;m
+W;geçen hafta;last week;la semana pasada;
+N;odun;firewood;leña;f
+A;mor;purple;morado;
+A;kızgın;angry;enfadado;
+A;çalışkan;hardworking;trabajador/trabajadores;
+N;keman;violin;violín;m
+N;gök gürültüsü~;thunder;trueno;m
+V;incelemek;examine;examinar;
+N;çatal;fork;tenedor;m
+N;reçel;jam;mermelada;f
+A;öfkeli;furious;furioso;
+W;öğleden sonra;in the afternoon;por la tarde;
+N;garson;waiter;camarero;m
+W;neyse ki/çok şükür;fortunately;por suerte;
+A;geç;late;tardío;
+N;viski;whisky;whisky;m
+N;uçurum;cliff;acantilado;m
+W;ne güzel;how lovely;qué bonito;
+A;kaba;rude;grosero;
+V;dolaşmak;wander;pasear;
+N;armut:armud;pear;pera;f
+N;sepet;basket;cesta;f
+A;korkak;cowardly;cobarde;
+A;sağır;deaf;sordo;
+W;sabahleyin;in the morning;por la mañana;
+V;sallamak;shake;sacudir;
+A;büyüleyici;fascinating;fascinante;
+V;yetmek;suffice;bastar;
+W;acaba;I wonder;me pregunto si;
+V;özür dilemek;apologise;disculparse;
+N;tepsi;tray;bandeja;f
+A;kıskanç;jealous;celoso;
+N;incir;fig;higo;m
+N;badem;almond;almendra;f
+N;genişlik;width;anchura;f
+N;havuç;carrot;zanahoria;f
+N;sandviç;sandwich;bocadillo;m
+N;balıkçı;fisherman/fishermen;pescador;m
+N;bıyık;moustache;bigote;m
+N;sirke;vinegar;vinagre;m
+N;şelale;waterfall;cascada;f
+N;mantar;mushroom;seta;f
+A;ebedî;eternal;eterno;
+N;baca;chimney;chimenea;f
+A;minik;tiny;diminuto;
+N;abi;older brother;hermano mayor/hermanos mayores;m
+V;itiraf etmek;confess;confesar;
+N;çevre;environment;medio ambiente;m
+V;gezinmek;stroll;pasear;
+N;timsah;crocodile;cocodrilo;m
+V;haykırmak;cry out;exclamar;
+A;kel;bald;calvo;
+N;şömine;fireplace;chimenea;f
+N;kase;bowl;cuenco;m
+N;ceviz;walnut;nuez/nueces;f
+N;kitapçı;bookshop;librería;f
+N;terzi;tailor;sastre;m
+N;kapıcı;doorman/doormen;portero;m
+N;berber;barber;barbero;m
+N;düşünür;thinker;pensador;m
+N;soğuk algınlığı~;cold;resfriado;m
+N;ampul;light bulb;bombilla;f
+N;soba;stove;estufa;f
+N;makas;scissors/scissors;tijeras/tijeras;f
+V;aldatmak;deceive;engañar;
+A;eksik;incomplete;incompleto;
+A;tuzlu;salty;salado;
+A;keskin;sharp;afilado;
+A;utangaç;shy;tímido;
+N;martı;seagull;gaviota;f
+W;aksine/tersine;on the contrary;al contrario;
+N;gökkuşağı~;rainbow;arcoíris/arcoíris;m
+N;salatalık;cucumber;pepino;m
+W;kısacası;in short;en resumen;
+V;dökmek;pour;verter;
+V;özlemek;miss;echar de menos;
+N;karpuz;watermelon;sandía;f
+N;tava;frying pan;sartén;f
+W;birden/aniden/ansızın/birdenbire;suddenly;de repente;
+V;acele etmek;hurry;apresurarse;
+N;fener;lantern;farol;m
+N;çakmak;lighter;encendedor;m
+N;fısıltı;whisper;susurro;m
+A;tembel;lazy;perezoso;
+W;tek başına/yalnız başına;on his own;a solas;-e
+N;tarak;comb;peine;m
+N;abla;older sister;hermana mayor/hermanas mayores;f
+A;kalabalık;crowded;concurrido;
+N;şeftali;peach;melocotón;m
+N;kavun;melon;melón;m
+N;kibrit;match;cerilla;f
+N;çorap:çorab;sock;calcetín;m
+W;ne yazık ki/maalesef;unfortunately;por desgracia;
+W;yüzlerce;hundreds of;cientos de;n
+N;peçete;napkin;servilleta;f
+W;dikkatle/dikkatlice;carefully;con cuidado;
+A;gürültülü;noisy;ruidoso;
+W;iyi akşamlar;good evening;buenas tardes;
+N;ıspanak;spinach;espinaca;f
+N;mercimek:mercimeğ;lentil;lenteja;f
+N;baş ağrısı~;headache;dolor de cabeza;m
+V;fısıldamak;whisper;susurrar;
+W;sessizce;silently;en silencio;
+W;her sabah;every morning;todas las mañanas;
+V;salınmak;sway;balancearse;
+V;titremek;tremble;temblar;
+N;çadır;tent;tienda de campaña;f
+A;ahşap;wooden;de madera/de madera;
+N;çaydanlık;teapot;tetera;f
+W;nadiren;rarely;raras veces;
+W;afiyet olsun;enjoy your meal;buen provecho;
+N;karargâh;headquarters/headquarters;cuartel general;m
+N;zeytinyağı~;olive oil;aceite de oliva;m
+N;vapur;steamer;barco de vapor/barcos de vapor;m
+A;uykulu;sleepy;somnoliento;
+N;diş fırçası~;toothbrush;cepillo de dientes/cepillos de dientes;m

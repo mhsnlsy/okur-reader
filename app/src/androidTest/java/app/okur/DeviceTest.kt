@@ -16,6 +16,8 @@ import androidx.test.uiautomator.UiDevice
 import app.okur.data.BookPlace
 import app.okur.data.PdfSettings
 import app.okur.data.ReadingStatus
+import app.okur.engine.weave.WeavePlan
+import app.okur.engine.weave.WovenBook
 import app.okur.engine.places.PlaceNames
 import app.okur.engine.*
 import app.okur.reader.PdfColors
@@ -658,6 +660,38 @@ class DeviceTest {
             runBlocking { app.prefs.setPdf(app.prefs.pdf.first().copy(keepZoom = false)) }; SystemClock.sleep(600)
             onView(0.05f, 0.6f); waitFor("bir önceki") { page() == last - 2 }; waitFor("sığdırıldı") { onMain { zoomed.zoomLevel } == 1f }
         } finally { runBlocking { app.prefs.setPdf(PdfSettings()) } }
+    }
+
+    /** Spanish mixed into a Turkish book: what is stored stays a place in the book itself, and turning it off gives the book back. */
+    @Test fun t32_anotherLanguage() {
+        val id = importSample("mavi-kapi.epub")
+        val dao = app.db.dao()
+        fun book() = runBlocking { dao.book(id)!! }
+        fun plan() = WeavePlan.parse(book().weave)
+        openBook(book().title); waitReady()
+        fun mixMenu() { showToolbar(); tag("more").performClick(); waitFor("menü") { exists("mix") }; tag("mix").performClick() }
+        fun onPage() = js("document.querySelectorAll('[data-pd]').length").toInt()
+        assertEquals(0, onPage())
+        mixMenu(); waitFor("hazırlık") { exists("setupStart") }; screenshot("32-hazirla")
+        tag("setupStart").performScrollTo().performClick()
+        waitFor("karışık sayfa") { plan() != null && web() != null && js("window.MR && document.body.classList.contains('mr-on')") == "true" && onPage() > 0 }
+        screenshot("32-karisik")
+        // a word, touched like with a finger
+        val at = text("(function(){var l=[].slice.call(document.querySelectorAll('[data-pd]')).filter(function(e){var r=e.getClientRects()[0];return r.left>=0&&r.right<=innerWidth&&r.top>innerHeight*.25});if(!l.length)return '';var r=l[0].getClientRects()[0];return [(r.left+r.width/2)/innerWidth,(r.top+r.height/2)/innerHeight].join(',')})()").split(',').map { it.toFloat() }
+        onView(at[0], at[1]); waitFor("kelime kartı") { exists("wordCard") }; screenshot("32-kelime")
+        onMain { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        repeat(2) { onView(.9f, .5f); SystemClock.sleep(1500) }
+        val stored = book().location; val c = stored.split(':').map { it.toInt() }
+        assertTrue(stored, c[1] > 0)
+        val onScreen = app.library.openReflow(book()).use { WovenBook(it, plan()!!).toPage(stored) }.split(':')[1].toInt()
+        assertTrue("$stored → $onScreen, page ${state("offset")}", kotlin.math.abs(onScreen - state("offset")) < 40)
+        mixMenu(); waitFor("karışım") { exists("mixPanel") }; screenshot("32-karisim"); tag("easier").performClick()
+        waitFor("kolaylaştı") { plan()?.steps?.size == 2 }; waitReady()
+        assertEquals(stored, book().location)
+        mixMenu(); waitFor("karışım") { exists("mixOff") }; tag("mixOff").performClick()
+        waitFor("karışım kapandı") { plan() == null && web() != null && js("window.MR && document.body.classList.contains('mr-on')") == "true" && onPage() == 0 }
+        assertEquals(stored, book().location); screenshot("32-kapali")
+        runBlocking { assertTrue(dao.wordsIn("es").isNotEmpty()) }
     }
 
     /** Opening a book is no reading: a newer place from another device is kept and offered. */

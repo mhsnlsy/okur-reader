@@ -148,10 +148,10 @@ private fun BookMap(app: OkurApp, book: Book, controller: ReflowController, dark
     var picking by remember { mutableStateOf<Edit?>(null) }
     var removed by remember { mutableStateOf<BookPlace?>(null) }
     var failed by remember { mutableStateOf(false) }
-    val starts = controller.index.starts
+    val starts = controller.bookIndex.starts
     val reach = live?.reach.orEmpty()
 
-    LaunchedEffect(Unit) { app.places.open(book, controller.index) }
+    LaunchedEffect(Unit) { app.places.open(book, controller.bookIndex) }
 
     val shown = remember(all, reach, everything) {
         all.orEmpty().filter { !it.hidden }.filter { p -> everything || p.first.split(':').let { Reach.covers(starts, reach, it[0].toInt(), it[1].toInt()) } }
@@ -193,7 +193,7 @@ private fun BookMap(app: OkurApp, book: Book, controller: ReflowController, dark
         edit = null
         if (e.place != null) app.places.move(e.place, name, lat, lon, about, kind)
         else scope.launch {
-            val id = app.places.add(book, controller.index, name, lat, lon, about, kind, controller.position?.location ?: "0:0")
+            val id = app.places.add(book, controller.bookIndex, name, lat, lon, about, kind, controller.position?.location?.let(controller::toBook) ?: "0:0")
             // the book names it only further on: it is kept, and shown when the reader gets there
             val at = dao.placesNow(book.id).firstOrNull { it.id == id }?.first?.split(':')
             if (!everything && at != null && !Reach.covers(starts, reach, at[0].toInt(), at[1].toInt()))
@@ -226,7 +226,7 @@ private fun BookMap(app: OkurApp, book: Book, controller: ReflowController, dark
                     everything -> tr("Kitabın tamamı: ${shown.size} yer", "The whole book: ${plural(shown.size, "place")}", "Todo el libro: ${plural(shown.size, "lugar", "lugares")}")
                     else -> tr("Okuduğun yere kadar: ${shown.size} yer", "As far as you've read: ${plural(shown.size, "place")}", "Hasta donde has leído: ${plural(shown.size, "lugar", "lugares")}")
                 }, Modifier.weight(1f).testTag("mapStatus"), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                if (now == null && scan?.state == "offline") TextButton({ app.places.start(book, controller.index) }) { Text(tr("Yeniden dene", "Try again", "Intentar de nuevo")) }
+                if (now == null && scan?.state == "offline") TextButton({ app.places.start(book, controller.bookIndex) }) { Text(tr("Yeniden dene", "Try again", "Intentar de nuevo")) }
                 FilterChip(everything, { everything = !everything; chosen = 0; fitted = -1 }, { Text(tr("Hepsini göster", "Show all", "Mostrar todo")) }, Modifier.testTag("mapAll"))
             }
             running?.takeIf { it.bookId == book.id }?.let { LinearProgressIndicator({ it.part }, Modifier.fillMaxWidth().height(2.dp)) }
@@ -278,7 +278,7 @@ private fun statusText(p: BookPlace) = when (p.status) {
 }
 
 private fun chapterOf(controller: ReflowController, p: BookPlace): String {
-    val (c, o) = p.first.split(':').map { it.toInt() }
+    val (c, o) = controller.toPage(p.first).split(':').map { it.toInt() }
     return controller.toc.lastOrNull { t -> t.location.split(':').map { it.toInt() }.let { (tc, to) -> tc < c || tc == c && to <= o } }?.title.orEmpty()
 }
 
@@ -295,7 +295,7 @@ private fun PlaceCard(controller: ReflowController, p: BookPlace, count: Int, mo
             }
             chapterOf(controller, p).takeIf { it.isNotEmpty() }?.let { Text(it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             // a place that came from another device has no sentence yet
-            val sentence = remember(p) { p.sentence.ifBlank { p.first.split(':').map { it.toInt() }.let { (c, o) -> Sentences.around(controller.index.texts[c], o, o + p.name.length) } } }
+            val sentence = remember(p) { p.sentence.ifBlank { p.first.split(':').map { it.toInt() }.let { (c, o) -> Sentences.around(controller.bookIndex.texts[c], o, o + p.name.length) } } }
             if (sentence.isNotBlank()) Text(sentence, Modifier.padding(top = 4.dp, end = 12.dp).testTag("placeSentence"), style = MaterialTheme.typography.bodyMedium, fontStyle = FontStyle.Italic, maxLines = 5, overflow = TextOverflow.Ellipsis)
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onGo, Modifier.testTag("placeGo"), contentPadding = PaddingValues(horizontal = 0.dp)) { Text(tr("Sayfaya git", "Go to the page", "Ir a la página")) }

@@ -49,7 +49,7 @@ import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(app: OkurApp, settings: AppSettings, onOpen: (Long) -> Unit, onDetails: (Long) -> Unit, onStats: () -> Unit, onSettings: () -> Unit, onGoodreads: () -> Unit, onGoodreadsLogin: () -> Unit, onVocab: () -> Unit) {
+fun LibraryScreen(app: OkurApp, settings: AppSettings, onOpen: (Long) -> Unit, onDetails: (Long) -> Unit, onStats: () -> Unit, onSettings: () -> Unit, onGoodreads: () -> Unit, onGoodreadsLogin: () -> Unit, onVocab: () -> Unit, onWords: () -> Unit) {
     val context = LocalContext.current
     val dao = app.db.dao()
     val books by remember { dao.books() }.collectAsState(initial = null)
@@ -208,6 +208,7 @@ fun LibraryScreen(app: OkurApp, settings: AppSettings, onOpen: (Long) -> Unit, o
         SheetTitle(tr("Ayarlar", "Settings", "Ajustes"))
         SheetRow(Icons.Outlined.TextFields, tr("Okuma ayarları", "Reading settings", "Ajustes de lectura"), tr("Yazı, renk, sayfa ve metin stilleri", "Font, colors, page and text styles", "Tipo de letra, colores, página y estilos de texto")) { appSheet = false; onSettings() }
         SheetRow(Icons.Outlined.Translate, tr("Sözcük defteri", "Vocabulary notebook", "Cuaderno de vocabulario"), tr("Çevirdiğin kelimeler · CSV olarak dışa aktar", "Words you looked up · export as CSV", "Palabras que has consultado · exportar como CSV")) { appSheet = false; onVocab() }
+        SheetRow(Icons.Outlined.School, tr("Kitaplara karışan kelimeler", "Words mixed into books", "Palabras mezcladas en libros"), tr("Okurken karşılaştıkların · kısa tekrar", "The ones you met while reading · short practice", "Las que has visto al leer · repaso breve")) { appSheet = false; onWords() }
         val ctx = androidx.compose.ui.platform.LocalContext.current
         var dictPick by remember { mutableStateOf(false) }
         var dictNow by remember { mutableStateOf(DictPrefs.selected(ctx)) }

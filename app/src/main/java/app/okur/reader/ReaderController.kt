@@ -45,6 +45,12 @@ abstract class ReaderController(context: Context) {
     /** A note shown over the page; [go] leads to its place in the book. */
     class Footnote(val text: String, val go: (() -> Unit)?)
     var footnote by mutableStateOf<Footnote?>(null)
+    /** A mixed-in word that was touched: its entries in the word list, as it stands on the page, and what the author wrote. */
+    class TappedWord(val ids: List<String>, val text: String, val original: String)
+    var tappedWord by mutableStateOf<TappedWord?>(null)
+    /** Places on the page and the same places in the book itself; they differ only while another language is mixed in. */
+    open fun toBook(location: String) = location
+    open fun toPage(location: String) = location
     var externalLink by mutableStateOf<String?>(null)
     var tappedHighlight by mutableStateOf<Long?>(null)
     /** A place the reader jumped away from. */
@@ -74,6 +80,7 @@ abstract class ReaderController(context: Context) {
     open fun tap(x: Float, y: Float) {
         // a touch beside the note only closes it
         if (footnote != null) { footnote = null; return }
+        if (tappedWord != null) { tappedWord = null; return }
         if (selection != null) { clearSelection(); return }
         val tapTurns = config.reader.scrollType != ScrollType.SWIPE
         when {
@@ -98,6 +105,7 @@ abstract class ReaderController(context: Context) {
         if (turning) return
         turning = true
         footnote = null
+        tappedWord = null
         turner.turn(root, forward, config.reader.effect, config.reader.speed.millis, config.reader.palette.background,
             perform = { ready -> move(forward) { moved -> if (moved) turnsSinceJump++; ready(moved) } }, finished = { turning = false })
     }
