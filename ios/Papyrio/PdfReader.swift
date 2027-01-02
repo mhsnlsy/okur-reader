@@ -255,9 +255,13 @@ final class PdfEngine: NSObject, PageEngine, PDFViewDelegate, UIGestureRecognize
     func sentences(_ u: Int) async -> [Sentence] {
         guard let text = doc.page(at: u)?.string else { return [] }
         let t = text as NSString
+        var ranges = ((try? await Core.shared.get([[Int]].self, "speechCuts", text)) ?? []).filter { $0.count == 2 && $0[0] < $0[1] && $0[1] <= t.length }.map { NSRange(location: $0[0], length: $0[1] - $0[0]) }
+        if ranges.isEmpty { t.enumerateSubstrings(in: NSRange(location: 0, length: t.length), options: .bySentences) { _, r, _, _ in ranges.append(r) } }
         var out: [Sentence] = []
-        t.enumerateSubstrings(in: NSRange(location: 0, length: t.length), options: .bySentences) { s, r, _, _ in
-            let c = (s ?? "").replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+        for r in ranges {
+            // a word divided at the end of a line is said as one word
+            let c = t.substring(with: r).replacingOccurrences(of: "(\\p{L})[-\u{AD}][ \\t]*\\R\\s*(\\p{Ll})", with: "$1$2", options: .regularExpression)
+                .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
             if !c.isEmpty { out.append(Sentence(s: r.location, e: r.location + r.length, t: c)) }
         }
         return out
