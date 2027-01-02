@@ -15,3 +15,4 @@ body.mr-on #mr-flow { visibility: visible; }
 mr-h { color: inherit; }
 mr-h.mr-note { border-bottom: 2px dashed currentColor; }
 #mr-view #mr-flow mr-h.mr-tts { background: rgba(103, 80, 164, .30) !important; }
+#mr-view #mr-flow [data-pd] { hyphens: manual; }

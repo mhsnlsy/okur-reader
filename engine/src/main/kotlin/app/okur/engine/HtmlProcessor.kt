@@ -220,7 +220,7 @@ object HtmlProcessor {
                 val t = n.wholeText
                 val h = Hyphenator.text(t)
                 if (h !== t) n.text(h)
-            } else if (n is Element && n.local() !in setOf("pre", "code", "style", "h1", "h2", "h3", "h4", "h5", "h6", "svg", "a")) {
+            } else if (n is Element && n.local() !in setOf("pre", "code", "style", "h1", "h2", "h3", "h4", "h5", "h6", "svg", "a") && !n.hasAttr("data-pd")) {
                 n.childNodes().toList().forEach(::walk)
             }
         }

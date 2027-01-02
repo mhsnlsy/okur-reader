@@ -13,6 +13,7 @@ import android.widget.FrameLayout
 import app.okur.data.FontStore
 import app.okur.data.Highlight
 import app.okur.engine.*
+import app.okur.engine.weave.WovenBook
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -46,8 +47,13 @@ class ReflowController(
     private val fonts: FontStore,
     startLocation: String,
     visitedLinks: String,
+    /** The text of the book itself, when [index] is that of a mixed one. */
+    val bookIndex: TextIndex = index,
     private val onVisited: (String) -> Unit,
 ) : ReaderController(context) {
+    private val woven = book as? WovenBook
+    override fun toBook(location: String) = woven?.toBook(location) ?: location
+    override fun toPage(location: String) = woven?.toPage(location) ?: location
     private val main = Handler(Looper.getMainLooper())
     private val visited = visitedLinks.lines().filter { it.isNotBlank() }.toMutableSet()
     private var chapter = 0
@@ -201,6 +207,7 @@ class ReflowController(
             "selection" -> selection = Selection(e.getString("text"), "$chapter:${e.getInt("start")}:${e.getInt("end")}",
                 e.getDouble("top").toFloat(), e.getDouble("bottom").toFloat())
             "selectionClear" -> selection = null
+            "word" -> if (footnote != null) footnote = null else tappedWord = TappedWord(e.getString("ids").split('|'), e.getString("text"), e.getString("original"))
             "highlight" -> tappedHighlight = e.getLong("id")
         }
     }
@@ -396,10 +403,20 @@ class ReflowController(
         js("JSON.stringify(MR.sentences($offset))") { raw ->
             val list = runCatching {
                 val a = JSONArray(org.json.JSONTokener(raw).nextValue() as String)
-                (0 until a.length()).map { val o = a.getJSONObject(it); Sentence("$chapter:${o.getInt("s")}:${o.getInt("e")}", o.getString("t")) }
+                (0 until a.length()).map { val o = a.getJSONObject(it); Sentence("$chapter:${o.getInt("s")}:${o.getInt("e")}", o.getString("t")).let(::plain) }
             }.getOrDefault(emptyList())
             result(list)
         }
+    }
+
+    /** The voice speaks the language of the book: a sentence with mixed-in words is read as the author wrote it. */
+    private fun plain(s: Sentence): Sentence {
+        val w = woven ?: return s
+        val (c, from, to) = s.location.split(':').map { it.toInt() }
+        if (w.result.chapters[c].spots.none { it.offset in from until to }) return s
+        val (_, a, b) = w.toBook(s.location).split(':').map { it.toInt() }
+        val t = bookIndex.texts[c]
+        return s.copy(text = t.substring(a.coerceIn(0, t.length), b.coerceIn(a.coerceIn(0, t.length), t.length)).replace(Regex("\\s+"), " ").trim())
     }
 
     override fun showSpoken(sentence: Sentence?) {

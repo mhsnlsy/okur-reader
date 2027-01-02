@@ -22,6 +22,8 @@ class OkurApp : Application() {
     val places by lazy { app.okur.data.BookPlaces(this) }
     val goodreads by lazy { app.okur.data.Goodreads(this) }
 
+    val voice by lazy { app.okur.reader.Voice(this) }
+
     override fun onCreate() {
         super.onCreate()
         PDFBoxResourceLoader.init(this)

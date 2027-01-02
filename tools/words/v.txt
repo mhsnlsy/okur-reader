@@ -1,0 +1,245 @@
+de/söyle;say,said;decir;
+git:gid;go,went,gone;ir;
+gel;come,came,come;venir;l
+gör;see,saw,seen;ver;
+bak;look;mirar;
+yap;do,did,done;hacer;l
+iste;want;querer;
+bil;know,knew,known;saber;
+tanı;know,knew,known;conocer;
+düşün;think,thought;pensar;
+sor;ask;preguntar;
+konuş;speak,spoke,spoken;hablar;
+anla;understand,understood;entender;
+anlat;tell,told;contar;l
+cevap ver;answer;responder;
+cevapla;answer;contestar;
+çağır;call;llamar;
+ara;look for,looked for,looked for,looking for;buscar;
+bul;find,found;encontrar;l
+kaybet:kaybed;lose,lost;perder;
+al;take,took,taken;tomar;l
+ver;give,gave,given;dar;l
+getir;bring,brought;traer;l
+götür;take,took,taken;llevar;l
+taşı;carry;llevar;
+bırak;leave,left;dejar;l
+koy;put,put,put,putting;poner;l
+at;throw,threw,thrown;tirar;l
+tut:tut;hold,held;sostener;l
+yakala;catch,caught;atrapar;
+aç;open;abrir;l
+kapat;close;cerrar;l
+kapa;close;cerrar;l
+açıl;open;abrirse;
+kapan;close;cerrarse;
+gir;enter;entrar;l
+çık;go out,went out,gone out,going out;salir;l
+geç;pass;pasar;l
+dön;return;volver;
+geri dön;return;regresar;
+var:var;arrive;llegar;x
+ulaş;arrive;llegar;
+kal;stay;quedarse;l
+bekle;wait;esperar;
+dur;stop,stopped,stopped,stopping;detenerse;d
+otur;sit down,sat down,sat down,sitting down;sentarse;d
+kalk;get up,got up,got up,getting up;levantarse;
+yürü;walk;caminar;
+koş;run,ran,run,running;correr;
+uç;fly,flew,flown;volar;
+yüz;swim,swam,swum,swimming;nadar;
+zıpla;jump;saltar;
+atla;jump;saltar;
+düş;fall,fell,fallen;caer;l
+tırman;climb;escalar;
+in;go down,went down,gone down,going down;bajar;
+bin;get on,got on,got on,getting on;subir;
+yüksel;rise,rose,risen;subir;
+uyu;sleep,slept;dormir;
+uyan;wake up,woke up,woken up,waking up;despertarse;
+uyandır;wake,woke,woken;despertar;
+yat;go to bed,went to bed,gone to bed,going to bed;acostarse;d
+rüya gör;dream;soñar;
+yaşa;live;vivir;
+doğ;be born,was born,been born,being born;nacer;
+öl;die;morir;
+öldür;kill;matar;
+ye;eat,ate,eaten;comer;
+iç;drink,drank,drunk;beber;
+pişir;cook;cocinar;
+oku;read,read;leer;
+yaz;write,wrote,written;escribir;
+çiz;draw,drew,drawn;dibujar;
+say;count;contar;
+öğren;learn,learnt;aprender;
+öğret;teach,taught;enseñar;
+çalış;work;trabajar;
+oyna;play;jugar;
+kazan;win,won,won,winning;ganar;
+savaş;fight,fought;luchar;
+dövüş;fight,fought;pelear;
+başla;start;empezar;
+bitir;finish;terminar;
+bit;end;acabar;
+devam et:ed;continue;continuar;
+sev;love;amar;
+beğen;like;apreciar;
+nefret et:ed;hate;odiar;
+kork;be afraid,was afraid,been afraid,being afraid;temer;
+hisset:hissed;feel,felt;sentir;
+um;hope;esperar;
+inan;believe;creer;
+san;suppose;suponer;
+hatırla;remember;recordar;
+unut:unut;forget,forgot,forgotten,forgetting;olvidar;
+umut et:ed;hope;esperar;
+merak et:ed;wonder;preguntarse;
+fark et:ed;notice;notar;
+duy;hear,heard;oír;
+işit;hear,heard;oír;
+dinle;listen;escuchar;
+dokun;touch;tocar;
+izle;watch;observar;
+seyret:seyred;watch;contemplar;
+göster;show,showed,shown;mostrar;l
+gözle;observe;observar;
+gül;laugh;reír;
+gülümse;smile;sonreír;
+ağla;cry;llorar;
+bağır;shout;gritar;
+haykır;cry out;exclamar;
+fısılda;whisper;susurrar;
+sus;fall silent,fell silent,fallen silent,falling silent;callarse;
+şarkı söyle;sing,sang,sung;cantar;
+dans et:ed;dance;bailar;
+öp;kiss;besar;
+sarıl;hug,hugged,hugged,hugging;abrazar;
+yardım et:ed;help;ayudar;
+koru;protect;proteger;
+kurtar;save;salvar;
+saldır;attack;atacar;
+vur;hit,hit,hit,hitting;golpear;l
+kır;break,broke,broken;romper;
+kırıl;break,broke,broken;romperse;
+yık;destroy;destruir;
+yak;light,lit;encender;l
+yan;burn;arder;
+söndür;put out,put out,put out,putting out;apagar;
+kes;cut,cut,cut,cutting;cortar;l
+bağla;tie,tied,tied,tying;atar;
+bas;press;pisar;l
+it;push;empujar;
+çek;pull;tirar de;x
+kaldır;lift;levantar;l
+salla;shake,shook,shaken;sacudir;
+topla;gather;recoger;l
+temizle;clean;limpiar;
+yıka;wash;lavar;
+sil;wipe;borrar;
+giy;put on,put on,put on,putting on;ponerse;
+çıkar;take out,took out,taken out,taking out;sacar;l
+giyin;get dressed,got dressed,got dressed,getting dressed;vestirse;
+satın al;buy,bought;comprar;
+sat;sell,sold;vender;
+öde;pay,paid;pagar;
+harca;spend,spent;gastar;
+gönder;send,sent;enviar;
+kabul et:ed;accept;aceptar;
+reddet:redded;reject;rechazar;
+izin ver;allow;permitir;
+karar ver;decide;decidir;
+söz ver;promise;prometer;
+seç;choose,chose,chosen;elegir;
+tercih et:ed;prefer,preferred,preferred,preferring;preferir;
+dene;try;intentar;
+başar;succeed;lograr;
+kullan;use;usar;
+değiştir;change;cambiar;
+değiş;change;cambiar;
+artır;increase;aumentar;
+büyü;grow,grew,grown;crecer;
+kur;build,built;construir;l
+yarat;create;crear;
+üret;produce;producir;
+keşfet:keşfed;discover;descubrir;
+sakla;hide,hid,hidden;esconder;
+saklan;hide,hid,hidden;esconderse;
+gizle;hide,hid,hidden;ocultar;
+kaç;flee,fled;huir;
+kovala;chase;perseguir;
+takip et:ed;follow;seguir;
+terk et:ed;abandon;abandonar;
+vazgeç;give up,gave up,given up,giving up;renunciar;
+ayrıl;leave,left;marcharse;
+evlen;get married,got married,got married,getting married;casarse;
+ziyaret et:ed;visit;visitar;
+davet et:ed;invite;invitar;
+karşılaş;meet,met;encontrarse;
+buluş;meet,met;reunirse;
+tanış;meet,met;conocerse;
+teşekkür et:ed;thank;agradecer;
+özür dile;apologise;disculparse;
+affet:affed;forgive,forgave,forgiven;perdonar;
+suçla;accuse;acusar;
+yalan söyle;lie,lied,lied,lying;mentir;
+aldat;deceive;engañar;
+itiraf et:ed;confess;confesar;
+açıkla;explain;explicar;
+tarif et:ed;describe;describir;
+tekrarla;repeat;repetir;
+tekrar et:ed;repeat;repetir;
+öner;suggest;proponer;
+emret:emred;order;ordenar;
+ısrar et:ed;insist;insistir;
+şikâyet et:ed;complain;quejarse;
+özle;miss;echar de menos;
+hayal et:ed;imagine;imaginar;
+ilgilen;be interested,was interested,been interested,being interested;interesarse;
+ilerle;advance;avanzar;
+yaklaş;approach;acercarse;
+uzaklaş;move away;alejarse;
+dolaş;wander;pasear;
+gezin;stroll;pasear;
+seyahat et:ed;travel,travelled,travelled,travelling;viajar;
+yerleş;settle;instalarse;
+taşın;move house,moved house,moved house,moving house;mudarse;
+görün;appear;aparecer;
+kaybol;disappear;desaparecer;
+ortaya çık;appear;surgir;
+iyileş;recover;curarse;
+hastalan;fall ill,fell ill,fallen ill,falling ill;enfermar;
+acı çek;suffer;sufrir;
+dinlen;rest;descansar;
+yorul;get tired,got tired,got tired,getting tired;cansarse;
+acele et:ed;hurry;apresurarse;
+titre;tremble;temblar;
+parla;shine,shone;brillar;
+ak;flow;fluir;
+salın;sway;balancearse;
+doldur;fill;llenar;
+boşalt;empty;vaciar;
+dök;pour;verter;
+sür:sür;drive,drove,driven;conducir;x
+ölç;measure;medir;
+karşılaştır;compare;comparar;
+incele;examine;examinar;
+araştır;investigate;investigar;
+kontrol et:ed;check;comprobar;
+çöz;solve;resolver;
+kanıtla;prove;demostrar;
+başvur;apply;recurrir;
+katıl;take part,took part,taken part,taking part;participar;
+birleş;unite;unirse;
+böl;divide;dividir;
+paylaş;share;compartir;
+sahip ol;have,had;tener;
+âşık ol;fall in love,fell in love,fallen in love,falling in love;enamorarse;
+yok et:ed;destroy;destruir;
+gerek:gerek;be necessary,was necessary,been necessary,being necessary;necesitar;x
+ihtiyaç duy;need;necesitar;
+yet;suffice;bastar;
+benze;resemble;parecerse;
+ait ol;belong;pertenecer;
+var ol;exist;existir;
+ol;happen;ocurrir;x

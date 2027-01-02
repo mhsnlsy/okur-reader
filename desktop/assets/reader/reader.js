@@ -399,6 +399,8 @@
     var mark = el && el.closest('mr-h.mr-hl');
     if (mark) { emit('highlight', { id: Number(mark.getAttribute('data-id')) }); return; }
     // the second click of a double click is not a tap; the host drops the page turn the first click started
+    var w = el && el.closest('[data-pd]');
+    if (w) { emit('word', { ids: w.getAttribute('data-pd'), text: w.textContent.replace(SKIP, ''), original: w.getAttribute('data-t') }); return; }
     emit('tap', { x: ev.clientX / window.innerWidth, y: ev.clientY / window.innerHeight });
   });
 
