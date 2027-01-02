@@ -7,9 +7,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
-import androidx.test.uiautomator.Until
 import app.okur.engine.weave.WeavePlan
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -34,6 +32,22 @@ class DilTest {
         t.chunked(3000).forEachIndexed { i, p -> Log.i("DILSHOT", "$name ${"%03d".format(i)} $p") }
     }
     private fun wait(tag: String) = rule.waitUntil(30000) { rule.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    private fun webs(v: android.view.View): List<android.webkit.WebView> = if (v is android.webkit.WebView) listOf(v) else (v as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).flatMap { webs(g.getChildAt(it)) } }.orEmpty()
+    /** Touches a foreign word where it stands on the screen, like a finger. */
+    private fun tapWord(text: String) {
+        val done = java.util.concurrent.CountDownLatch(1); var at: List<Float>? = null
+        rule.runOnUiThread {
+            val w = webs(rule.activity.window.decorView).first { it.alpha > 0 }
+            w.evaluateJavascript("(function(){var l=[].slice.call(document.querySelectorAll('[data-pd]')).filter(function(e){var r=e.getClientRects()[0];return e.textContent.indexOf('$text')>=0&&r.left>=0&&r.right<=innerWidth});if(!l.length)return '';var r=l[0].getClientRects()[0];return [(r.left+r.width/2)/innerWidth,(r.top+r.height/2)/innerHeight].join(',')})()") { r ->
+                val p = IntArray(2); w.getLocationOnScreen(p)
+                at = r.trim('"').split(',').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 2 }?.let { listOf(p[0] + it[0] * w.width, p[1] + it[1] * w.height) }
+                done.countDown()
+            }
+        }
+        done.await(10, java.util.concurrent.TimeUnit.SECONDS)
+        assertNotNull("no woven word on the page", at)
+        device.click(at!![0].toInt(), at!![1].toInt())
+    }
     private fun location() = runBlocking { app.db.dao().books().first().first().location }
 
     @Test fun walk() {
@@ -41,9 +55,8 @@ class DilTest {
         wait("book"); shot("2-ana"); rule.onNodeWithTag("book").performClick()
         wait("setupStart"); shot("3-hazirla"); rule.onNodeWithTag("setupStart").performClick()
         wait("page")
-        val word = device.wait(Until.findObject(By.textContains("llave")), 40000)
-        assertNotNull("no woven word on the page", word); shot("4-sayfa")
-        word.click(); wait("wordCard")
+        Thread.sleep(5000); shot("4-sayfa")
+        tapWord("llave"); wait("wordCard")
         rule.onNodeWithText("la llave  =", substring = true).assertExists(); shot("5-kart")
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         // two pages on, then easier: the place in the story must stay
