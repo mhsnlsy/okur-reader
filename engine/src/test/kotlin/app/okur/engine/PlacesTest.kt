@@ -206,6 +206,26 @@ class PlacesTest {
         found.filter { it.key !in used }.forEach { println("PLACE EXTRA\t${it.name}\t${it.status}\t${it.lat},${it.lon}\t${it.sourceId} ${it.about}") }
         println("PLACE TOTAL $language right=$right wrong=$wrong missed=$missed unanswered=${r.unanswered}")
     }
+    /** With PLACES_WILD=1: articles on very different subjects, with and without the list of words, to see what slips through. */
+    @Test fun wild() {
+        assumeTrue(System.getenv("PLACES_WILD") == "1")
+        val seen = HashMap<String, List<Option>>()
+        fun over(tag: String, s: PlaceSource) = object : PlaceSource { override fun search(name: String, language: String, near: Pair<Double, Double>?) = seen.getOrPut("$tag|$language|$name|${near?.let { "%.1f,%.1f".format(it.first, it.second) }}") { s.search(name, language, near) } }
+        val wiki = over("wd", Wikidata(fetch(150))); val street = over("osm", Fallback(Photon(fetch(500)), Nominatim(fetch(1200))))
+        for (line in File(dir, "wild.txt").readLines().filter { it.isNotBlank() }) {
+            val (l, title) = line.split('|')
+            val o = Json.parseToJsonElement(fetch(300).get("https://$l.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=extracts&explaintext=1&redirects=1&titles=" + java.net.URLEncoder.encode(title, "UTF-8"))).jsonObject
+            val text = o["query"]!!.jsonObject["pages"]!!.jsonArray[0].jsonObject["extract"]?.jsonPrimitive?.content.orEmpty().take(45000)
+            val t = text.split(Regex("(?=\n== )")).filter { it.isNotBlank() }
+            if (t.isEmpty()) { println("WILD $line EMPTY"); continue }
+            for (with in listOf(true, false)) {
+                val names = PlaceFinder(t, with).find(); val r = PlaceResolver(wiki, street, l == "tr", starts(t)); val f = r.resolve(names)
+                println("WILD ## $line list=$with chars=${text.length} shown=${f.count { it.lat != null }} unanswered=${r.unanswered}")
+                for (p in f.filter { it.lat != null }.sortedBy { it.status }) { val c = names.firstOrNull { it.key == p.key }; val m = p.mentions[0]
+                    println("WILD ${if (p.status == PlaceStatus.SURE) "S" else "A"} ${p.name} | ${p.kind} | ${p.about.take(60)} | p=${c?.place} h=${c?.person} n=${p.mentions.size} | ${Sentences.around(t[m.chapter], m.start, m.end, 70)}") }
+            }
+        }
+    }
     private fun fetch(pause: Long) = Fetch { url ->
         Thread.sleep(pause)
         val c = URL(url).openConnection() as HttpURLConnection
