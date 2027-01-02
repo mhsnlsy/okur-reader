@@ -62,11 +62,20 @@ function cueAfter(word, suffix) {
   return null;
 }
 const cueBefore = (word) => LEADING.get(word.toLowerCase().replace(/\.+$/, '')) || null;
-function kindOf(about) {
+const HEAD = new RegExp(W.HEAD), OTHER = new RegExp(W.OTHER, 'i'), SOMEBODY = new RegExp(W.SOMEBODY, 'i'), LAND = new RegExp(W.LAND, 'i');
+function kindIn(about) {
   const d = ' ' + about.toLowerCase() + ' ';
-  for (const [list, kind] of W.kindOf) if (list.some((w) => d.includes(w))) return kind;
+  for (const [list, kind] of W.kindOf) if (list.some((w) => d.includes(w)) || (kind === 'LANDMARK' && d.includes('port ') && !d.includes('city') && !d.includes('town'))) return kind;
   return 'PLACE';
 }
+/** "city in Cambridgeshire" is a city and no bridge: what stands before "in" or "of" says what it is, the rest only where. */
+function kindOf(about) {
+  const head = HEAD.exec(about), kind = head ? kindIn(head[1]) : 'PLACE';
+  return kind !== 'PLACE' ? kind : kindIn(about);
+}
+/** A spot on the earth by its description; battles, paintings, languages and companies have a point as well. */
+const isLand = (about, kind) => !OTHER.test((HEAD.exec(about) || [0, about])[1]) && (kind !== 'PLACE' || LAND.test(about));
+const isSomebody = (about) => SOMEBODY.test(about);
 const KNOWN = new Set(W.known.split(' ').map(key));
 
 // ---------------------------------------------------------------- finding names in the text
@@ -86,6 +95,7 @@ const WITH = full('(y?l[ae]|gil.*)'), OF = full('n?[iuü]n');
 const [GO, LEAVE, BESIDE, SPEAK, SAID] = ['GO', 'LEAVE', 'BESIDE', 'SPEAK', 'SAID'].map((n) => words(W[n]));
 const [BODY, TITLES, TITLES_AFTER, BEGINNINGS, STOP] = ['BODY', 'TITLES', 'TITLES_AFTER', 'BEGINNINGS', 'STOP'].map((n) => setOf(W[n]));
 const NEVER = new Set(W.NEVER.split(' ').map(key));
+const SIDES = new Set(W.SIDES.split(' ').map(key));
 const JOIN = new Set(W.JOIN.split(' '));
 const starts = (w, stems) => stems.some((s) => w.startsWith(s));
 const BREAKS = /[.!?…:\n"“”«»—–•*]/;
@@ -101,7 +111,7 @@ class Finder {
     for (const x of found.values()) if (!x.kind) {
       const last = x.base.slice(x.base.lastIndexOf(' ') + 1), f = fold(x.base);
       x.never = last !== x.base ? NEVER.has(key(last)) && x.place < 2
-        : NEVER.has(x.key) || (!KNOWN.has(key(x.base)) && ((this.authors.has(f) && x.place < 2) || ((this.smallCount.get(f) || 0) >= x.mentions.length && x.place < 2)));
+        : NEVER.has(x.key) || SIDES.has(x.key) || (!KNOWN.has(key(x.base)) && ((this.authors.has(f) && x.place < 2) || ((this.smallCount.get(f) || 0) >= x.mentions.length && x.place < 2)));
     }
     for (const x of found.values()) if (x.isPerson && (!x.never || x.person >= 1.5)) x.key.split(' ').forEach((k) => people.add(k));
     for (const x of [...found.values()]) {
@@ -284,6 +294,7 @@ function fallback(first, second) {
 }
 
 // ---------------------------------------------------------------- from names to points
+const NATURAL = new Set(W.NATURAL), SIGNS = new Set(W.SIGNS.split(' ').map(key));
 const TOWNLY = new Set(['DISTRICT', 'CITY', 'STATION']);
 const GROUND = new Set(['CITY', 'DISTRICT', 'COUNTRY', 'ISLAND']);
 const PAIRS = [['LANDMARK', 'PARK'], ['LANDMARK', 'WORSHIP'], ['LANDMARK', 'STREET'], ['SHOP', 'CAFE'], ['LANDMARK', 'CULTURE'], ['MOUNTAIN', 'PARK']];
@@ -325,7 +336,7 @@ class Resolver {
       if (o.fame < 60 && !confirmed && o.kind !== 'COUNTRY' && this.closeness(a.c, o, true) === 0 && this.anchors.length) { weak.set(a, [p, o]); open.push(a); } else out.push(p);
     }
     open = open.filter((a) => weak.has(a) || twins.has(a) || !this.notAPlace(a));
-    const local = open.filter((a) => weak.has(a) || twins.has(a) || a.c.kind || (a.c.place >= 1 && a.c.person < 0.5)).sort(by((a) => a.c.mentions.length));
+    const local = open.filter((a) => weak.has(a) || twins.has(a) || a.c.kind || (a.c.place >= 2 && a.c.person < 0.5 && !this.seldom(a.c) && !this.isSign(a.c) && !a.options.some((o) => !placed(o) && a.exact.has(o.id) && isSomebody(o.about)))).sort(by((a) => a.c.mentions.length));
     for (let i = 0; i < local.length; i++) {
       const a = local[i], w = weak.get(a);
       this.check(); this.progress(wanted.length + Math.floor(i * (total - wanted.length) / Math.max(1, local.length)), total);
@@ -420,17 +431,43 @@ class Resolver {
     const other = Math.max(...others.map((o) => o.fame));
     return other >= 10 && other > 2 * Math.max(0, ...places.map((o) => o.fame)) && !places.some((o) => this.closeness(a.c, o, true) > 0);
   }
+  /** "TV", "MS", "CAF": signs that somewhere are the code of a country. */
+  isSign(c) { return c.base.length <= 2 || (c.base.length <= 4 && ![...c.base].some(lowerOnly) && !SIGNS.has(key(c.base))); }
+  /** Named again and again, and hardly ever as a place. */
+  seldom(c) { return !c.base.includes(' ') && c.mentions.length >= 5 && c.place < f32(c.mentions.length * 0.25); }
+  /**
+   * The map would rather miss a place than show one that is none. A bare name needs more than a village that is called so: the book has to speak
+   * of it as of a place, and the world must not know something else by it. None of this depends on a list of names, so it holds for any book.
+   */
+  doubted(a, o, evidence, close, near) {
+    const c = a.c, known = KNOWN.has(key(c.base));
+    const told = (evidence >= 2 && close >= 3) || (evidence >= 3 && o.fame >= 60) || (evidence >= 1 && known);
+    // a square, a station or a street is called so after somebody; by the bare name that somebody is meant
+    if (!NATURAL.has(o.kind) && !told) return true;
+    if (o.kind === 'COUNTRY' || o.fame >= 150) return false;
+    const others = a.options.filter((x) => !placed(x) && a.exact.has(x.id)), other = Math.max(0, ...others.map((x) => x.fame));
+    if (o.fame < 60 && others.some((x) => x.fame >= o.fame && isSomebody(x.about))) return true;
+    if (!told && other > o.fame) return true;
+    if (evidence <= 0 && close < 2 && other * 4 > o.fame) return true;
+    // nothing in the book points there, neither the words around the name nor the other places
+    if (evidence <= 0 && near === 0 && o.fame < 120 && !known) return true;
+    return o.fame < 60 && this.seldom(c);
+  }
   choose(a) {
     const c = a.c;
     if (this.notAPlace(a)) return null;
+    if (!c.cueWord && this.isSign(c)) return null;
     const cued = !!c.cueWord, more = this.variants(c.base), bases = [c.base, ...more].map(key);
     const longer = new Set(cued ? [] : a.options.filter((o) => placed(o) && !a.exact.has(o.id) && o.names.some((n) => bases.some((b) => extends_(key(n), b))) && this.closeness(c, o) >= 1.5).map((o) => o.id));
-    const ranked = a.options.filter((o) => placed(o) && this.shown(c, o) && (a.exact.has(o.id) || longer.has(o.id)) && (!cued || o.kind === 'PLACE' || fits(c.kind, o.kind))).map((o) => {
+    const ranked = a.options.filter((o) => placed(o) && this.shown(c, o) && isLand(o.about, o.kind) && (a.exact.has(o.id) || longer.has(o.id)) && (!cued || o.kind === 'PLACE' || fits(c.kind, o.kind))).map((o) => {
       let s = FAME * Math.log(1 + o.fame) + this.closeness(c, o) - (longer.has(o.id) ? 2 : 0);
       s += c.kind ? (fits(c.kind, o.kind) ? 2 : -1.5) : GROUND.has(o.kind) ? 1 : o.kind === 'PLACE' ? -0.5 : 0;
       return [o, s];
     }).sort((x, y) => y[1] - x[1]);
     if (!ranked.length) return null;
+    // the Black Sea, not a quarter called "Karadeniz": what the whole world knows by a name is meant by it
+    const famous = ranked.findIndex(([o]) => o.fame >= 150 && NATURAL.has(o.kind) && a.exact.has(o.id));
+    if (!cued && famous > 0 && ranked[0][0].fame * 5 < ranked[famous][0].fame) ranked.unshift(ranked.splice(famous, 1)[0]);
     const [b, score] = ranked[0], rival = ranked.find(([o]) => km(o.lat, o.lon, b.lat, b.lon) > 30), near = this.closeness(c, b), close = this.closeness(c, b, true), evidence = f32(c.place - c.person);
     const nowhere = a.options.filter((o) => !placed(o) && a.exact.has(o.id));
     if (cued && nowhere.some((o) => o.kind !== 'PLACE' && fits(c.kind, o.kind) && o.fame > b.fame * 2)) return null;
@@ -438,6 +475,7 @@ class Resolver {
     if (!cued && evidence < 1 && b.fame < 15 && close < 2) return null;
     if (!cued && evidence < 0.5 && b.fame < 40 && close < 2) return null;
     if (!cued && evidence < 0.5 && !longer.has(b.id) && key(b.name) !== key(c.base) && !more.some((v) => key(v) === key(b.name))) return null;
+    if (!cued && this.doubted(a, b, evidence, close, near)) return null;
     if (!cued && evidence < 1 && near < 2 && nowhere.some((o) => o.fame > b.fame)) return null;
     const clear = !rival || score - rival[1] >= 1.2, trusted = near >= 1 || b.fame >= 25;
     return this.place(c, b, !longer.has(b.id) && clear && trusted && (cued || evidence >= f32(0.4) || b.fame >= 60 || near >= 2) ? 'SURE' : 'APPROX');
@@ -455,7 +493,7 @@ class Resolver {
       try { list = await this.street(q, 'en', [spot.lat, spot.lon]); } catch (e) { this.unanswered++; return unknown; }
       const whole = (o) => o.names.some((n) => { const k = key(n); return same.includes(k) || k === key(q) || bag(k) === mine; });
       const part = (o) => c.kind && o.names.some((n) => same.some((s) => ` ${key(n)} `.includes(` ${s} `)));
-      const good = list.filter((o) => this.shown(c, o) && (whole(o) || part(o)) && (c.kind ? fits(c.kind, o.kind) : o.kind !== 'PLACE'));
+      const good = list.filter((o) => this.shown(c, o) && (whole(o) || part(o)) && (c.kind ? fits(c.kind, o.kind) : (NATURAL.has(o.kind) && o.kind !== 'PLACE') || (o.kind === 'STATION' && key(o.name) === key(c.base) && c.place < 2)));
       const b = best(good, (o) => -km(o.lat, o.lon, spot.lat, spot.lon));
       if (!b) continue;
       const d = km(b.lat, b.lon, spot.lat, spot.lon);

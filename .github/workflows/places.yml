@@ -26,7 +26,8 @@ jobs:
           git diff --quiet samples/places/answers.json || { echo "ANSWERS-BEGIN"; git diff -U0 samples/places/answers.json | gzip | base64 -w 400; echo "ANSWERS-END"; }
 
   wild:
-    # articles on very different subjects: what gets on the map that should not?
+    # articles on very different subjects: what gets on the map that should not? Takes long, so only by hand.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4] } }

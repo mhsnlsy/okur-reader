@@ -443,7 +443,6 @@ module.exports = {
     "square",
     "monument",
     "building",
-    "port ",
     "harbour",
     "harbor"
    ],
@@ -503,6 +502,7 @@ module.exports = {
   ],
   [
    [
+    "mahalle",
     "ward",
     "neighborhood",
     "neighbourhood",
@@ -540,10 +540,25 @@ module.exports = {
  "BESIDE": "yakın civar çevre kıyı sahil dolay",
  "SPEAK": "dedi diye sordu güldü gülümse söyle anlat başını cevap yanıt ekledi fısılda bağır omuz iç said asked laughed smiled nodded replied sigara",
  "SAID": "dedi sordu güldü söyledi yanıtladı cevapladı ekledi fısıldadı said asked replied",
+ "SIDES": "batı doğu kuzey güney west east north south",
  "BODY": "eli elleri elini gözleri gözlerini yüzü yüzünü yüzüne saçı saçları sesi annesi babası odası omzu omzuna kolu kolunu yanına yanında mektubu ablası kardeşi sevgilisi face hand hands eyes voice mother father room hair letter",
  "TITLES": "bay bayan mr mrs miss ms dr doktor profesör madam sayın yüzbaşı albay kral prens lord sir",
  "TITLES_AFTER": "bey hanım san kun chan sensei efendi paşa abi abla",
- "NEVER": "osmanlı türk türkler arap araplar rum rumlar ermeni yahudi müslüman müslümanlar hristiyan hıristiyan islam islâm moğol moğollar tatar tatarlar kürt acem frenk selçuklu memluk memlûk safevi safevî abbasi emevi kızılbaş celali celâli bektaşi mevlevi sünni şii yeniçeri yeniçeriler sipahi devşirme kapıkulu paşa çelebi bey ağa efendi hatun hanım sultan padişah şah şehzade halife vezir vezîr veziriazam vezîriâzam sadrazam şeyh şeyhülislam şeyhülislâm kadı kazasker defterdar nişancı beylerbeyi sancakbeyi subaşı valide kanuni kanunî harem enderun divan dîvân ocak sancak tımar timar vakıf medrese ulema ulemâ reaya reâyâ devlet devleti hükümet imparatorluk imparatorluğu krallık cumhuriyet meclis saray tarih tarihi önsöz giriş sonuç kaynakça bibliyografya dizin içindekiler cilt sayfa makale kitap kitabı ansiklopedi ansiklopedisi yayınları yayınevi basımevi matbaası üniversite arşiv arşivi kuran kur'an peygamber hazret hazreti mustafa mehmed mehmet ahmed ahmet süleyman selim murad murat osman orhan bayezid beyazid ibrahim mahmud mahmut abdülhamid abdülmecid abdülaziz ali hasan hüseyin ömer yusuf halil ismail ismâil musa isa davud davut yakub yakup iskender ferhad kemal hamza bekir ebubekir salih rüstem sokollu köprülü sinan evliya ayşe fatma zeynep emine hatice kösem hürrem nurbanu safiye turhan ottoman ottomans janissary janissaries sultan pasha empire islam muslim muslims christian christians introduction preface bibliography index",
+ "HEAD": "^(.+?)(?: in | of | on | at | from | near | between | located |,|\\(|:)",
+ "OTHER": "\\b(battle|war|campaign|siege|treaty|revolution|revolt|event|massacre|painting|sculpture|statue|film|novel|book|poem|album|song|band|series|newspaper|magazine|journal|language|dialect|languages|alphabet|script|company|firm|corporation|bank|brand|manufacturer|organi[sz]ation|agency|association|federation|confederation|party|union|broadcaster|broadcasting|network|body for|institution|parliament|ministry|court|police|headquarters|army|regiment|division|ship|brig|sloop|brig-sloop|frigate|submarine|championship|tournament|club|team|league|award|prize|declaration|document|law|caliphate|empire|dynasty|civili[sz]ation|culture|people|tribe|ethnic|religion|think tank|festival|exhibition|music hall|software|website|asteroid|crater|spacecraft|given name|family name|surname)\\b",
+ "SOMEBODY": "\\b(given name|first name|family name|surname|nickname|title|honorific|character|deity|god|goddess|prophet|saint|king|queen|emperor|sultan|prince|princess|politician|statesman|president|general|officer|writer|author|novelist|poet|playwright|philosopher|scientist|physicist|chemist|biologist|naturalist|mathematician|painter|artist|composer|musician|singer|actor|actress|director|footballer|player|historian|journalist|revolutionary|architect|engineer|physician|economist|explorer|lawyer|theologian)\\b|\\(\\d{3,4}\\s*[–-]|\\bborn\\b",
+ "LAND": "\\b(continent|subcontinent|region|area|department|locality|place|land|mainland|possessions|desert|cape|plain|plateau|cave|islands|countries|country|county|territory|settlement|site|inlet|waterway|basin|coast|steppe|oasis)\\b",
+ "SIGNS": "ABD USA SSCB USSR KKTC BAE UAE KKTC NYC",
+ "NATURAL": [
+  "CITY",
+  "DISTRICT",
+  "COUNTRY",
+  "ISLAND",
+  "MOUNTAIN",
+  "WATER",
+  "PLACE"
+ ],
+ "NEVER": "yunan yunanlar rus ruslar tümen tugay alay osmanlı türk türkler arap araplar rum rumlar ermeni yahudi müslüman müslümanlar hristiyan hıristiyan islam islâm moğol moğollar tatar tatarlar kürt acem frenk selçuklu memluk memlûk safevi safevî abbasi emevi kızılbaş celali celâli bektaşi mevlevi sünni şii yeniçeri yeniçeriler sipahi devşirme kapıkulu paşa çelebi bey ağa efendi hatun hanım sultan padişah şah şehzade halife vezir vezîr veziriazam vezîriâzam sadrazam şeyh şeyhülislam şeyhülislâm kadı kazasker defterdar nişancı beylerbeyi sancakbeyi subaşı valide kanuni kanunî harem enderun divan dîvân ocak sancak tımar timar vakıf medrese ulema ulemâ reaya reâyâ devlet devleti hükümet imparatorluk imparatorluğu krallık cumhuriyet meclis saray tarih tarihi önsöz giriş sonuç kaynakça bibliyografya dizin içindekiler cilt sayfa makale kitap kitabı ansiklopedi ansiklopedisi yayınları yayınevi basımevi matbaası üniversite arşiv arşivi kuran kur'an peygamber hazret hazreti mustafa mehmed mehmet ahmed ahmet süleyman selim murad murat osman orhan bayezid beyazid ibrahim mahmud mahmut abdülhamid abdülmecid abdülaziz ali hasan hüseyin ömer yusuf halil ismail ismâil musa isa davud davut yakub yakup iskender ferhad kemal hamza bekir ebubekir salih rüstem sokollu köprülü sinan evliya ayşe fatma zeynep emine hatice kösem hürrem nurbanu safiye turhan ottoman ottomans janissary janissaries sultan pasha empire islam muslim muslims christian christians introduction preface bibliography index",
  "BEGINNINGS": "ablam abim annem babam kardeşim kız çocuk adam kadın sonra önce dün bugün yarın ertesi oradan buradan orada burada şimdi artık hâlâ hala yine gene belki sanki ne neden niçin nasıl nerede kim kimse hiç her bütün tüm bazı birkaç biraz çok az daha en böyle şöyle öyle böylece ancak yalnız sadece zaten demek yani hem ya da ki için gibi kadar göre doğru karşı bana sana ona bize size onu beni seni bunu şunu onun benim senin bunun bizim sizin kendi içimden birden birdenbire derken oysa üstelik ayrıca hatta gerçekten elbette tabii galiba herhalde sabah akşam gece öğle öğleden gün günler hafta ay yıl yıllar iki üç dört beş altı yedi sekiz dokuz on ilk son eski yeni büyük küçük uzun kısa güzel iyi kötü geç erken yağmur kar rüzgâr rüzgar hava güneş kapı oda ev kahve çay bira işte ayrı arada aradan ardından bir var yok kuzey güney doğu batı tren otobüs taksi hayali eğer her hangi hangi boğaz take come go let look see tell give get make keep put leave stay wait listen please don didn wasn couldn wouldn isn thank thanks good hello well oh ah this that these those there here where why how who which while after before until since because if as so or for with without by into over under when once still even just only now today yesterday tomorrow one two three our your their its me him us them every each some any all most many few much more old new big small long little good bad nothing something everything someone everyone nobody maybe perhaps suddenly finally later again also have has had was were is are be been did do does near inside outside",
  "STOP": "birinci ikinci üçüncü dördüncü beşinci altıncı yedinci sekizinci dokuzuncu onuncu ocak şubat mart nisan mayıs haziran temmuz ağustos eylül ekim kasım aralık pazartesi salı çarşamba perşembe cuma cumartesi pazar bölüm kısım tanrı allah ben sen biz siz onlar bir bu şu ve ama fakat ancak çünkü evet hayır peki tamam bay bayan bey hanım january february march april may june july august september october november december monday tuesday wednesday thursday friday saturday sunday chapter part first second third god mr mrs miss dr the and but he she it they we you in on at to of from his her my i yes no then when what ingilizce türkçe almanca fransızca japonca ispanyolca italyanca rusça english french german japanese spanish turkish",
  "JOIN": "de la le du des of the del di da von der van am en sur"

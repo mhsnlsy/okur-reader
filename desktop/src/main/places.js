@@ -7,7 +7,7 @@ const path = require('path');
 const P = require('../engine/places');
 
 /** Raised together with BookPlaces.VERSION on Android when the finder improves enough to search every book again. */
-const VERSION = 5;
+const VERSION = 6;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const limit = (promise, ms) => { let t; return Promise.race([promise, new Promise((_, no) => { t = setTimeout(() => no(new Error('no answer')), ms); })]).finally(() => clearTimeout(t)); };
 const first = (p) => p.mentions.split(';')[0];

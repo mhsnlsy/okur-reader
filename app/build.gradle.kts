@@ -15,8 +15,8 @@ android {
         applicationId = "app.papyrio.reader"
         minSdk = 26
         targetSdk = 36
-        versionCode = 51
-        versionName = "1.24.0"
+        versionCode = 52
+        versionName = "1.25.0"
         buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"${cfg("OKUR_GOOGLE_CLIENT_SECRET") ?: ""}\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
