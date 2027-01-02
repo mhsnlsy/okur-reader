@@ -15,5 +15,4 @@ body.mr-on #mr-flow { visibility: visible; }
 mr-h { color: inherit; }
 mr-h.mr-note { border-bottom: 2px dashed currentColor; }
 #mr-view #mr-flow mr-h.mr-tts { background: rgba(103, 80, 164, .30) !important; }
-/* words of the other language: a little of the blue door, readable on every paper */
-#mr-view #mr-flow [data-pd] { color: color-mix(in srgb, currentColor 45%, #2f8bf0) !important; hyphens: manual; }
+#mr-view #mr-flow [data-pd] { hyphens: manual; }

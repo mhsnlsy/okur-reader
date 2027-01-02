@@ -63,7 +63,7 @@ class DilTest {
         repeat(2) { device.click(device.displayWidth * 9 / 10, device.displayHeight / 2); Thread.sleep(1500) }
         shot("6-ilerde")
         val before = location(); assertNotEquals("0:0", before)
-        device.click(device.displayWidth / 2, device.displayHeight / 2); wait("mix"); rule.onNodeWithTag("mix").performClick()
+        device.click(device.displayWidth / 2, device.displayHeight / 8); wait("mix"); rule.onNodeWithTag("mix").performClick()
         wait("mixPanel"); shot("7-karisim"); rule.onNodeWithTag("easier").performClick()
         rule.waitUntil(30000) { runBlocking { WeavePlan.parse(app.db.dao().books().first().first().weave)!!.steps.size == 2 } }
         wait("page"); Thread.sleep(2500); shot("8-kolay")
