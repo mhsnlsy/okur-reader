@@ -446,8 +446,9 @@ class Resolver {
     if (!NATURAL.has(o.kind) && !told) return true;
     if (o.kind === 'COUNTRY' || o.fame >= 150) return false;
     const others = a.options.filter((x) => !placed(x) && a.exact.has(x.id)), other = Math.max(0, ...others.map((x) => x.fame));
-    if (o.fame < 60 && others.some((x) => x.fame >= o.fame && isSomebody(x.about))) return true;
-    if (!told && other > o.fame) return true;
+    const meant = told || (evidence >= 1 && close >= 3);
+    if (o.fame < 60 && !meant && others.some((x) => x.fame >= o.fame && isSomebody(x.about))) return true;
+    if (!meant && other > o.fame) return true;
     if (evidence <= 0 && close < 2 && other * 4 > o.fame) return true;
     // nothing in the book points there, neither the words around the name nor the other places
     if (evidence <= 0 && near === 0 && o.fame < 120 && !known) return true;

@@ -204,8 +204,9 @@ class PlaceResolver(
         if (o.kind == PlaceKind.COUNTRY || o.fame >= 150) return false
         val others = a.options.filter { !it.placed && it.id in a.exact }
         val other = others.maxOfOrNull { it.fame } ?: 0
-        if (o.fame < 60 && others.any { it.fame >= o.fame && PlaceNames.isSomebody(it.about) }) return true
-        if (!told && other > o.fame) return true
+        val meant = told || evidence >= 1f && close >= 3
+        if (o.fame < 60 && !meant && others.any { it.fame >= o.fame && PlaceNames.isSomebody(it.about) }) return true
+        if (!meant && other > o.fame) return true
         if (evidence <= 0f && close < 2 && other * 4 > o.fame) return true
         // nothing in the book points there, neither the words around the name nor the other places
         if (evidence <= 0f && near == 0.0 && o.fame < 120 && !KnownPlaces.has(c.base)) return true

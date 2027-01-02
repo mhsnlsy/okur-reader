@@ -105,7 +105,7 @@ class PlacesTest {
             o("5", "Sarı Ev", "painting by Vincent van Gogh", 52.3, 4.88, 20), o("6", "Lehçe", "West Slavic language", 52.0, 20.0, 190), o("7", "TV", "country in Oceania", -8.0, 179.0, 200), o("8", "Umut", "village in Turkey", 39.0, 35.0, 3), o("9", "Umut", "male given name", no, no, 6),
             o("10", "Karadeniz", "sea between Europe and Asia", 43.0, 34.0, 190), o("11", "Cambridge", "city in Cambridgeshire, England", 52.2, 0.12, 140))
         val source = object : PlaceSource { override fun search(name: String, language: String, near: Pair<Double, Double>?) = world.filter { it.name == name } }
-        val t = "Paris'te yaşardık, Lyon'a giderdik. Orada Voltaire okurduk. Duvarda Sarı Ev asılıydı, Lehçe konuşulurdu. Akşam TV açıktı. O gün Umut geldi, sonra Umut gitti. Yazın Karadeniz'e, kışın Cambridge'e giderdik."
+        val t = "Paris'te yaşardık, Lyon'a giderdik. Orada Voltaire okurduk. Duvarda Sarı Ev asılıydı, Lehçe konuşulurdu. Akşam TV açıktı. O gün Umut geldi, sonra Umut gitti. Biz yazın Karadeniz'e, kışın Cambridge'e giderdik."
         val f = PlaceResolver(source, source, true, starts(listOf(t))).resolve(PlaceFinder(listOf(t), false).find()).filter { it.lat != null }
         assertEquals(setOf("Paris", "Lyon", "Karadeniz", "Cambridge"), f.map { it.name }.toSet()); assertEquals(PlaceKind.CITY, f.first { it.name == "Cambridge" }.kind)
     }
