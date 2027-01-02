@@ -13,3 +13,13 @@ tr|Futbol
 en|Charles Darwin
 en|Sherlock Holmes
 en|Bitcoin
+tr|Nâzım Hikmet
+tr|Moby Dick
+tr|Albert Einstein
+tr|Kürk Mantolu Madonna
+tr|Felsefe
+tr|Japonya tarihi
+tr|Frida Kahlo
+en|Napoleon
+en|Dracula
+en|Marie Curie

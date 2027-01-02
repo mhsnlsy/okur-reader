@@ -208,19 +208,27 @@ class PlacesTest {
     }
     /** With PLACES_WILD=1: articles on very different subjects, with and without the list of words, to see what slips through. */
     @Test fun wild() {
-        assumeTrue(System.getenv("PLACES_WILD") == "1")
-        val seen = HashMap<String, List<Option>>()
-        fun over(tag: String, s: PlaceSource) = object : PlaceSource { override fun search(name: String, language: String, near: Pair<Double, Double>?) = seen.getOrPut("$tag|$language|$name|${near?.let { "%.1f,%.1f".format(it.first, it.second) }}") { s.search(name, language, near) } }
+        val part = System.getenv("PLACES_WILD")?.toIntOrNull(); val kept = File(System.getenv("PLACES_KEPT") ?: "none")
+        assumeTrue(part != null)
+        // with PLACES_KEPT the texts and answers of an earlier run are used again, and nothing is asked
+        val type = MapSerializer(String.serializer(), ListSerializer(Option.serializer()))
+        val seen = HashMap<String, List<Option>>(); val offline = kept.isDirectory
+        if (offline) kept.listFiles()!!.filter { it.name.endsWith(".answers.json") }.forEach { seen += Json.decodeFromString(type, it.readText()) }
+        var unknown = 0
+        fun over(tag: String, s: PlaceSource) = object : PlaceSource { override fun search(name: String, language: String, near: Pair<Double, Double>?) = seen.getOrPut("$tag|$language|$name|${near?.let { "%.1f,%.1f".format(java.util.Locale.US, it.first, it.second) }}") { if (offline) { unknown++; emptyList() } else s.search(name, language, near) } }
         val wiki = over("wd", Wikidata(fetch(150))); val street = over("osm", Fallback(Photon(fetch(500)), Nominatim(fetch(1200))))
-        for (line in File(dir, "wild.txt").readLines().filter { it.isNotBlank() }) {
+        val out = File("build/wild").apply { mkdirs() }
+        for ((n, line) in File(dir, "wild.txt").readLines().filter { it.isNotBlank() }.withIndex()) {
+            if (!offline && n % 5 != part) continue
             val (l, title) = line.split('|')
-            val o = Json.parseToJsonElement(fetch(300).get("https://$l.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=extracts&explaintext=1&redirects=1&titles=" + java.net.URLEncoder.encode(title, "UTF-8"))).jsonObject
-            val text = o["query"]!!.jsonObject["pages"]!!.jsonArray[0].jsonObject["extract"]?.jsonPrimitive?.content.orEmpty().take(45000)
+            val o by lazy { Json.parseToJsonElement(fetch(300).get("https://$l.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&prop=extracts&explaintext=1&redirects=1&titles=" + java.net.URLEncoder.encode(title, "UTF-8"))).jsonObject }
+            val text = if (offline) File(kept, "$n.txt").takeIf { it.exists() }?.readText().orEmpty() else o["query"]!!.jsonObject["pages"]!!.jsonArray[0].jsonObject["extract"]?.jsonPrimitive?.content.orEmpty().take(40000).also { File(out, "$n.txt").writeText(it) }
             val t = text.split(Regex("(?=\n== )")).filter { it.isNotBlank() }
             if (t.isEmpty()) { println("WILD $line EMPTY"); continue }
             for (with in listOf(true, false)) {
                 val names = PlaceFinder(t, with).find(); val r = PlaceResolver(wiki, street, l == "tr", starts(t)); val f = r.resolve(names)
-                println("WILD ## $line list=$with chars=${text.length} shown=${f.count { it.lat != null }} unanswered=${r.unanswered}")
+                println("WILD ## $line list=$with chars=${text.length} shown=${f.count { it.lat != null }} unanswered=${r.unanswered} unknown=$unknown")
+                if (!offline) File(out, "$part.answers.json").writeText(Json.encodeToString(type, seen))
                 for (p in f.filter { it.lat != null }.sortedBy { it.status }) { val c = names.firstOrNull { it.key == p.key }; val m = p.mentions[0]
                     println("WILD ${if (p.status == PlaceStatus.SURE) "S" else "A"} ${p.name} | ${p.kind} | ${p.about.take(60)} | p=${c?.place} h=${c?.person} n=${p.mentions.size} | ${Sentences.around(t[m.chapter], m.start, m.end, 70)}") }
             }
