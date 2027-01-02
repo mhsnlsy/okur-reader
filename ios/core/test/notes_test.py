@@ -44,6 +44,11 @@ with sync_playwright() as pw:
     p1.evaluate('window.__ev=[]'); box = p1.evaluate('(()=>{const r=document.getElementById("a2").getBoundingClientRect();return [r.right+6,r.top-5]})()')
     p1.touchscreen.tap(*box); p1.wait_for_timeout(400); ev = p1.evaluate('window.__ev'); ok = ev and ev[0].get('href') == 'notlar.xhtml#n2'; fails += not ok; print('ok  ' if ok else 'FAIL', 'near touch', '' if ok else ev)
     p1.evaluate('window.__ev=[]'); p1.touchscreen.tap(188, 560); p1.wait_for_timeout(400); ev = p1.evaluate('window.__ev'); ok = ev and ev[0]['type'] == 'tap'; fails += not ok; print('ok  ' if ok else 'FAIL', 'plain touch', '' if ok else ev)
+    # read aloud: the page (Android, Mac) and the sleeping core (iPhone) say the same, without the note numbers
+    for c in range(len(ch)):
+        dom = view(c).evaluate('MR.sentences(0)'); own = call('sentences', o['token'], c); ok = len(dom) > 0 and dom == own; fails += not ok
+        print('ok  ' if ok else 'FAIL', 'spoken', ch[c], '' if ok else [x for x in zip(dom, own) if x[0] != x[1]][:2])
+    said = ' '.join(x['t'] for x in call('sentences', o['token'], 0)); ok = 'Cümle 3. Cümle 4. Cümle 5.' in said and 'Cümle 14 45.' in said; fails += not ok; print('ok  ' if ok else 'FAIL', 'note numbers are silent', '' if ok else said[:300])
     b.close()
 os.makedirs(os.path.join(ROOT, 'engine/src/test/resources'), exist_ok=True)
 json.dump(out, open(os.path.join(ROOT, 'engine/src/test/resources/notes.json'), 'w', encoding='utf8'), ensure_ascii=False, indent=1)

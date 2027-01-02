@@ -16,6 +16,7 @@ const { Dictionary } = require('../../../desktop/src/main/dictionary');
 const { Vocab, qualifies } = require('../../../desktop/src/main/vocab');
 const HText = require('../../../desktop/src/main/highlightstext');
 const Kindle = require('../../../desktop/src/main/kindle');
+const Spoken = require('../../../desktop/src/engine/spoken');
 
 const ENV = (globalThis.PAPYRIO_ENV = N.sync('env', {}));
 
@@ -202,32 +203,65 @@ const api = {
     const s = sessions.get(token); if (!s) return [];
     return s.index.search(query).map((h) => ({ location: `${h.chapter}:${h.start}:${h.end}`, before: h.before, match: h.match, after: h.after, label: ((n) => T('%' + n, n + '%', n + '\u00a0%'))(Math.round(s.index.progress(h.chapter, h.start) * 100)) }));
   },
+  /** Where the sentences of a PDF page begin and end. */
+  speechCuts(text) { return Spoken.speechCuts(text); },
   /** Sentences of a chapter for reading aloud, by the rules of MR.sentences in reader.js; works while the page itself is asleep in the background. */
   sentences(token, chapter) {
     const s = sessions.get(token), p = s && s.book.chapters[chapter], bytes = p && s.book.read(p);
     if (!bytes) return [];
     const BLOCK = new Set(['p', 'div', 'li', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote', 'td', 'dt', 'dd', 'pre', 'section']);
-    const out = []; let buf = '', first = 0, last = 0, pos = 0, block = null;
-    const flush = () => { const t = buf.trim(); if (t) out.push({ s: first, e: last + 1, t }); buf = ''; };
-    const text = (n, b) => {
-      if (b !== block) { flush(); block = b; }
-      const clean = n.data.replace(/[\u00AD\r]/g, '');
-      for (let k = 0; k < clean.length; k++) {
-        const c = clean[k], space = /\s/.test(c);
-        if (!buf && space) continue;
-        if (!buf) first = pos + k;
-        buf += space ? ' ' : c; last = pos + k;
-        if ((/[.!?…]/.test(c) && (k + 1 >= clean.length || /\s/.test(clean[k + 1]))) || buf.length > 600) flush();
+    const NOTE = new Set(['p', 'div', 'li', 'blockquote', 'td', 'dt', 'dd', 'section', 'aside']);
+    const root = E.Html.body(bytes, s.book.xhtml, p);
+    const tag = (n) => (n.name || '').toLowerCase(), attr = (n, k) => (n.attribs && n.attribs[k]) || '';
+    const textOf = (n) => n.type === 'text' ? n.data : ['script', 'style'].includes(tag(n)) ? '' : (n.children || []).map(textOf).join('');
+    const up = (n, ok) => { while (n && !ok(n)) n = n.parent; return n || null; };
+    // what is not read aloud: note numbers in the text, and notes that stand in the same chapter
+    const quiet = new Set(), links = [], ids = new Map(), order = new Map();
+    const look = (n) => {
+      if (n.type === 'text') return;
+      const t = tag(n), id = attr(n, 'id') || attr(n, 'name');
+      order.set(n, order.size);
+      if (id && !ids.has(id)) ids.set(id, n);
+      if ((NOTE.has(t) || t === 'ol' || t === 'ul') && Spoken.namedNote(attr(n, 'epub:type'), attr(n, 'role'), attr(n, 'class'), attr(n, 'id'))) quiet.add(n);
+      if (t === 'a' && attr(n, 'href').includes('#')) links.push(n);
+      (n.children || []).forEach(look);
+    };
+    look(root);
+    const hasSup = (n) => tag(n) === 'sup' || (n.children || []).some(hasSup);
+    for (const a of links) {
+      const label = textOf(a), mark = Spoken.noteMark(label);
+      if (!mark) continue;
+      let id = attr(a, 'href').split('#').slice(1).join('#'); try { id = decodeURIComponent(id); } catch { /* as written */ }
+      const target = ids.get(id), note = target && up(target, (x) => NOTE.has(tag(x)));
+      const inside = note && up(a, (x) => x === note);
+      const found = note && !inside && order.get(note) > order.get(a) && Spoken.startsWithMark(textOf(note), mark);
+      const home = up(a.parent, (x) => BLOCK.has(tag(x))) || root;
+      let front = '', hit = false;
+      const before = (n) => { if (hit) return; if (n === a) { hit = true; return; } if (n.type === 'text') front += n.data; else (n.children || []).forEach(before); };
+      before(home);
+      const sup = up(a, (x) => tag(x) === 'sup');
+      const named = /noteref|footnote-?ref|fnref|footnote-?anchor/i.test(attr(a, 'epub:type') + ' ' + attr(a, 'role') + ' ' + attr(a, 'class'));
+      if (!(named || sup || hasSup(a) || /^[¹²³⁰⁴-⁹]+$/.test(label.trim()) || (found && front.trim()) || Spoken.besideWord(label, front))) continue;
+      quiet.add(sup && Spoken.noteMark(textOf(sup)) ? sup : a);
+      if (found) quiet.add(note);
+    }
+    const out = []; let buf = '', map = [], pos = 0, block = null;
+    const flush = () => { for (const [x, y] of Spoken.speechCuts(buf)) out.push({ s: map[x], e: map[y - 1] + 1, t: buf.slice(x, y) }); buf = ''; map = []; };
+    const walk = (n, b, silent) => {
+      if (n.type === 'text') {
+        const clean = n.data.replace(/[\u00AD\r]/g, '');
+        if (!silent) {
+          if (b !== block) { flush(); block = b; }
+          for (let k = 0; k < clean.length; k++) { buf += /\s/.test(clean[k]) ? ' ' : clean[k]; map.push(pos + k); }
+        }
+        pos += clean.length;
+        return;
       }
-      pos += clean.length;
-    };
-    const walk = (n, b) => {
-      if (n.type === 'text') return text(n, b);
-      const name = (n.name || '').toLowerCase();
+      const name = tag(n);
       if (name === 'script' || name === 'style') return;
-      (n.children || []).forEach((c) => walk(c, BLOCK.has(name) ? n : b));
+      (n.children || []).forEach((c) => walk(c, BLOCK.has(name) ? n : b, silent || quiet.has(n)));
     };
-    walk(E.Html.body(bytes, s.book.xhtml, p), null);
+    walk(root, null, false);
     flush();
     return out;
   },

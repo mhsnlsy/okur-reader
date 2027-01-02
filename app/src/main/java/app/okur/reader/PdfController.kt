@@ -1,5 +1,6 @@
 package app.okur.reader
 
+import app.okur.engine.speech.SpokenText
 import app.okur.engine.tr
 import android.content.Context
 import android.graphics.Bitmap
@@ -323,10 +324,7 @@ class PdfController(context: Context, file: File, startLocation: String) : Reade
         worker.execute {
             if (closed) return@execute
             val t = text.page(index).text
-            val list = Regex("[^.!?…]+[.!?…]*").findAll(t).mapNotNull { m ->
-                val s = m.value.replace(Regex("\\s+"), " ").trim()
-                if (s.isEmpty()) null else Sentence("$index:${m.range.first}:${m.range.last + 1}", s)
-            }.toList()
+            val list = SpokenText.cuts(t).map { Sentence("$index:${it.first}:${it.last + 1}", SpokenText.said(t.substring(it))) }
             main.post { result(list) }
         }
     }
