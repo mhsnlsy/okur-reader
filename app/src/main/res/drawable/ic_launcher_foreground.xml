@@ -1,5 +1,7 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FFF7E8" android:pathData="M32,34 C40,31 48,32 53,37 L53,77 C48,73 40,72 32,74 Z"/>
-    <path android:fillColor="#FFE2AE" android:pathData="M76,34 C68,31 60,32 55,37 L55,77 C60,73 68,72 76,74 Z"/>
-    <path android:fillColor="#F2A93B" android:pathData="M65,33 L71,33 L71,52 L68,48 L65,52 Z"/>
+    <!-- a blue door ajar, with light behind it -->
+    <path android:fillColor="#F9DD92" android:pathData="M38,28h32v52h-32z"/>
+    <path android:fillColor="#3B93EF" android:pathData="M38,28L60,34V86L38,80z"/>
+    <path android:fillColor="#1256A8" android:pathData="M42,35L56,38.8V54L42,50.5zM42,56L56,59.5V78L42,74.2z"/>
+    <path android:fillColor="#F4CF73" android:pathData="M57.6,58m-1.8,0a1.8,1.8 0 1,0 3.6,0a1.8,1.8 0 1,0 -3.6,0"/>
 </vector>

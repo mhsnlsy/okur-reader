@@ -62,7 +62,6 @@ class ReflowController(
     private var highlights: List<Highlight> = emptyList()
     private var searchMark: IntArray? = null
     private var searchChapter = -1
-    private var spoken: IntArray? = null
     private var counts = IntArray(book.chapters.size) { -1 }
     private var countingChapter = -1
     private var countingKey = ""
@@ -201,6 +200,7 @@ class ReflowController(
             "selection" -> selection = Selection(e.getString("text"), "$chapter:${e.getInt("start")}:${e.getInt("end")}",
                 e.getDouble("top").toFloat(), e.getDouble("bottom").toFloat())
             "selectionClear" -> selection = null
+            "word" -> if (footnote != null) footnote = null else tappedWord = TappedWord(e.getString("ids").split('|'), e.getString("text"), e.getString("original"))
             "highlight" -> tappedHighlight = e.getLong("id")
         }
     }
@@ -365,7 +365,6 @@ class ReflowController(
         }
         val m = JSONObject().put("highlights", items)
         searchMark?.takeIf { searchChapter == chapter }?.let { m.put("search", JSONArray(it)) }
-        spoken?.let { m.put("tts", JSONArray(it)) }
         js("MR.setMarks($m)")
     }
 
@@ -389,34 +388,6 @@ class ReflowController(
         if (searchMark == null) return
         searchMark = null
         pushMarks()
-    }
-
-    override fun sentences(result: (List<Sentence>) -> Unit) {
-        if (!ready) return result(emptyList())
-        js("JSON.stringify(MR.sentences($offset))") { raw ->
-            val list = runCatching {
-                val a = JSONArray(org.json.JSONTokener(raw).nextValue() as String)
-                (0 until a.length()).map { val o = a.getJSONObject(it); Sentence("$chapter:${o.getInt("s")}:${o.getInt("e")}", o.getString("t")) }
-            }.getOrDefault(emptyList())
-            result(list)
-        }
-    }
-
-    override fun showSpoken(sentence: Sentence?) {
-        if (sentence == null) { spoken = null; pushMarks(); return }
-        val (c, s, e) = sentence.location.split(':').map { it.toInt() }
-        if (c != chapter) return
-        spoken = intArrayOf(s, e)
-        pushMarks()
-        if (s >= visibleEnd || s < offset) js("MR.goOffset($s)")
-    }
-
-    override fun nextSection(done: () -> Unit): Boolean {
-        if (chapter >= book.chapters.size - 1) return false
-        spoken = null
-        waiting = { done() }
-        load(chapter + 1, Start())
-        return true
     }
 
     override fun excerpt(result: (String) -> Unit) {

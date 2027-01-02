@@ -119,23 +119,14 @@ fun ReaderFooter(r: ReaderSettings, p: Position?, marks: List<Float>, onSeek: (F
 /** The quick settings panel; every change applies at once. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QuickPanel(app: OkurApp, pdf: Boolean, config: ReadingConfig, session: ConfigSession, pdfSettings: PdfSettings, onAdvanced: () -> Unit, close: () -> Unit) {
+fun QuickPanel(app: OkurApp, config: ReadingConfig, session: ConfigSession, onAdvanced: () -> Unit, close: () -> Unit) {
     val r = config.reader
     fun set(x: ReaderSettings) = session.update(config.copy(reader = x))
-    fun setPdf(p: PdfSettings) { app.scope.launch { app.prefs.setPdf(p) } }
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), scrimColor = Color.Transparent) {
         NightLight()
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).testTag("quickPanel"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             ThemeSwatches(r) { set(r.copy(theme = it)) }
-            if (pdf) {
-                ChoiceRow(tr("Sayfa görünümü", "Page view", "Vista de página"), PdfMode.entries, pdfSettings.mode, { it.label }) { setPdf(pdfSettings.copy(mode = it)) }
-                // pages below each other always fill the width
-                if (pdfSettings.mode != PdfMode.CONT) ChoiceRow(tr("Sığdırma", "Fit", "Ajuste"), PdfFit.entries, pdfSettings.fit, { it.label }) { setPdf(pdfSettings.copy(fit = it)) }
-                // scrolling never changes the zoom
-                if (pdfSettings.mode != PdfMode.CONT) SwitchRow(tr("Sayfa değişince aynı zoom korunsun", "Keep the zoom when the page changes", "Conservar el zoom al cambiar de página"), pdfSettings.keepZoom, { setPdf(pdfSettings.copy(keepZoom = it)) })
-                SwitchRow(tr("Temayı PDF sayfasına uygula", "Apply the theme to PDF pages", "Aplicar el tema a las páginas PDF"), pdfSettings.applyTheme, { setPdf(pdfSettings.copy(applyTheme = it)) }, tr("Yalnız renkler değişir, sayfa düzeni korunur", "Only the colors change; the layout stays the same", "Solo cambian los colores; la disposición sigue igual"))
-                StepRow(tr("Karartma", "Dimming", "Atenuación"), pdfSettings.dim, 0f..0.7f, 0.05f, { tr("%${(it * 100).toInt()}", "${(it * 100).toInt()}%", "${(it * 100).toInt()} %") }) { setPdf(pdfSettings.copy(dim = it)) }
-            } else {
+            run {
                 SwitchRow(tr("EPUB stil ayarlarını uygula", "Use the book's EPUB styles", "Usar los estilos EPUB del libro"), r.useBookCss, { set(r.copy(useBookCss = it)) }, tr("Kitabın kendi CSS'i", "The book's own CSS", "El CSS propio del libro"))
                 DropRow(tr("Yazı tipi", "Font", "Tipo de letra"), app.fonts.families(), r.fontFamily, { it }) { set(r.copy(fontFamily = it)) }
                 StepRow(tr("Yazı boyutu", "Font size", "Tamaño de letra"), r.fontSize.toFloat(), 10f..48f, 1f, { "${it.toInt()}" }) { set(r.copy(fontSize = it.toInt())) }
@@ -207,7 +198,7 @@ fun ContentsSheet(app: OkurApp, controller: ReaderController, bookmarks: List<Bo
                 if (highlights.isEmpty()) item { Text(tr("Metne uzun basıp seçerek vurgu ve not ekleyebilirsin.", "Press and hold text to select it, then highlight it or add a note.", "Mantén pulsado el texto para seleccionarlo y después resáltalo o añade una nota."), Modifier.padding(24.dp)) }
                 items(highlights, key = { it.id }) { h ->
                     ListItem({ Text(h.selectedText, maxLines = 3) }, Modifier.clickable {
-                        val p = h.location.split(':'); go("${p[0]}:${if (controller is PdfController) 0 else p[1]}")
+                        val p = h.location.split(':'); go("${p[0]}:${p[1]}")
                     },
                         supportingContent = { if (h.note.isNotEmpty()) Text(h.note) },
                         leadingContent = { Box(Modifier.size(16.dp).clip(CircleShape).background(hexColor(h.color))) },
@@ -340,57 +331,4 @@ fun NoteDialog(text: String, note: String, color: String, onDismiss: () -> Unit,
                 TextButton(onDismiss) { Text(tr("Vazgeç", "Cancel", "Cancelar")) }
             }
         })
-}
-
-@Composable
-fun SpeechBar(speech: Speech, rate: Float, onSettings: () -> Unit, onRate: (Float) -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth().testTag("speechBar")) {
-        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ speech.skip(-1) }) { Icon(Icons.Default.SkipPrevious, tr("Önceki cümle", "Previous sentence", "Frase anterior")) }
-            IconButton({ if (speech.paused) speech.resume() else speech.pause() }) { Icon(if (speech.paused) Icons.Default.PlayArrow else Icons.Default.Pause, tr("Duraklat / devam", "Pause / resume", "Pausar / reanudar")) }
-            IconButton({ speech.skip(1) }) { Icon(Icons.Default.SkipNext, tr("Sonraki cümle", "Next sentence", "Frase siguiente")) }
-            TextButton({ val next = listOf(0.75f, 1f, 1.25f, 1.5f, 2f); onRate(next[(next.indexOf(rate) + 1) % next.size]) }) { Text("${rate}x") }
-            Spacer(Modifier.weight(1f))
-            IconButton(onSettings) { Icon(Icons.Default.Settings, tr("Ses ayarları", "Voice settings", "Ajustes de voz")) }
-            IconButton({ speech.stopAll() }) { Icon(Icons.Default.Stop, tr("Sesli okumayı kapat", "Stop reading aloud", "Detener la lectura en voz alta")) }
-        }
-    }
-}
-
-
-/** What the in-app dictionary dialog shows: the selection, what the offline dictionary found (or null), and whether the phone is online. */
-class DictView(val text: String, val entry: DictEntry?, val online: Boolean, val saved: Boolean)
-
-/** The offline dictionary, shown by the "Çevir" button when there is no connection (or no Google Translate app) to show its popup. */
-@Composable
-fun DictionaryDialog(v: DictView, bookLanguage: String, onDismiss: () -> Unit) {
-    val context = androidx.compose.ui.platform.LocalContext.current
-    var dict by remember { mutableStateOf(DictPrefs.selected(context)) }
-    val entry by produceState(v.entry, dict) { value = if (dict == DictPrefs.selected(context) && v.entry != null) v.entry else OfflineDictionary.lookup(context, v.text, dict) }
-    AlertDialog(onDismiss,
-        title = { Text(v.text.trim().take(60)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Dict.entries.forEach { d -> FilterChip(dict == d, { dict = d; DictPrefs.select(context, d) }, { Text(d.label, style = MaterialTheme.typography.labelSmall) }) }
-                }
-                val e = entry
-                if (e != null) {
-                    if (!e.headword.equals(v.text.trim(), ignoreCase = true) && !v.text.trim().contains(' ')) Text(tr("Sözlük maddesi: ${e.headword}", "Dictionary entry: ${e.headword}", "Entrada del diccionario: ${e.headword}"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    OfflineDictionary.lines(e.meaning).forEachIndexed { i, line ->
-                        val n = OfflineDictionary.lines(e.meaning).size
-                        // long entries run on into idioms and phrases: the senses first, the rest on a tap
-                        var open by remember(line) { mutableStateOf(false) }
-                        val long = line.length > 260
-                        val shown = if (!long || open) line else line.take(260).let { cut -> val k = maxOf(cut.lastIndexOf(';'), cut.lastIndexOf(',')); (if (k > 80) cut.take(k) else cut).trim() + " …" }
-                        Text(if (n > 1 && !line.contains(": ")) "${i + 1}. $shown" else shown, style = MaterialTheme.typography.bodyLarge,
-                            modifier = if (long && !open) Modifier.clickable { open = true } else Modifier)
-                    }
-                } else Text(if (v.online) tr("Sözlükte bulunamadı.", "Not found in the dictionary.", "No está en el diccionario.") else tr("Sözlükte bulunamadı. İnternete bağlanınca “Çevir” Google Çeviri'yi açar.", "Not found in the dictionary. When you're online, “Translate” opens Google Translate.", "No está en el diccionario. Con conexión, “Traducir” abre el Traductor de Google."), style = MaterialTheme.typography.bodyMedium)
-                if (v.saved) Text(tr("Sözcük defterine eklendi.", "Added to your vocabulary notebook.", "Añadida a tu cuaderno de vocabulario."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(tr("Çevrimdışı sözlük: ${dict.label} · ${dict.credit}", "Offline dictionary: ${dict.label} · ${dict.credit}", "Diccionario sin conexión: ${dict.label} · ${dict.credit}"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        },
-        confirmButton = { TextButton(onDismiss) { Text(tr("Kapat", "Close", "Cerrar")) } },
-        dismissButton = if (v.online) ({ TextButton({ TextActions.translate(context, v.text, bookLanguage); onDismiss() }) { Text(tr("Google Çeviri'de aç", "Open in Google Translate", "Abrir en el Traductor de Google")) } }) else null)
 }

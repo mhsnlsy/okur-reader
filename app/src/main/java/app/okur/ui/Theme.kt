@@ -34,9 +34,9 @@ fun paperScheme(paper: Color, ink: Color, accent: Color, dark: Boolean): ColorSc
     fun tint(f: Float) = lerp(paper, ink, f)
     val base = if (dark) darkColorScheme() else lightColorScheme()
     return base.copy(
-        primary = accent, onPrimary = if (dark) Color(0xFF2B1F08) else Color.White,
+        primary = accent, onPrimary = if (dark) Color(0xFF0B2038) else Color.White,
         primaryContainer = lerp(paper, accent, if (dark) .30f else .22f), onPrimaryContainer = ink,
-        secondary = accent, onSecondary = if (dark) Color(0xFF2B1F08) else Color.White,
+        secondary = accent, onSecondary = if (dark) Color(0xFF0B2038) else Color.White,
         secondaryContainer = lerp(paper, accent, if (dark) .24f else .18f), onSecondaryContainer = ink,
         tertiary = accent,
         background = paper, onBackground = ink,
@@ -48,8 +48,8 @@ fun paperScheme(paper: Color, ink: Color, accent: Color, dark: Boolean): ColorSc
     )
 }
 
-val lightAccent = Color(0xFF85652F)
-val darkAccent = Color(0xFFDDBB80)
+val lightAccent = Color(0xFF1766C2)
+val darkAccent = Color(0xFF9CCBFF)
 
 @Composable
 fun rememberSerif(): FontFamily {
@@ -79,8 +79,8 @@ fun SchemeTheme(colors: ColorScheme, content: @Composable () -> Unit) =
 
 @Composable
 fun OkurTheme(dark: Boolean, content: @Composable () -> Unit) {
-    val colors = if (dark) paperScheme(Color(0xFF131110), Color(0xFFEDE6DA), darkAccent, true)
-    else paperScheme(Color(0xFFFAF7F1), Color(0xFF231E17), lightAccent, false)
+    val colors = if (dark) paperScheme(Color(0xFF0E1A2B), Color(0xFFE8EEF5), darkAccent, true)
+    else paperScheme(Color(0xFFFFFFFF), Color(0xFF14202E), lightAccent, false)
     val view = LocalView.current
     SideEffect {
         val window = (view.context as? Activity)?.window ?: return@SideEffect

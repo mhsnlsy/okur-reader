@@ -64,7 +64,7 @@ fun Cover(book: Book, modifier: Modifier = Modifier) {
     }
 }
 
-private val cloths = listOf(0xFF5B4636, 0xFF2F4A46, 0xFF6A2F35, 0xFF2E3A59, 0xFF4E5232, 0xFF52334F, 0xFF8A5A2B).map { Color(it) }
+private val cloths = listOf(0xFF14304F, 0xFF1766C2, 0xFF2F6B4F, 0xFF8C3B3B, 0xFF4A4A7A, 0xFF2B5577, 0xFF7A5A1E).map { Color(it) }
 
 fun formatDuration(ms: Long): String {
     val minutes = ms / 60000

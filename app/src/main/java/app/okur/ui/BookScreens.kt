@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.okur.OkurApp
-import app.okur.data.BookShelf
 import app.okur.data.ReadingStatus
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -36,8 +35,6 @@ fun BookDetailScreen(app: OkurApp, id: Long, onBack: () -> Unit, onRead: () -> U
     val dao = app.db.dao()
     val book by remember { dao.bookFlow(id) }.collectAsState(initial = null)
     val times by remember { dao.readingTimes() }.collectAsState(initial = emptyList())
-    val shelves by remember { dao.shelves() }.collectAsState(initial = emptyList())
-    val links by remember { dao.bookShelves() }.collectAsState(initial = emptyList())
     var confirm by remember { mutableStateOf(false) }
     var notesText by remember { mutableStateOf(false) }
     val marks by remember { dao.highlights(id) }.collectAsState(initial = emptyList())
@@ -58,12 +55,6 @@ fun BookDetailScreen(app: OkurApp, id: Long, onBack: () -> Unit, onRead: () -> U
             OutlinedButton({ notesText = true }, Modifier.fillMaxWidth()) { Text(tr("Vurgu ve notlar (metin)", "Highlights and notes (text)", "Resaltados y notas (texto)") + if (marks.isNotEmpty()) " · ${marks.size}" else "") }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ReadingStatus.entries.forEach { s -> FilterChip(b.readingStatus == s, { app.scope.launch { dao.setStatus(b.id, s) } }, { Text(s.label) }) }
-            }
-            if (shelves.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                shelves.forEach { s ->
-                    val member = links.any { it.bookId == b.id && it.collectionId == s.id }
-                    FilterChip(member, { app.scope.launch { if (member) dao.remove(BookShelf(b.id, s.id)) else dao.add(BookShelf(b.id, s.id)) } }, { Text(s.name) })
-                }
             }
             if (b.description.isNotBlank()) {
                 Text(tr("Açıklama", "Description", "Descripción"), style = MaterialTheme.typography.titleMedium); Text(b.description)

@@ -12,24 +12,23 @@ android {
     namespace = "app.okur"
     compileSdk = 36
     defaultConfig {
-        applicationId = "app.papyrio.reader"
+        applicationId = "app.papyrio.dil"
         minSdk = 26
         targetSdk = 36
-        versionCode = 50
-        versionName = "1.23.0"
-        buildConfigField("String", "GOOGLE_CLIENT_SECRET", "\"${cfg("OKUR_GOOGLE_CLIENT_SECRET") ?: ""}\"")
+        versionCode = 1
+        versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // One stable key so that every later build installs over the previous one and keeps the library.
-    // The signing key and its passwords are never in the repository: okur.keystore sits next to this project (ignored by git)
-    // or comes from CI secrets (OKUR_KEYSTORE_FILE, OKUR_KEYSTORE_PASSWORD, OKUR_KEY_ALIAS, OKUR_KEY_PASSWORD). Without them the build is signed with the debug key.
-    val keystore = (cfg("OKUR_KEYSTORE_FILE")?.let { file(it) } ?: rootProject.file("okur.keystore")).takeIf { it.exists() && cfg("OKUR_KEYSTORE_PASSWORD") != null }
+    // The signing key and its passwords are never in the repository: papyrio-dil.jks sits next to this project (ignored by git)
+    // or comes from CI secrets (DIL_KEYSTORE_FILE, DIL_KEYSTORE_PASSWORD, DIL_KEY_ALIAS, DIL_KEY_PASSWORD). Without them the build is signed with the debug key.
+    val keystore = (cfg("DIL_KEYSTORE_FILE")?.let { file(it) } ?: rootProject.file("papyrio-dil.jks")).takeIf { it.exists() && cfg("DIL_KEYSTORE_PASSWORD") != null }
     signingConfigs {
         if (keystore != null) create("okur") {
             storeFile = keystore
-            storePassword = cfg("OKUR_KEYSTORE_PASSWORD")
-            keyAlias = cfg("OKUR_KEY_ALIAS") ?: "okur"
-            keyPassword = cfg("OKUR_KEY_PASSWORD") ?: cfg("OKUR_KEYSTORE_PASSWORD")
+            storePassword = cfg("DIL_KEYSTORE_PASSWORD")
+            keyAlias = cfg("DIL_KEY_ALIAS") ?: "papyriodil"
+            keyPassword = cfg("DIL_KEY_PASSWORD") ?: cfg("DIL_KEYSTORE_PASSWORD")
         }
     }
     buildTypes {
@@ -64,7 +63,6 @@ dependencies {
     ksp("androidx.room:room-compiler:2.8.4")
     implementation("androidx.datastore:datastore-preferences:1.2.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     androidTestImplementation(compose)
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")

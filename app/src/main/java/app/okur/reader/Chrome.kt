@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
-import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.*
@@ -33,7 +32,7 @@ private fun Action(icon: ImageVector, label: String, tag: String, onClick: () ->
 @Composable
 fun ReaderTopPanel(
     title: String, author: String, bookmarked: Boolean, brightness: Float, systemBrightness: Boolean,
-    onBack: () -> Unit, onSpeak: () -> Unit, onMap: (() -> Unit)?, onContents: () -> Unit, onSettings: () -> Unit, onInfo: () -> Unit, onSearch: () -> Unit,
+    onBack: () -> Unit, onMix: (() -> Unit)?, onContents: () -> Unit, onSettings: () -> Unit, onInfo: () -> Unit, onSearch: () -> Unit,
     onBookmark: () -> Unit, onBrightness: (Float) -> Unit, onBrightnessDone: () -> Unit, onSystemBrightness: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -42,8 +41,7 @@ fun ReaderTopPanel(
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Action(Icons.AutoMirrored.Filled.ArrowBack, tr("Geri", "Back", "Atrás"), "back", onBack)
                 Spacer(Modifier.weight(1f))
-                if (onMap != null) Action(Icons.Outlined.Map, tr("Harita", "Map", "Mapa"), "map", onMap)
-                Action(Icons.AutoMirrored.Outlined.VolumeUp, tr("Sesli okuma", "Read aloud", "Leer en voz alta"), "tts", onSpeak)
+                if (onMix != null) Action(Icons.Outlined.Translate, tr("Karışım", "Mixture", "Mezcla"), "mix", onMix)
                 Action(Icons.AutoMirrored.Outlined.FormatListBulleted, tr("İçindekiler", "Contents", "Índice"), "toc", onContents)
                 Action(Icons.Outlined.Settings, tr("Okuma ayarları", "Reading settings", "Ajustes de lectura"), "quick", onSettings)
                 Action(Icons.Outlined.Info, tr("Kitap bilgileri", "Book details", "Detalles del libro"), "info", onInfo)

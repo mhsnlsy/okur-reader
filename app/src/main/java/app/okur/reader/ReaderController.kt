@@ -25,11 +25,9 @@ data class Position(
 data class TocItem(val title: String, val depth: Int, val location: String)
 data class SearchItem(val location: String, val before: String, val match: String, val after: String, val label: String)
 data class Selection(val text: String, val location: String, val top: Float, val bottom: Float)
-data class Sentence(val location: String, val text: String)
 
 /**
- * What the reader screen needs from a reading engine. EPUB/MOBI ([ReflowController]) and PDF
- * ([PdfController]) each render in their own way behind this.
+ * What the reader screen needs from a reading engine. [ReflowController] does the rendering.
  */
 abstract class ReaderController(context: Context) {
     val turner = PageTurnView(context)
@@ -45,6 +43,9 @@ abstract class ReaderController(context: Context) {
     /** A note shown over the page; [go] leads to its place in the book. */
     class Footnote(val text: String, val go: (() -> Unit)?)
     var footnote by mutableStateOf<Footnote?>(null)
+    /** A woven word that was touched: its entries in the word list, as it stands on the page, and what the author wrote. */
+    class TappedWord(val ids: List<String>, val text: String, val original: String)
+    var tappedWord by mutableStateOf<TappedWord?>(null)
     var externalLink by mutableStateOf<String?>(null)
     var tappedHighlight by mutableStateOf<Long?>(null)
     /** A place the reader jumped away from. */
@@ -74,6 +75,7 @@ abstract class ReaderController(context: Context) {
     open fun tap(x: Float, y: Float) {
         // a touch beside the note only closes it
         if (footnote != null) { footnote = null; return }
+        if (tappedWord != null) { tappedWord = null; return }
         if (selection != null) { clearSelection(); return }
         val tapTurns = config.reader.scrollType != ScrollType.SWIPE
         when {
@@ -98,6 +100,7 @@ abstract class ReaderController(context: Context) {
         if (turning) return
         turning = true
         footnote = null
+        tappedWord = null
         turner.turn(root, forward, config.reader.effect, config.reader.speed.millis, config.reader.palette.background,
             perform = { ready -> move(forward) { moved -> if (moved) turnsSinceJump++; ready(moved) } }, finished = { turning = false })
     }
@@ -134,11 +137,6 @@ abstract class ReaderController(context: Context) {
     abstract suspend fun search(query: String): List<SearchItem>
     abstract fun showSearchResult(item: SearchItem)
     abstract fun clearSearchResult()
-    /** Sentences from the current position to the end of the chapter or page. */
-    abstract fun sentences(result: (List<Sentence>) -> Unit)
-    abstract fun showSpoken(sentence: Sentence?)
-    /** Moves past the current chapter or page for text to speech; false at the end of the book. */
-    abstract fun nextSection(done: () -> Unit): Boolean
     /** A short text naming the current place, used for bookmarks. */
     abstract fun excerpt(result: (String) -> Unit)
     open fun close() {}

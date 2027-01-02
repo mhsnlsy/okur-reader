@@ -1,1 +1,0 @@
-epub,mobi,azw3,pdf,book,reading,library,highlight,dictionary,offline,novel

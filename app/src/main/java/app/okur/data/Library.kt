@@ -5,10 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
-import android.graphics.pdf.PdfRenderer
 import android.net.Uri
-import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import app.okur.engine.DocBook
@@ -16,12 +13,9 @@ import app.okur.engine.DocxBook
 import app.okur.engine.HtmlFileBook
 import app.okur.engine.RtfBook
 import app.okur.engine.TxtBook
-import app.okur.engine.BadBookException
 import app.okur.engine.EpubBook
 import app.okur.engine.MobiBook
 import app.okur.engine.ReflowBook
-import com.tom_roush.pdfbox.io.MemoryUsageSetting
-import com.tom_roush.pdfbox.pdmodel.PDDocument
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -41,7 +35,6 @@ class Library(private val context: Context, private val db: AppDatabase) {
     fun openReflow(book: Book): ReflowBook = when (book.fileType) {
         FileType.EPUB -> EpubBook.open(file(book))
         FileType.MOBI -> MobiBook.open(file(book))
-        FileType.PDF -> error(tr("PDF yeniden akışlı değil", "PDFs can't be reflowed", "Los PDF no se pueden redistribuir"))
         FileType.DOC -> DocBook.open(file(book))
         FileType.DOCX -> DocxBook.open(file(book))
         FileType.TXT -> TxtBook.open(file(book))
@@ -51,6 +44,13 @@ class Library(private val context: Context, private val db: AppDatabase) {
 
     suspend fun import(uris: List<Uri>): ImportResult = withContext(Dispatchers.IO) {
         uris.fold(ImportResult()) { acc, uri -> acc + importOne(uri) }
+    }
+
+    /** The story that comes with the app. */
+    suspend fun importSample(): ImportResult = withContext(Dispatchers.IO) {
+        val f = File(context.cacheDir, "Mavi Kapı.epub")
+        context.assets.open("mavi-kapi.epub").use { i -> f.outputStream().use { i.copyTo(it) } }
+        importOne(Uri.fromFile(f)).also { f.delete() }
     }
 
     suspend fun importFolder(tree: Uri): ImportResult = withContext(Dispatchers.IO) {
@@ -136,7 +136,6 @@ class Library(private val context: Context, private val db: AppDatabase) {
             n >= 8 && u(0) == 0xD0 && u(1) == 0xCF && u(2) == 0x11 && u(3) == 0xE0 && u(4) == 0xA1 && u(5) == 0xB1 && u(6) == 0x1A && u(7) == 0xE1 ->
                 FileType.DOC.takeIf { runCatching { DocBook.Cfb(f.readBytes()).stream("WordDocument") != null }.getOrDefault(false) }
             text.length > 68 && (text.substring(60, 68) == "BOOKMOBI" || text.substring(60, 68) == "TEXtREAd") -> FileType.MOBI
-            "%PDF-" in text -> FileType.PDF
             Regex("^\\s*\\{\\\\rtf").containsMatchIn(text) -> FileType.RTF
             ext == "htm" || ext == "html" || ext == "xhtml" -> FileType.HTML
             ext == "txt" || ext == "text" -> FileType.TXT
@@ -146,9 +145,7 @@ class Library(private val context: Context, private val db: AppDatabase) {
     }
 
     /** Reads metadata and the cover. Throws if the file cannot be opened at all. */
-    private fun describe(book: Book, file: File): Book = when (book.fileType) {
-        FileType.PDF -> describePdf(book, file)
-        else -> openReflow(book).use { r ->
+    private fun describe(book: Book, file: File): Book = openReflow(book).use { r ->
             val m = r.meta
             book.copy(
                 title = m.title.ifBlank { book.title }, author = m.author, description = m.description, publisher = m.publisher,
@@ -156,38 +153,6 @@ class Library(private val context: Context, private val db: AppDatabase) {
                 coverUri = r.coverPath?.let { r.read(it) }?.let { saveCover(book.fingerprint, decode(it)) },
             )
         }
-    }
-
-    private fun describePdf(book: Book, file: File): Book {
-        var pages = 0
-        var cover: String? = null
-        try {
-            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
-                PdfRenderer(fd).use { renderer ->
-                    pages = renderer.pageCount
-                    renderer.openPage(0).use { page ->
-                        val width = 480
-                        val bitmap = Bitmap.createBitmap(width, (width.toFloat() * page.height / page.width).toInt().coerceIn(1, 1600), Bitmap.Config.ARGB_8888)
-                        bitmap.eraseColor(Color.WHITE)
-                        page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                        cover = saveCover(book.fingerprint, bitmap)
-                    }
-                }
-            }
-        } catch (e: SecurityException) {
-            throw BadBookException(tr("Parola korumalı PDF açılamıyor", "Password-protected PDFs can't be opened", "No se pueden abrir PDF protegidos con contraseña"))
-        } catch (e: Exception) {
-            throw BadBookException(tr("PDF bozuk veya okunamıyor", "The PDF is damaged or can't be read", "El PDF está dañado o no se puede leer"))
-        }
-        var title = ""
-        var author = ""
-        runCatching {
-            PDDocument.load(file, MemoryUsageSetting.setupTempFileOnly()).use {
-                title = it.documentInformation.title.orEmpty(); author = it.documentInformation.author.orEmpty()
-            }
-        }
-        return book.copy(title = title.ifBlank { book.title }, author = author, coverUri = cover, totalPages = pages, format = "PDF")
-    }
 
     private fun decode(bytes: ByteArray): Bitmap? {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -215,6 +180,6 @@ class Library(private val context: Context, private val db: AppDatabase) {
     }
 
     companion object {
-        val EXTENSIONS = setOf("epub", "mobi", "azw", "azw3", "prc", "pdf", "doc", "docx", "txt", "rtf", "htm", "html")
+        val EXTENSIONS = setOf("epub", "mobi", "azw", "azw3", "prc", "doc", "docx", "txt", "rtf", "htm", "html")
     }
 }

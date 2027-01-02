@@ -1,8 +1,0 @@
-{
-  "name": "papyrio-ios-core",
-  "private": true,
-  "description": "The Papyrio engine, library and sync of the Mac app, bundled for the iPhone app",
-  "scripts": { "build": "node build.mjs", "test": "node build.mjs && node test/core.test.mjs" },
-  "dependencies": { "adm-zip": "^0.5.16", "buffer": "^6.0.3", "cheerio": "^1.0.0", "pako": "^2.1.0" },
-  "devDependencies": { "esbuild": "^0.25.0" }
-}

@@ -52,8 +52,7 @@ import app.okur.KeyRouter
 import app.okur.OkurApp
 import app.okur.data.*
 import app.okur.engine.*
-import app.okur.engine.places.Reach
-import app.okur.engine.speech.SpeechState
+import app.okur.engine.weave.*
 import app.okur.ui.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -88,20 +87,23 @@ class ConfigSession(private val app: OkurApp, private val bookId: Long) {
     }
 }
 
-private class Opened(val book: Book, val controller: ReaderController)
+private class Opened(val book: Book, val controller: ReflowController, val woven: WovenBook?)
 
 private suspend fun open(app: OkurApp, context: Context, id: Long): Opened {
     val dao = app.db.dao()
     val book = dao.book(id) ?: error(tr("Kitap kitaplıkta bulunamadı", "The book isn't in the library", "El libro no está en la biblioteca"))
     check(app.library.file(book).exists()) { tr("Kitap dosyası bulunamadı. Kitabı kaldırıp yeniden ekleyin.", "The book file is missing. Remove the book and add it again.", "Falta el archivo del libro. Quita el libro y vuelve a añadirlo.") }
-    // views may only be created on the main thread, whatever dispatcher the caller resumes on
-    if (book.fileType == FileType.PDF) return withContext(Dispatchers.Main) { Opened(book, PdfController(context, app.library.file(book), book.location)) }
+    val plan = WeavePlan.parse(book.weave)
     val (content, index) = withContext(Dispatchers.IO) {
-        val content = app.library.openReflow(book)
+        val raw = app.library.openReflow(book)
+        val content = if (plan == null) raw else WovenBook(raw, plan)
         content to TextIndex.build(content)
     }
+    val woven = content as? WovenBook
+    if (woven != null) dao.setMix(id, woven.result.share, woven.result.introduced.size)
+    // views may only be created on the main thread, whatever dispatcher the caller resumes on
     return withContext(Dispatchers.Main) {
-        Opened(book, ReflowController(context, content, index, app.fonts, book.location, book.visited) { v -> app.scope.launch { dao.setVisited(id, v) } })
+        Opened(book, ReflowController(context, content, index, app.fonts, book.location, book.visited) { v -> app.scope.launch { dao.setVisited(id, v) } }, woven)
     }
 }
 
@@ -111,10 +113,12 @@ fun ReaderScreen(app: OkurApp, id: Long, onBack: () -> Unit, onDetails: () -> Un
     var opened by remember { mutableStateOf<Opened?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
     val session = remember { ConfigSession(app, id) }
+    // a new mixture builds the text again at the same place
+    var version by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(version) {
         try {
-            session.load()
+            if (version == 0) session.load()
             opened = open(app, context, id)
         } catch (e: OutOfMemoryError) {
             failure = tr("Bu kitap cihazın belleği için çok büyük.", "This book is too large for the device's memory.", "Este libro es demasiado grande para la memoria del dispositivo.")
@@ -132,15 +136,19 @@ fun ReaderScreen(app: OkurApp, id: Long, onBack: () -> Unit, onDetails: () -> Un
     when {
         error != null -> Page(tr("Kitap açılamadı", "The book couldn't be opened", "No se pudo abrir el libro"), onBack) { p -> Text(error, Modifier.padding(p).padding(24.dp).testTag("readerError")) }
         o == null || config == null -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
-        else -> Reader(app, o.book, o.controller, session, config, onBack)
+        else -> key(o) { Reader(app, o.book, o.controller, o.woven, session, config, onBack) { change ->
+            val at = o.controller.position?.location ?: o.book.location
+            opened = null
+            app.scope.launch { Mixing.change(app, o.book.id, o.woven!!, at, change); o.controller.close(); version++ }
+        } }
     }
 }
 
-private enum class Panel { NONE, TOC, QUICK, ADVANCED, SEARCH, INFO, MAP }
+private enum class Panel { NONE, TOC, QUICK, ADVANCED, SEARCH, INFO, MIX }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-private fun Reader(app: OkurApp, book: Book, controller: ReaderController, session: ConfigSession, config: ReadingConfig, onBack: () -> Unit) {
+private fun Reader(app: OkurApp, book: Book, controller: ReflowController, woven: WovenBook?, session: ConfigSession, config: ReadingConfig, onBack: () -> Unit, onMix: ((WeavePlan, Int) -> WeavePlan) -> Unit) {
     val context = LocalContext.current
     val activity = context as Activity
     val dao = app.db.dao()
@@ -148,23 +156,15 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
     LaunchedEffect(book.id) { dao.touch(book.id, System.currentTimeMillis()) }
     val r = config.reader
     var chrome by rememberSaveable { mutableStateOf(false) }
-    /** PDF highlight mode: a finished selection becomes a highlight in this colour at once (null: off). */
-    var autoColor by rememberSaveable { mutableStateOf<String?>(null) }
-    var colorMenu by remember { mutableStateOf(false) }
     var panel by rememberSaveable { mutableStateOf(Panel.NONE) }
     val highlights by remember { dao.highlights(book.id) }.collectAsState(initial = emptyList())
     val bookmarks by remember { dao.bookmarks(book.id) }.collectAsState(initial = emptyList())
-    val pdfSettings by remember { app.prefs.pdf }.collectAsState(initial = PdfSettings())
     val appSettings by remember { app.prefs.app }.collectAsState(initial = AppSettings())
-    val speech = remember { Speech(context, controller, book.language, book.id, book.title) }
-    var speechSettings by remember { mutableStateOf(false) }
-    val notifPermission = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
     val appDark = MaterialTheme.colorScheme.surface.luminance() < .5f
     var hits by remember { mutableStateOf<List<SearchItem>>(emptyList()) }
     var hit by remember { mutableIntStateOf(-1) }
     var query by rememberSaveable { mutableStateOf("") }
     var noteFor by remember { mutableStateOf<Selection?>(null) }
-    var dictFor by remember { mutableStateOf<DictView?>(null) }
     var pageRect by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var jumping by remember { mutableStateOf(false) }
     // null until the slider is used in this visit
@@ -174,49 +174,29 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
     }
     val position = controller.position
 
-    /** The place this device last saved, the times it did so, and a newer place that a sync brought meanwhile. */
+    /** The place last saved. */
     val saved = remember(controller) { arrayOf(book.location) }
-    val stamps = remember(controller) { java.util.Collections.synchronizedSet(HashSet<Long>()) }
-    var elsewhere by remember(controller) { mutableStateOf<Book?>(null) }
-    LaunchedEffect(controller) {
-        dao.bookFlow(book.id).collect { b ->
-            if (b != null && b.movedAt > maxOf(book.movedAt, book.lastOpenedAt) && b.movedAt !in stamps && b.location != saved[0] && controller.position?.shows(b.location) != true) elsewhere = b
-        }
-    }
-
     remember(controller) {
         controller.onCenterTap = { chrome = !chrome }
         controller.onPosition = { p ->
             // opening a book or laying the page out anew is no reading, and must not win over what was read on another device (as in library.js)
             val moved = saved[0].isNotEmpty() && !p.shows(saved[0]); val same = if (moved) p.location else saved[0].ifEmpty { p.location }
             saved[0] = same
-            val at = System.currentTimeMillis(); if (moved) stamps += at
+            val at = System.currentTimeMillis()
             app.scope.launch {
                 val old = dao.book(book.id) ?: return@launch
                 val status = if (p.progress >= 0.999f || old.readingStatus == ReadingStatus.FINISHED) ReadingStatus.FINISHED else ReadingStatus.READING
                 if (moved) dao.savePosition(book.id, p.location, p.progress, p.page, p.pages, at, status)
                 else { dao.saveSamePlace(book.id, same, p.progress, p.page, p.pages); if (status != old.readingStatus) dao.setStatus(book.id, status) }
-                if (controller is ReflowController && p.end.isNotEmpty()) {
+                if (p.end.isNotEmpty()) {
                     val reach = Reach.next(controller.index.starts, old.reach, p.location, p.end, controller.turnsSinceJump)
-                    if (reach != old.reach) dao.setReach(book.id, reach)
+                    if (reach != old.reach) { dao.setReach(book.id, reach); if (woven != null) Mixing.met(app, woven, controller.index, old.reach, reach) }
                 }
             }
         }
     }
-    LaunchedEffect(config) { controller.apply(config); speech.rate = appSettings.speechRate }
-    LaunchedEffect(pdfSettings) { (controller as? PdfController)?.setPdf(pdfSettings) }
-    LaunchedEffect(controller.selection, autoColor) {
-        val sel = controller.selection; val c = autoColor
-        if (c != null && sel != null && controller is PdfController) {
-            dao.insert(Highlight(bookId = book.id, selectedText = sel.text, location = sel.location, color = c, createdAt = System.currentTimeMillis()))
-            controller.clearSelection()
-        }
-    }
-    // a search for places that was cut short goes on as soon as the book is open again
-    LaunchedEffect(controller) { if (book.fileType == FileType.EPUB && controller is ReflowController) app.places.resume(book, controller.index) }
+    LaunchedEffect(config) { controller.apply(config) }
     LaunchedEffect(highlights) { controller.setHighlights(highlights) }
-    LaunchedEffect(appSettings.speechRate) { speech.rate = appSettings.speechRate }
-
     // reading time: one history row per stretch of time on screen
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -261,13 +241,12 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
         }
     }
     LaunchedEffect(r.keepScreenOn) { controller.root.keepScreenOn = r.keepScreenOn }
-    DisposableEffect(r.volumeKeys, speech.active) {
-        KeyRouter.volume = if (r.volumeKeys && !speech.active) { down -> controller.turn(down); true } else null
+    DisposableEffect(r.volumeKeys) {
+        KeyRouter.volume = if (r.volumeKeys) { down -> controller.turn(down); true } else null
         onDispose { KeyRouter.volume = null }
     }
     DisposableEffect(Unit) {
         onDispose {
-            speech.shutdown()
             bars.show(WindowInsetsCompat.Type.systemBars())
             bars.isAppearanceLightStatusBars = !appDark
             bars.isAppearanceLightNavigationBars = !appDark
@@ -275,15 +254,11 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
             activity.window.attributes = activity.window.attributes.apply { screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE }
         }
     }
-    LaunchedEffect(speech.state) { if (speech.state == SpeechState.Error && speech.needsSetup) speechSettings = true }
-    if (speechSettings) SpeechSettingsDialog(speech, appSettings.speechRate, { rate -> app.scope.launch { app.prefs.setApp(appSettings.copy(speechRate = rate)) } }) { speechSettings = false; speech.message = null }
-    else speech.message?.let { LaunchedEffect(it) { Toast.makeText(context, it, Toast.LENGTH_LONG).show(); speech.message = null } }
-
     BackHandler {
         when {
             controller.footnote != null -> controller.footnote = null
             controller.selection != null -> controller.clearSelection()
-            speech.active -> speech.stopAll()
+            controller.tappedWord != null -> controller.tappedWord = null
             hit >= 0 -> { hit = -1; controller.clearSearchResult(); controller.goBack() }
             controller.returnTo != null -> controller.goBack()
             else -> onBack()
@@ -304,7 +279,7 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
 
             // the strip beside the camera, above the page
             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBarsIgnoringVisibility.union(WindowInsets.displayCutout))
-                .pointerInput(controller) { detectTapGestures { if (controller.footnote != null) controller.footnote = null else chrome = !chrome } })
+                .pointerInput(controller) { detectTapGestures { if (controller.footnote != null) controller.footnote = null else if (controller.tappedWord != null) controller.tappedWord = null else chrome = !chrome } })
 
             AnimatedVisibility(chrome, Modifier.align(Alignment.TopCenter), fadeIn() + slideInVertically { -it / 3 }, fadeOut() + slideOutVertically { -it / 3 }) {
                 val here = bookmarks.firstOrNull { it.location == position?.location }
@@ -312,11 +287,7 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                     title = book.title, author = book.author, bookmarked = here != null,
                     brightness = brightness ?: if (appSettings.brightness < 0) phoneBrightness else appSettings.brightness,
                     systemBrightness = brightness == null && appSettings.brightness < 0,
-                    onBack = onBack, onSpeak = {
-                        chrome = false
-                        if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                        speech.start()
-                    }, onMap = if (book.fileType == FileType.EPUB && controller is ReflowController) ({ panel = Panel.MAP; chrome = false }) else null,
+                    onBack = onBack, onMix = if (woven != null) ({ panel = Panel.MIX; chrome = false }) else null,
                     onContents = { panel = Panel.TOC },
                     onSettings = { panel = Panel.QUICK }, onInfo = { panel = Panel.INFO }, onSearch = { panel = Panel.SEARCH },
                     onBookmark = {
@@ -334,10 +305,8 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
             }
 
             controller.selection?.let { sel ->
-                val uiScope = rememberCoroutineScope()
-                // the offline dictionary answers at once, with no connection; the web endpoint only fills in what the dictionary lacks
                 val quick by produceState<String?>(null, sel.text) {
-                    value = OfflineDictionary.lookup(context, sel.text)?.short ?: TextActions.quickTranslate(sel.text, TextActions.targetLanguage(book.language))
+                    value = OfflineDictionary.any(context, sel.text, woven?.plan)
                 }
                 if (pageRect.height > 0f) SelectionPopup(sel, pageRect, translation = quick,
                     onHighlight = { color ->
@@ -351,34 +320,12 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                         controller.clearSelection()
                     },
                     onNote = { noteFor = sel },
-                    onTranslate = {
-                        uiScope.launch {
-                            val entry = OfflineDictionary.lookup(context, sel.text)
-                            val saved = Vocabulary.qualifies(sel.text)
-                            if (saved) Vocabulary.save(app, sel.text, entry?.short.orEmpty(), book)
-                            val online = Connectivity.online(context)
-                            when {
-                                online && TextActions.translateInApp(context, sel.text) -> if (saved) Toast.makeText(context, tr("Sözcük defterine eklendi", "Added to your vocabulary notebook", "Añadida a tu cuaderno de vocabulario"), Toast.LENGTH_SHORT).show()
-                                entry != null || !online -> dictFor = DictView(sel.text, entry, online, saved)
-                                else -> TextActions.translate(context, sel.text, book.language)
-                            }
-                        }
-                    },
+                    onTranslate = { TextActions.translate(context, sel.text, book.language) },
                     onSearch = { TextActions.webSearch(context, sel.text) },
                     onShare = { TextActions.share(context, sel.text, book.title, book.author) },
                     onClose = { controller.clearSelection() })
             }
-            dictFor?.let { v -> DictionaryDialog(v, book.language, onDismiss = { dictFor = null }) }
             Column(Modifier.align(Alignment.BottomCenter).then(if (chrome && controller.selection == null) Modifier else Modifier.windowInsetsPadding(bottomInsets()))) {
-                elsewhere?.takeIf { controller.selection == null }?.let { e ->
-                    Surface(Modifier.align(Alignment.CenterHorizontally).padding(12.dp).testTag("elsewhere"), shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            val p = (e.progress * 100).toInt()
-                            TextButton({ elsewhere = null; controller.jumpTo(e.location) }) { Text(tr("Diğer cihazda kaldığın yer: %$p · git", "Your place on another device: $p% · go", "Tu posición en otro dispositivo: $p % · ir")) }
-                            IconButton({ elsewhere = null }) { Icon(Icons.Default.Close, tr("Burada kal", "Stay here", "Quedarme aquí"), Modifier.size(18.dp)) }
-                        }
-                    }
-                }
                 // offered with the panels, and for a few pages after a jump without them
                 controller.returnTo?.takeIf { controller.selection == null && (chrome || controller.turnsSinceJump < 3) }?.let { origin ->
                     val above = if (chrome) 0 else (if (r.showNavBar) r.navBarHeight else 0) + (if (r.showProgress) maxOf(r.progressHeight, 8) else 0)
@@ -394,37 +341,12 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
                         }
                     }
                 }
-                if (speech.active) SpeechBar(speech, appSettings.speechRate, { speechSettings = true }) { rate -> app.scope.launch { app.prefs.setApp(appSettings.copy(speechRate = rate)) } }
                 if (hit >= 0 && hit < hits.size) Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Sonuç ${hit + 1}/${hits.size}", "Result ${hit + 1}/${hits.size}", "Resultado ${hit + 1}/${hits.size}"), Modifier.weight(1f).padding(start = 8.dp))
                         IconButton({ if (hit > 0) { hit--; controller.jumpToResult(hits[hit]) } }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Önceki sonuç", "Previous result", "Resultado anterior")) }
                         IconButton({ if (hit < hits.size - 1) { hit++; controller.jumpToResult(hits[hit]) } }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Sonraki sonuç", "Next result", "Resultado siguiente")) }
                         IconButton({ hit = -1; controller.clearSearchResult() }) { Icon(Icons.Default.Close, tr("Aramayı kapat", "Close search", "Cerrar la búsqueda")) }
-                    }
-                }
-                if (controller is PdfController && controller.selection == null && (chrome || controller.zoom > 1.01f)) {
-                    Row(Modifier.align(Alignment.End).padding(end = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 6.dp) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box {
-                                    IconButton({ if (autoColor == null) autoColor = highlightColors[0] else colorMenu = true }, Modifier.testTag("pdfHighlightMode")) {
-                                        Icon(Icons.Default.Edit, tr("Vurgu modu", "Highlight mode", "Modo de resaltado"), tint = autoColor?.let { androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(it)) } ?: LocalContentColor.current)
-                                    }
-                                    DropdownMenu(colorMenu, { colorMenu = false }) {
-                                        highlightColors.forEachIndexed { i, c ->
-                                            DropdownMenuItem({ Text(listOf(tr("Sarı", "Yellow", "Amarillo"), tr("Yeşil", "Green", "Verde"), tr("Mavi", "Blue", "Azul"), tr("Pembe", "Pink", "Rosa"))[i]) }, { autoColor = c; colorMenu = false },
-                                                leadingIcon = { Box(Modifier.size(16.dp).background(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(c)), androidx.compose.foundation.shape.CircleShape)) })
-                                        }
-                                        DropdownMenuItem({ Text(tr("Vurgu modunu kapat", "Turn off highlight mode", "Desactivar el modo de resaltado")) }, { autoColor = null; colorMenu = false })
-                                    }
-                                }
-                                IconButton({ controller.zoomBy(1 / 1.3f) }, Modifier.testTag("pdfZoomOut")) { Icon(Icons.Default.Remove, tr("Uzaklaştır", "Zoom out", "Alejar")) }
-                                TextButton({ controller.zoomTo(1f) }, Modifier.testTag("pdfZoomFit")) { Text(if (controller.zoom > 1.01f) tr("%${(controller.zoom * 100).toInt()} · sığdır", "${(controller.zoom * 100).toInt()}% · fit", "${(controller.zoom * 100).toInt()} % · ajustar") else tr("%100", "100%", "100 %")) }
-                                IconButton({ controller.zoomBy(1.3f) }, Modifier.testTag("pdfZoomIn")) { Icon(Icons.Default.Add, tr("Yakınlaştır", "Zoom in", "Acercar")) }
-                                IconButton({ panel = Panel.SEARCH }) { Icon(Icons.Default.Search, tr("Ara", "Search", "Buscar")) }
-                            }
-                        }
                     }
                 }
                 AnimatedVisibility(chrome && controller.selection == null, enter = fadeIn() + slideInVertically { it / 3 }, exit = fadeOut() + slideOutVertically { it / 3 }) {
@@ -445,17 +367,16 @@ private fun Reader(app: OkurApp, book: Book, controller: ReaderController, sessi
             }
 
             NoteCard(controller.footnote, config, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(bottomInsets())) { controller.footnote = null }
+            WordCard(app, controller.tappedWord, woven, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(bottomInsets()), onHide = { ids -> controller.tappedWord = null; onMix { p, _ -> p.copy(hidden = (p.hidden + ids).distinct()) } }) { controller.tappedWord = null }
 
             when (panel) {
                 Panel.TOC -> ContentsSheet(app, controller, bookmarks, highlights, onEditHighlight = { controller.tappedHighlight = it }) { panel = Panel.NONE }
-                Panel.QUICK -> QuickPanel(app, controller is PdfController, config, session, pdfSettings, onAdvanced = { panel = Panel.ADVANCED }) { panel = Panel.NONE; chrome = false }
+                Panel.QUICK -> QuickPanel(app, config, session, onAdvanced = { panel = Panel.ADVANCED }) { panel = Panel.NONE; chrome = false }
                 Panel.ADVANCED -> AdvancedSettings(app, config, session::update, session.perBook, session::changePerBook) { panel = Panel.NONE }
                 Panel.SEARCH -> SearchPanel(controller, query, { query = it }, hits, { hits = it }, onPick = { i ->
                     hit = i; panel = Panel.NONE; chrome = false; controller.jumpToResult(hits[i])
                 }) { panel = Panel.NONE }
-                Panel.MAP -> (controller as? ReflowController)?.let { c ->
-                    BookMapScreen(app, book, c, dark = paperDark, onClose = { panel = Panel.NONE }) { at -> panel = Panel.NONE; chrome = false; c.jumpTo(at) }
-                }
+                Panel.MIX -> if (woven != null) MixPanel(app, woven, position, onChange = { c -> panel = Panel.NONE; onMix(c) }) { panel = Panel.NONE }
                 Panel.INFO -> {
                     BackHandler { panel = Panel.NONE }
                     BookDetailScreen(app, book.id, onBack = {

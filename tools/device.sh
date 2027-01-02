@@ -1,0 +1,10 @@
+#!/bin/bash
+# Runs the walk through the app and prints the pictures into the log.
+adb logcat -G 16M; adb logcat -c
+adb shell "setprop persist.sys.locale tr-TR; cmd locale set-app-locales app.papyrio.dil --locales tr-TR" || true
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell cmd locale set-app-locales app.papyrio.dil --user 0 --locales tr-TR
+adb shell am instrument -w app.papyrio.dil.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/r.txt
+echo SHOTS-BEGIN; adb logcat -d -s DILSHOT:I -v raw | grep '^[0-9]*-'; echo SHOTS-END
+grep -q "^OK (" /tmp/r.txt || { adb logcat -d | grep -E "AndroidRuntime|FATAL" | head -40; exit 1; }

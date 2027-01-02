@@ -1,3 +1,0 @@
-Papyrio now speaks English and follows the language of your phone.
-Footnotes open over the page.
-Touching the top of the page opens the menu.

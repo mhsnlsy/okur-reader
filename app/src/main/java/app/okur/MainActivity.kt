@@ -18,7 +18,6 @@ import app.okur.data.AppSettings
 import app.okur.data.UiTheme
 import app.okur.reader.ReaderScreen
 import app.okur.ui.*
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Lets the open reader take the volume keys. */
@@ -65,16 +64,17 @@ class MainActivity : ComponentActivity() {
         val dark = when (current.uiTheme) { UiTheme.SYSTEM -> isSystemInDarkTheme(); UiTheme.DARK -> true; UiTheme.LIGHT -> false }
         var stack by rememberSaveable { mutableStateOf(listOf("library")) }
         fun open(route: String) { stack = stack + route }
+        /** A new book is asked about first. */
+        fun start(b: app.okur.data.Book) = open(if (b.weave.isEmpty()) "setup/${b.id}" else "reader/${b.id}")
         fun back() { if (stack.size > 1) stack = stack.dropLast(1) }
 
         LaunchedEffect(Unit) {
             if (savedOnce) return@LaunchedEffect
             savedOnce = true
             if (current.openLastBook && incoming.value == null && stack.size == 1) {
-                app.db.dao().lastOpened()?.takeIf { it.lastOpenedAt > 0 }?.let { open("reader/${it.id}") }
+                app.db.dao().lastOpened()?.takeIf { it.lastOpenedAt > 0 }?.let { start(it) }
             }
         }
-        LaunchedEffect(stack.size) { app.sync.auto() }
         val uri = incoming.value
         LaunchedEffect(uri) {
             uri ?: return@LaunchedEffect
@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 val r = app.library.import(listOf(uri))
                 val id = r.added.firstOrNull() ?: r.duplicates.firstOrNull()
-                if (id != null) stack = listOf("library", "reader/$id")
+                if (id != null) { stack = listOf("library"); app.db.dao().book(id)?.let { start(it) } }
                 else Toast.makeText(this@MainActivity, r.errors.firstOrNull() ?: tr("Açılamadı", "Couldn't open", "No se pudo abrir"), Toast.LENGTH_LONG).show()
             }
         }
@@ -95,23 +95,17 @@ class MainActivity : ComponentActivity() {
             val id = route.substringAfter('/', "0").toLongOrNull() ?: 0L
             key(route) {
                 when (name) {
-                    "detail" -> BookDetailScreen(app, id, onBack = ::back, onRead = { open("reader/$id") })
+                    "detail" -> BookDetailScreen(app, id, onBack = ::back, onRead = { lifecycleScope.launch { app.db.dao().book(id)?.let { start(it) } } })
+                    "setup" -> SetupScreen(app, id, onBack = ::back, onDone = { stack = listOf("library", "reader/$id") })
                     "reader" -> ReaderScreen(app, id, onBack = ::back, onDetails = { open("detail/$id") })
                     "stats" -> StatsScreen(app, onBack = ::back)
                     "settings" -> GlobalSettingsScreen(app, onBack = ::back)
-                    "goodreads" -> GoodreadsScreen(app, onBack = ::back, onWeb = { open("goodreadsweb") })
-                    "goodreadsweb" -> GoodreadsWebScreen(app, onBack = ::back)
-                    "vocab" -> VocabScreen(app, onBack = ::back)
-                    else -> LibraryScreen(app, current, onOpen = { open("reader/$it") }, onDetails = { open("detail/$it") },
-                        onStats = { open("stats") }, onSettings = { open("settings") }, onGoodreads = { lifecycleScope.launch { open(if (app.prefs.goodreads.first().userId.isEmpty()) "goodreadsweb" else "goodreads") } },
-                        onGoodreadsLogin = { open("goodreadsweb") }, onVocab = { open("vocab") })
+                    "words" -> WordsScreen(app, onBack = ::back)
+                    else -> HomeScreen(app, current, onOpen = { start(it) }, onDetails = { open("detail/$it") }, onWords = { open("words") }, onStats = { open("stats") }, onSettings = { open("settings") })
                 }
             }
         } }
     }
-
-    override fun onStart() { super.onStart(); app.sync.auto() }
-    override fun onStop() { super.onStop(); app.sync.auto(force = true) }
 
     private var savedOnce = false
 }

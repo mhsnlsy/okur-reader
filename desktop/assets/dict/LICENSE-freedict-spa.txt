@@ -1,1 +1,0 @@
-Spanish-English (es-en.tsv, part): FreeDict spa-eng, https://github.com/freedict/fd-dictionaries (directory spa-eng), GNU General Public License.
