@@ -297,7 +297,7 @@ const by = (f) => (a, b) => f(b) - f(a);   // largest first; sorting is stable
 const best = (list, f) => list.reduce((a, x) => (a === null || f(x) > f(a) ? x : a), null);
 const least = (list) => (list.length ? Math.min(...list) : null);
 const RANK = { SURE: 0, APPROX: 1, UNKNOWN: 2 };
-const MAX = 450, FAME = 1.6;
+const MAX = 450, FEW = 100, FAME = 1.6;
 class Stopped extends Error {}
 
 class Resolver {
@@ -308,7 +308,8 @@ class Resolver {
 
   async resolve(all) {
     const weight = (c) => (c.kind ? 3 : 0) + c.place + Math.log(1 + c.mentions.length);
-    const wanted = all.filter((c) => !c.isPerson && !c.isWord && !isVenue(c.kind) && (c.kind || c.person < 1 || c.place > c.person) && (c.kind || c.place >= 0.5 || c.mentions.length > 1 || KNOWN.has(key(c.base)))).sort(by(weight)).slice(0, MAX);
+    const wanted = all.filter((c) => !c.isPerson && !c.isWord && !isVenue(c.kind) && (c.kind || c.person < 1 || c.place > c.person)).sort(by(weight)).slice(0, MAX)
+      .filter((c, i) => i < FEW || c.kind || c.place >= 0.5 || c.mentions.length > 1 || KNOWN.has(key(c.base)));
     const total = wanted.length + Math.floor(wanted.length / 4), asked = [];
     for (const c of wanted) { this.check(); this.progress(asked.length, total); asked.push(await this.ask(c)); if (asked.length % 20 === 0) this.partly(this.certain(asked)); }
     for (let i = 0; i < asked.length; i++) if (asked[i].failed) { this.check(); asked[i] = await this.ask(asked[i].c); }

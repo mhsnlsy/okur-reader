@@ -32,6 +32,23 @@ const plain = (c) => c.mentions.map((m) => `${m.chapter}:${m.start}:${m.end}`).j
     });
   }
 
+  await check('a history book: titles, peoples, given names and authors are no places', () => {
+    const c = P.find(chapters('osmanli')), n = new Set(c.filter((x) => !x.isPerson && !x.isWord).map((x) => x.name));
+    for (const x of ['Osmanlı', 'Osman', 'Yeniçeri', 'Çelebi', 'Kâtib Çelebi', 'Kanunî', 'Mustafa', 'Paşa', 'Sokollu Mehmed Paşa', 'Harem', 'DEVLET', 'Uzunçarşı', 'Uzunçarşılı', 'Epçe', 'Epçeli', 'İnalcık']) assert.ok(!n.has(x), x);
+    for (const x of ['İstanbul', 'Topkapı Sarayı', 'Aksaray', 'Fatih', 'Beyazıt', 'Laleli', 'Galata', 'Üsküdar', 'Edirne', 'Bursa']) assert.ok(n.has(x), x);
+  });
+  await check('"Aksaray" beside Fatih is the quarter, beside Konya the town; places come while the search runs', async () => {
+    const o = (id, name, lat, lon, fame, kind) => ({ id, name, names: [name], lat, lon, about: '', fame, kind });
+    const world = [o('1', 'İstanbul', 41.01, 28.96, 250, 'CITY'), o('2', 'Fatih', 41.017, 28.945, 50, 'DISTRICT'), o('3', 'Beyazıt', 41.01, 28.964, 20, 'DISTRICT'), o('4', 'Aksaray', 38.37, 34.03, 100, 'CITY'), o('6', 'Konya', 37.87, 32.48, 110, 'CITY'), o('7', 'Nevşehir', 38.62, 34.71, 90, 'CITY'), o('8', 'Topkapı Sarayı', 41.0115, 28.983, 90, 'CULTURE')];
+    const quarter = o('osm:5', 'Aksaray', 41.01, 28.95, 0, 'DISTRICT'), from = (l) => async (name) => l.filter((x) => x.name === name);
+    const solve = async (t, partly) => Object.fromEntries((await new P.Resolver({ wiki: from(world), street: from([quarter]), turkishBook: true, starts: starts([t]), partly }).resolve(P.find([t]))).map((p) => [p.name, p]));
+    const city = "İstanbul'da gezdik. Fatih'ten Aksaray'a indik. Aksaray'da çarşı vardı, Aksaray kalabalıktı. Beyazıt'ta durduk. Topkapı Sarayı'na gittik.";
+    const a = await solve(city); assert.strictEqual(a.Aksaray.lat, 41.01); assert.strictEqual(a['Topkapı Sarayı'].lat, 41.0115);
+    assert.strictEqual((await solve("Konya'da kaldık. Oradan Aksaray'a geçtik, Aksaray'da yedik. Nevşehir'e vardık.")).Aksaray.lat, 38.37);
+    const early = []; await solve(city + [..."abcdefghijklmnopqrstuvwxyz"].map((c) => ` Zar${c}${c}on'da kaldık.`).join(''), (l) => early.push(l.map((p) => p.name)));
+    assert.ok(early.length && early[0].includes('İstanbul'), JSON.stringify(early));
+  });
+
   const S = [0, 1000, 2000, 3000];
   await check('only what has been read', () => {
     let r = P.reachNext(S, '', '0:0', '0:300', 0); assert.strictEqual(r, '0:300');

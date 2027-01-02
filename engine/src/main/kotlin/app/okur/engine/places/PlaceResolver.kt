@@ -31,10 +31,10 @@ class PlaceResolver(
     private class Anchor(val at: List<Int>, val lat: Double, val lon: Double, val weight: Int)
 
     fun resolve(all: List<Candidate>): List<FoundPlace> {
-        val wanted = all.filter { !it.isPerson && !it.isWord && it.kind?.isVenue != true && (it.kind != null || it.person < 1f || it.place > it.person) &&
-            // one bare mention that nothing speaks for is hardly ever a place, and every question takes time
-            (it.kind != null || it.place >= 0.5f || it.mentions.size > 1 || KnownPlaces.has(it.base)) }
+        val wanted = all.filter { !it.isPerson && !it.isWord && it.kind?.isVenue != true && (it.kind != null || it.person < 1f || it.place > it.person) }
             .sortedByDescending { (if (it.kind != null) 3f else 0f) + it.place + ln(1f + it.mentions.size) }.take(MAX)
+            // one bare mention that nothing speaks for is rarely a place, and every question takes time: a long book leaves these out
+            .filterIndexed { i, it -> i < FEW || it.kind != null || it.place >= 0.5f || it.mentions.size > 1 || KnownPlaces.has(it.base) }
         val total = wanted.size + wanted.size / 4
         // a service that was too busy gets a second chance when all the others have been asked
         val first = ArrayList<Asked>()
@@ -280,6 +280,7 @@ class PlaceResolver(
 
     companion object {
         const val MAX = 450
+        private const val FEW = 100
         /** How much being known weighs against being close: Berlin stays in Germany even beside Boston, Cambridge does not stay in England. */
         private const val FAME = 1.6
         private val TOWNLY = setOf(PlaceKind.DISTRICT, PlaceKind.CITY, PlaceKind.STATION)
