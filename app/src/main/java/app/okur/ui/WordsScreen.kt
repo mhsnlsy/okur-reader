@@ -20,6 +20,7 @@ import app.okur.data.Word
 import app.okur.engine.plural
 import app.okur.engine.tr
 import app.okur.engine.weave.Lexicon
+import app.okur.reader.levelName
 import app.okur.reader.meaning
 import app.okur.reader.shown
 import kotlinx.coroutines.launch
@@ -39,6 +40,19 @@ fun WordsScreen(app: OkurApp, onBack: () -> Unit) {
     Page(tr("Kelimelerim", "My words", "Mis palabras"), onBack) { padding ->
         LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(20.dp, 8.dp, 20.dp, 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
+                // how much of the list, from the most used words to the rarer ones, has come by
+                val met = remember(all) { all.mapNotNull { Lexicon.byId[it.entry] }.distinct() }
+                Column(Modifier.padding(bottom = 16.dp).testTag("levels"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(tr("${Lexicon.entries.size} önemli kelimeden ${met.size} tanesi", "${met.size} of ${Lexicon.entries.size} useful words", "${met.size} de ${Lexicon.entries.size} palabras útiles"), style = MaterialTheme.typography.titleMedium)
+                    for (l in 0..Lexicon.LEVELS.size) {
+                        val size = remember { Lexicon.entries.count { Lexicon.level(it) == l } }; val n = met.count { Lexicon.level(it) == l }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(levelName(l), Modifier.width(92.dp), style = MaterialTheme.typography.bodyMedium)
+                            LinearProgressIndicator({ n / size.toFloat() }, Modifier.weight(1f).height(8.dp), gapSize = 0.dp, drawStopIndicator = {})
+                            Text("$n / $size", Modifier.width(84.dp), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.End)
+                        }
+                    }
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(!known, { known = false }, { Text(tr("Öğreniyorum · ${all.count { !it.known }}", "Learning · ${all.count { !it.known }}", "Aprendiendo · ${all.count { !it.known }}")) })
                     FilterChip(known, { known = true }, { Text(tr("Biliyorum · ${all.count { it.known }}", "Known · ${all.count { it.known }}", "Aprendidas · ${all.count { it.known }}")) })
@@ -57,7 +71,7 @@ fun WordsScreen(app: OkurApp, onBack: () -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Text(e.shown(w.target), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                             Text(e.meaning(w.target), style = MaterialTheme.typography.bodyMedium)
-                            Text(tr("${w.seen} kez okudun", "read ${plural(w.seen, "time")}", "leída ${plural(w.seen, "vez", "veces")}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(levelName(Lexicon.level(e)) + " · " + tr("${w.seen} kez okudun", "read ${plural(w.seen, "time")}", "leída ${plural(w.seen, "vez", "veces")}"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         TextButton({ app.scope.launch { dao.save(w.copy(known = !w.known, right = 0)) } }) { Text(if (known) tr("Geri al", "Undo", "Deshacer") else tr("Biliyorum", "I know it", "La sé")) }
                         IconButton({ app.voice.say(e.shown(w.target), w.target) }) { Icon(Icons.AutoMirrored.Outlined.VolumeUp, tr("Dinle", "Listen", "Escuchar")) }

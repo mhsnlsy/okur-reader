@@ -149,7 +149,7 @@ fun HomeScreen(app: OkurApp, settings: AppSettings, onOpen: (Book) -> Unit, onDe
             Text(tr("Uygulama teması", "App theme", "Tema de la app"), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { UiTheme.entries.forEach { t -> FilterChip(settings.uiTheme == t, { save(settings.copy(uiTheme = t)) }, { Text(t.label) }) } }
             val version = app.packageManager.getPackageInfo(app.packageName, 0).versionName
-            Text(tr("Papyrio Dil $version · İnternet kullanmaz. Sözlükler: FreeDict (GPL), Wiktionary (CC BY-SA), WordNet", "Papyrio Dil $version · Uses no internet. Dictionaries: FreeDict (GPL), Wiktionary (CC BY-SA), WordNet", "Papyrio Dil $version · No usa internet. Diccionarios: FreeDict (GPL), Wiktionary (CC BY-SA), WordNet"),
+            Text(tr("Papyrio Dil $version · İnternet kullanmaz. Sözlükler: FreeDict (GPL), Wiktionary (CC BY-SA), WordNet. wordfreq (CC BY-SA)", "Papyrio Dil $version · Uses no internet. Dictionaries: FreeDict (GPL), Wiktionary (CC BY-SA), WordNet. wordfreq (CC BY-SA)", "Papyrio Dil $version · No usa internet. Diccionarios: FreeDict (GPL), Wiktionary (CC BY-SA), WordNet. wordfreq (CC BY-SA)"),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

@@ -71,7 +71,7 @@ class DilTest {
         assertEquals(a[0], b[0]); assertTrue("$a $b", kotlin.math.abs(a[1] - b[1]) < 60)
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         wait("words"); shot("9-ana-dolu"); rule.onNodeWithTag("words").performClick()
-        wait("practice"); shot("10-kelimeler"); rule.onNodeWithTag("practice").performClick()
+        wait("practice"); rule.onNodeWithTag("levels").assertExists(); shot("10-kelimeler"); rule.onNodeWithTag("practice").performClick()
         wait("reveal"); rule.onNodeWithTag("reveal").performClick(); wait("knew"); shot("11-tekrar"); rule.onNodeWithTag("knew").performClick()
         rule.waitUntil(5000) { runBlocking { app.db.dao().words().first().any { it.right == 1 } } }
     }

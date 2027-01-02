@@ -1,8 +1,8 @@
 package app.okur.engine.weave
 
-/** One word of the built-in word list, in the three languages. */
+/** One word of the built-in word list, in the three languages. N noun, V verb, A adjective, W anything that never changes its form. */
 class Entry(val kind: Char, val tr: List<String>, val trStem: String, val hard: Boolean, val bareOnly: Boolean,
-            val en: String, val enPlural: String, val es: String, val esPlural: String, val gender: Char, val flags: String) {
+            val en: String, val enPlural: String, val es: String, val esPlural: String, val gender: Char, val flags: String, /** Place in the list, the most useful word first. */ val rank: Int) {
     /** Stays the same between versions; progress is stored under it. */
     val id = "$kind:${tr[0]}"
     val feminine get() = gender == 'f' || gender == 'F'
@@ -10,13 +10,17 @@ class Entry(val kind: Char, val tr: List<String>, val trStem: String, val hard: 
 
 /** The forms of a Turkish noun that the weaver understands. Forms that are easily misread (possessives) are left alone. */
 enum class Case { NOM, ACC, DAT, LOC, ABL }
+/** A finite form or the infinitive of a Turkish verb with what stands for it in the other languages. */
+class VerbForm(val entry: Entry, val tense: String, val es: String, val en: String)
+/** An English past form; it is only woven after a pronoun, which settles the person. */
+class EnPast(val entry: Entry, val he: String, val i: String, val we: String, val they: String)
 class TrForm(val entry: Entry, val case: Case, val plural: Boolean, /** "kitabı" is both "the book" and "his book". */ val doubtful: Boolean)
 
 object Lexicon {
     val entries: List<Entry> by lazy { parse(Lexicon::class.java.getResourceAsStream("/lexicon.txt")!!.bufferedReader().readLines()) }
     val byId by lazy { entries.associateBy { it.id } }
 
-    fun parse(lines: List<String>): List<Entry> = lines.filter { it.isNotBlank() && !it.startsWith("#") }.map { line ->
+    fun parse(lines: List<String>): List<Entry> = lines.filter { it.isNotBlank() && !it.startsWith("#") }.mapIndexed { rank, line ->
         val p = line.split(';')
         require(p.size >= 4) { line }
         val kind = p[0][0]
@@ -28,8 +32,23 @@ object Lexicon {
         val en = if (kind == 'W') p[2] else p[2].substringBefore('/')
         val es = p[3].substringBefore('/')
         Entry(kind, names, body.substringAfter(':', names[0]), hard, bare, en, p[2].substringAfter('/', "").ifEmpty { enPlural(en) }, es, p[3].substringAfter('/', "").ifEmpty { esPlural(es) },
-            if (kind == 'N') extra.first() else ' ', if (kind == 'N') "" else extra)
+            if (kind == 'N') extra.first() else ' ', if (kind == 'N') "" else extra, rank)
     }
+
+    private fun verbLines(kind: String) = Lexicon::class.java.getResourceAsStream("/verbs.tsv")!!.bufferedReader().lineSequence().map { it.split('\t') }.filter { it[0] == kind }
+    /** Turkish verb forms, "yardım etti" included. */
+    val verbs: Map<String, VerbForm> by lazy {
+        val out = HashMap<String, VerbForm>(20000)
+        for (p in verbLines("T")) byId["V:" + p[2]]?.let { out.putIfAbsent(p[1], VerbForm(it, p[3], p[4], p[5])) }
+        out
+    }
+    /** English past forms that belong to one verb of the list only. */
+    val pasts: Map<String, EnPast> by lazy { verbLines("E").groupBy { it[1] }.filter { (_, l) -> l.size == 1 }.mapNotNull { (w, l) -> val p = l[0]; byId["V:" + p[3]]?.let { w to EnPast(it, p[4], p[5], p[6], p[7]) } }.toMap() }
+    val infinitives: Map<String, Pair<Entry, String>> by lazy { verbLines("E").groupBy { it[2] }.filter { (_, l) -> l.size == 1 }.mapNotNull { (w, l) -> byId["V:" + l[0][3]]?.let { w to (it to l[0][8]) } }.toMap() }
+
+    /** The groups the reader sees. */
+    val LEVELS = listOf(250, 600, 1050)
+    fun level(e: Entry) = LEVELS.indexOfFirst { e.rank < it }.let { if (it < 0) LEVELS.size else it }
 
     fun enPlural(s: String) = when {
         Regex("(s|x|z|ch|sh)$").containsMatchIn(s) -> s + "es"
@@ -47,7 +66,14 @@ object Lexicon {
 
     /** The adjective in the form its noun asks for. */
     fun esAdjective(a: Entry, feminine: Boolean, plural: Boolean): String {
-        val one = if (feminine && a.es.endsWith("o")) a.es.dropLast(1) + "a" else a.es
+        val m = a.es
+        val one = if (!feminine) m else when {
+            m.endsWith("o") -> m.dropLast(1) + "a"
+            m.endsWith("dor") || m == "español" -> m + "a"
+            m.endsWith("és") -> m.dropLast(2) + "esa"
+            m == "alemán" -> "alemana"
+            else -> m
+        }
         return if (!plural) one else if (one == a.es) a.esPlural else one + "s"
     }
 

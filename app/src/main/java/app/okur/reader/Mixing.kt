@@ -33,7 +33,8 @@ fun languageName(code: String) = when (code) { "es" -> tr("İspanyolca", "Spanis
 val Pace.label get() = when (this) { Pace.SLOW -> tr("Yavaş", "Slow", "Lento"); Pace.MEDIUM -> tr("Orta", "Medium", "Medio"); Pace.FAST -> tr("Hızlı", "Fast", "Rápido") }
 
 /** The dictionary form: "la llave", "key". */
-fun Entry.shown(target: String) = if (target != "es") en.substringBefore('/') else if (kind != 'N') es else "${if (gender == 'f') "la" else "el"} $es"
+fun Entry.shown(target: String) = if (target != "es") en.substringBefore('/') else if (kind != 'N') es.substringBefore('/') else "${if (gender == 'f') "la" else "el"} $es"
+fun levelName(l: Int) = when (l) { 0 -> tr("Temel", "Basic", "Básico"); 1 -> tr("Kolay", "Easy", "Fácil"); 2 -> tr("Orta", "Intermediate", "Intermedio"); else -> tr("İleri", "Advanced", "Avanzado") }
 /** What it means, in Turkish and, for Spanish, in English as well. */
 fun Entry.meaning(target: String): String = if (target == "en") tr[0] else if (turkish) "${tr[0]} · ${en.replace("/", ", ")}" else en.replace("/", ", ")
 
@@ -42,6 +43,9 @@ object Mixing {
 
     /** What the reader already knows comes into a new book from its first page on. */
     suspend fun known(app: OkurApp, target: String) = app.db.dao().wordsIn(target).filter { it.known || it.seen >= 15 }.map { it.entry }
+
+    /** Words met elsewhere that still need practice. */
+    suspend fun met(app: OkurApp, target: String) = app.db.dao().wordsIn(target).filter { !it.known && it.seen < 15 }.map { it.entry }
 
     /** Counts the words between the old and the new end of what has been read. */
     suspend fun met(app: OkurApp, woven: WovenBook, index: TextIndex, from: String, to: String) {

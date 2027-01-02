@@ -15,8 +15,8 @@ android {
         applicationId = "app.papyrio.dil"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // One stable key so that every later build installs over the previous one and keeps the library.

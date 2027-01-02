@@ -12,7 +12,7 @@ private class Mem(val pages: List<String>) : ReflowBook {
 }
 
 class WeaverTest {
-    private fun all(source: String) = Lexicon.entries.filter { source == "tr" || "-e" !in it.flags }.map { it.id }
+    private fun all(source: String) = Lexicon.entries.filter { it.kind != 'V' && (source == "tr" || "-e" !in it.flags) }.map { it.id }
     private fun full(text: String, source: String = "tr", target: String = "es", known: List<String> = all(source)): String {
         val b = WovenBook(Mem(listOf("<p>$text</p>")), WeavePlan(source, target, listOf(Step(0, Pace.SLOW)), known))
         return TextIndex.build(b).texts[0]
@@ -21,7 +21,7 @@ class WeaverTest {
     @Test fun nounsAndCases() {
         assertEquals("La puerta açıldı.", full("Kapı açıldı."))
         assertEquals("Defne la carta açtı. Defne güldü.", full("Defne mektubu açtı. Defne güldü.", known = listOf("N:mektup")))
-        assertEquals("En la casa kimse yoktu.", full("Evde kimse yoktu."))
+        assertEquals("En la casa kimse yoktu.", full("Evde kimse yoktu.", known = listOf("N:ev")))
         assertEquals("Del jardín döndüler.", full("Bahçeden döndüler."))
         assertEquals("Al jardín çıktı.", full("Bahçeye çıktı."))
         assertEquals("Las puertas kapandı.", full("Kapılar kapandı."))
@@ -39,6 +39,11 @@ class WeaverTest {
         assertEquals("Sonunda Deniz geldi ve Deniz güldü.", full("Sonunda Deniz geldi ve Deniz güldü.", known = listOf("N:deniz")))
         assertEquals("Çok büyük evde oturuyordu.", full("Çok büyük evde oturuyordu.", known = listOf("N:ev")))
     }
+    @Test fun trapsFromRealSentences() {
+        for (t in listOf("İşte bu kadar.", "Bunu ifade etti.", "Bu olay yangına neden oldu.")) assertEquals(t, full(t, known = listOf("N:iş", "N:ifade", "W:neden")))
+        assertEquals("On Monday they did not come.", full("On Monday they did not come.", "en", known = listOf("V:yapmak")))
+        assertEquals("On lunes they left.", full("On Monday they left.", "en", known = listOf("N:pazartesi")))
+    }
     @Test fun englishTarget() {
         assertEquals("An old man geldi.", full("Yaşlı bir adam geldi.", target = "en"))
         assertEquals("She was twenty-six.", full("She was twenty-six.", "en"))
@@ -49,6 +54,24 @@ class WeaverTest {
         assertEquals("He held the door handle.", full("He held the door handle.", "en"))
         assertEquals("Teşekkür et, yirmi altı yaşında.", full("Teşekkür et, yirmi altı yaşında."))
     }
+    @Test fun verbs() {
+        assertEquals("Kadın kapıyı abrió.", full("Kadın kapıyı açtı.", known = listOf("V:açmak")))
+        assertEquals("Ona miraba ve no sabía.", full("Ona bakıyordu ve bilmiyordu.", known = listOf("V:bakmak", "V:bilmek")))
+        assertEquals("Annesine ayudó.", full("Annesine yardım etti.", known = listOf("V:yardım etmek")))
+        assertEquals("Derin bir nefes aldı, sonra mektubu tomó.", full("Derin bir nefes aldı, sonra mektubu aldı.", known = listOf("V:almak")))
+        assertEquals("Açacak bir şey yoktu. Yarın abrirá.", full("Açacak bir şey yoktu. Yarın açacak.", known = listOf("V:açmak")))
+        assertEquals("She empezó to comer.", full("She started to eat.", "en", known = listOf("V:başlamak", "V:yemek")))
+        assertEquals("The started car was old.", full("The started car was old.", "en", known = listOf("V:başlamak")))
+    }
+    @Test fun ordinalsStandBefore() {
+        assertEquals("El primer día geldi.", full("İlk gün geldi.", known = listOf("A:ilk", "N:gün")))
+        assertEquals("Otra puerta vardı.", full("Başka bir kapı vardı.", known = listOf("A:başka", "N:kapı")))
+    }
+    @Test fun usefulWordsComeFirst() {
+        val ids = Lexicon.entries.map { it.id }
+        assertTrue(ids.size >= 1500)
+        for ((early, late) in listOf("N:ev" to "N:uçurum", "V:gitmek" to "V:titremek", "W:ama" to "N:badem", "N:hayat" to "N:kaplumbağa")) assertTrue("$early $late", ids.indexOf(early) in 0 until ids.indexOf(late))
+    }
     @Test fun inflection() {
         fun f(t: String) = Lexicon.trForms(Lexicon.byId["N:$t"]!!).filter { !it.value.plural }.keys.toList()
         assertEquals(listOf("kitap", "kitabı", "kitaba", "kitapta", "kitaptan"), f("kitap"))
@@ -58,7 +81,7 @@ class WeaverTest {
         assertEquals("jardines", Lexicon.esPlural("jardín")); assertEquals("voces", Lexicon.esPlural("voz"))
     }
 
-    private val story = (1..60).joinToString("") { "<p>Yağmur başladı. Adam kapıyı açtı ve eve girdi. Mutfakta bir kedi vardı. Masanın üstünde mektup duruyordu, pencere açıktı. Sonra <i>köpek</i> havladı ama kimse duymadı. Bugün hava çok güzeldi, çocuk bahçeye koştu. Bölüm $it bitti.</p>" }
+    private val story = (1..60).joinToString("") { "<p>Yağmur başladı. Adam kapıyı açtı ve eve girdi. Mutfakta bir kedi vardı. Masanın üstünde mektup duruyordu, pencere açıktı. Sonra <i>köpek</i> havladı ama kimse duymadı. Bugün hava çok güzeldi, çocuk bahçeye koştu. Zzz $it zzz.</p>" }
 
     @Test fun offsetsMapBothWays() {
         val plain = TextIndex.build(Mem(listOf(story, story)))
@@ -66,8 +89,8 @@ class WeaverTest {
         val woven = TextIndex.build(b)
         for (c in 0..1) {
             val ch = b.result.chapters[c]
-            val at = plain.texts[c].indexOf("Bölüm 40 bitti")
-            assertEquals(woven.texts[c].indexOf("Bölüm 40 bitti"), ch.toWoven(at)); assertEquals(at, ch.toOriginal(ch.toWoven(at)))
+            val at = plain.texts[c].indexOf("Zzz 40 zzz")
+            assertEquals(woven.texts[c].indexOf("Zzz 40 zzz"), ch.toWoven(at)); assertEquals(at, ch.toOriginal(ch.toWoven(at)))
             for (s in ch.spots) assertTrue(ch.toOriginal(s.offset) in plain.texts[c].indices)
         }
         assertTrue(b.result.introduced.isNotEmpty())

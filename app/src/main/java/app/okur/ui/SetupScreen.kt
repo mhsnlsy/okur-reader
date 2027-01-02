@@ -18,18 +18,21 @@ import app.okur.engine.tr
 import app.okur.engine.weave.*
 import app.okur.reader.Mixing
 import app.okur.reader.label
+import app.okur.reader.levelName
 import app.okur.reader.languageName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Asked once for each book, before its first page. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SetupScreen(app: OkurApp, id: Long, onBack: () -> Unit, onDone: () -> Unit) {
     var book by remember { mutableStateOf<Book?>(null) }
     var source by remember { mutableStateOf<String?>(null) }
     var failure by remember { mutableStateOf<String?>(null) }
     var target by remember { mutableStateOf("es") }
+    var from by remember { mutableIntStateOf(0) }
     var pace by remember { mutableStateOf(Pace.SLOW) }
     LaunchedEffect(Unit) {
         val b = app.db.dao().book(id) ?: return@LaunchedEffect onBack()
@@ -64,6 +67,12 @@ fun SetupScreen(app: OkurApp, id: Long, onBack: () -> Unit, onDone: () -> Unit) 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     (if (s == "en") listOf("es") else listOf("es", "en")).forEach { l -> FilterChip(to == l, { target = l }, { Text(languageName(l)) }, Modifier.testTag("to:$l")) }
                 }
+                Text(tr("Hangi kelimelerden başlayalım?", "Which words should we start with?", "¿Con qué palabras empezamos?"), style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (listOf(0) + Lexicon.LEVELS).forEachIndexed { l, n -> FilterChip(from == n, { from = n }, { Text(levelName(l)) }, Modifier.testTag("from:$l")) }
+                }
+                Text(if (from == 0) tr("En çok kullanılan kelimeden başlar, gittikçe daha seyrek kullanılanlara geçer.", "Starts with the most used word and moves on to rarer ones.", "Empieza por la palabra más usada y sigue con las menos frecuentes.")
+                    else tr("En çok kullanılan ilk $from kelimeyi atlar.", "Skips the $from most used words.", "Se salta las $from palabras más usadas."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(tr("Ne kadar hızlı zorlaşsın?", "How quickly should it get harder?", "¿Con qué rapidez debe complicarse?"), style = MaterialTheme.typography.titleMedium)
                 Pace.entries.forEach { p ->
                     Surface(shape = RoundedCornerShape(16.dp), color = if (p == pace) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -79,7 +88,7 @@ fun SetupScreen(app: OkurApp, id: Long, onBack: () -> Unit, onDone: () -> Unit) 
                     }
                 }
                 Button({
-                    app.scope.launch { app.db.dao().setWeave(id, WeavePlan(s, to, listOf(Step(0, pace)), Mixing.known(app, to)).toJson()); onDone() }
+                    app.scope.launch { app.db.dao().setWeave(id, WeavePlan(s, to, listOf(Step(0, pace)), Mixing.known(app, to), from = from, met = Mixing.met(app, to)).toJson()); onDone() }
                 }, Modifier.fillMaxWidth().height(54.dp).testTag("setupStart")) { Text(tr("Okumaya başla", "Start reading", "Empezar a leer")) }
             }
             TextButton({ app.scope.launch { app.db.dao().setWeave(id, "off"); onDone() } }, Modifier.align(Alignment.CenterHorizontally)) { Text(tr("Karıştırmadan oku", "Read without mixing", "Leer sin mezclar")) }

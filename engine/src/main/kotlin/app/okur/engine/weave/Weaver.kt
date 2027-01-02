@@ -14,14 +14,16 @@ import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
 
 enum class Pace(/** Words of text between two new words in a whole book. */ val gap: Int, /** New words in a very short text. */ val few: Int, val capStart: Float, val capEnd: Float) {
-    SLOW(250, 8, .12f, .25f), MEDIUM(150, 12, .18f, .40f), FAST(80, 20, .28f, .65f)
+    SLOW(250, 8, .13f, .30f), MEDIUM(150, 12, .20f, .42f), FAST(80, 20, .30f, .60f)
 }
 
 /** From word [word] of the original on, the book goes at [pace]; [ease] also takes back the words met last. */
 @Serializable data class Step(val word: Int, val pace: Pace, val ease: Boolean = false)
 
 /** Everything that decides how a book is woven. The same plan always gives the same text. */
-@Serializable data class WeavePlan(val source: String, val target: String, val steps: List<Step>, val known: List<String> = emptyList(), val hidden: List<String> = emptyList()) {
+@Serializable data class WeavePlan(val source: String, val target: String, val steps: List<Step>, val known: List<String> = emptyList(), val hidden: List<String> = emptyList(),
+    /** Words of the list before this place are left out: the reader is past them. */ val from: Int = 0,
+    /** Words met in other books but not learned yet; they come back first. */ val met: List<String> = emptyList()) {
     fun toJson() = Json.encodeToString(this)
     companion object { fun parse(s: String?) = s?.takeIf { it.isNotBlank() }?.let { runCatching { Json { ignoreUnknownKeys = true }.decodeFromString<WeavePlan>(it) }.getOrNull() } }
 }
@@ -56,6 +58,8 @@ class Weaver(private val plan: WeavePlan) {
     private val usable = Lexicon.entries.filter { !(it.kind == 'W' && !turkish && "-e" in it.flags) && !(it.kind == 'W' && it.id in plan.hidden) && it.id !in plan.hidden }
 
     private val nouns = HashMap<String, TrForm>()
+    /** Written with a capital everywhere: Monday, Spanish. */
+    private val proper = HashSet<String>()
     private val adjectives = HashMap<String, Entry>()
     /** Fixed words and phrases by their first word. */
     private val fixed = HashMap<String, MutableList<Pair<List<String>, Entry>>>()
@@ -65,16 +69,23 @@ class Weaver(private val plan: WeavePlan) {
         for (e in usable) when (e.kind) {
             'N' -> if (turkish) {
                 if (' ' in e.tr[0]) phrase(e.tr[0], e) else Lexicon.trForms(e).forEach { (f, v) -> if (f !in DENY) nouns.putIfAbsent(f, v) }
-            } else if (' ' !in e.en && e.en !in EN_SKIP) { nouns.putIfAbsent(e.en, TrForm(e, Case.NOM, false, false)); nouns.putIfAbsent(e.enPlural, TrForm(e, Case.NOM, true, false)) }
-            'A' -> if (turkish) e.tr.forEach { adjectives.putIfAbsent(it, e) } else adjectives.putIfAbsent(e.en, e)
+            } else if (' ' in e.en) phrase(e.en.lowercase(), e) else if (e.en !in EN_SKIP) { 
+                if (e.en[0].isUpperCase()) proper += e.en.lowercase()
+                nouns.putIfAbsent(e.en.lowercase(), TrForm(e, Case.NOM, false, false)); if (e.enPlural !in EN_SKIP) nouns.putIfAbsent(e.enPlural.lowercase(), TrForm(e, Case.NOM, true, false)) }
+            'V' -> {}
+            'A' -> (if (turkish) e.tr else listOf(e.en)).forEach { if (it[0].isUpperCase()) proper += low(it); adjectives.putIfAbsent(low(it), e) }
             else -> (if (turkish) e.tr else e.en.split('/').map { it.lowercase() }).forEach { phrase(it, e) }
         }
         // a base form wins over an inflected form of another word
-        if (turkish) for (e in usable) if (e.kind == 'N') e.tr.forEach { if (' ' !in it) nouns[it] = TrForm(e, Case.NOM, false, false) }
+        if (turkish) for (e in usable) if (e.kind == 'N') e.tr.forEach { if (' ' !in it && nouns[it].let { n -> n == null || it !in n.entry.tr }) nouns[it] = TrForm(e, Case.NOM, false, false) }
+        // "kurdu" is "he set up" far more often than "the wolf"
+        if (turkish) nouns.entries.removeAll { (w, f) -> w in Lexicon.verbs && w !in f.entry.tr }
         fixed.values.forEach { l -> l.sortByDescending { it.first.size } }
     }
 
-    private class Token(val node: Int, val start: Int, val end: Int, val text: String, val low: String, val cap: Boolean, /** Nothing but a space before it. */ val joined: Boolean, val clause: Boolean, val sentence: Boolean, /** Part of a word written with a hyphen. */ val tied: Boolean)
+    private fun low(w: String) = if (turkish) Lexicon.lower(w) else w.replace("\u00AD", "").replace('’', '\'').lowercase()
+
+    private class Token(val node: Int, val start: Int, val end: Int, val text: String, val low: String, val cap: Boolean, /** Nothing but a space before it. */ val joined: Boolean, val clause: Boolean, val sentence: Boolean, /** Part of a word written with a hyphen. */ val tied: Boolean, /** A figure follows: "saat 8". */ val figure: Boolean)
     private class Hit(val from: Int, val to: Int, val text: String, val ids: List<String>)
 
     private fun tokens(nodes: List<TextNode>): List<Token> {
@@ -85,9 +96,9 @@ class Weaver(private val plan: WeavePlan) {
             var at = 0
             for (m in WORD.findAll(t)) {
                 val g = gap + t.substring(at, m.range.first); gap = ""
-                val low = if (turkish) Lexicon.lower(m.value) else m.value.replace("\u00AD", "").replace('’', '\'').lowercase()
+                val low = low(m.value)
                 out += Token(n, m.range.first, m.range.last + 1, m.value, low, m.value[0].isUpperCase(), g.isNotEmpty() && g.all { it == ' ' || it == '\n' || it == '\t' || it == '\r' } && out.isNotEmpty() && out.last().node == n,
-                    out.isEmpty() || g.any { it in ".!?…:;,()—–“”\"«»[]" }, out.isEmpty() || g.any { it in ".!?…:—–“\"«" }, (g == "-" && out.isNotEmpty()) || t.getOrNull(m.range.last + 1) == '-')
+                    out.isEmpty() || g.any { it in ".!?…:;,()—–“”\"«»[]" }, out.isEmpty() || g.any { it in ".!?…:—–“\"«" }, (g == "-" && out.isNotEmpty()) || t.getOrNull(m.range.last + 1) == '-', FIGURE.containsMatchIn(t.substring(m.range.last + 1, minOf(t.length, m.range.last + 3))))
                 at = m.range.last + 1
             }
             gap += t.substring(at)
@@ -100,7 +111,7 @@ class Weaver(private val plan: WeavePlan) {
     private val people = HashSet<String>()
     private val active = LinkedHashSet<String>()
 
-    private fun isName(t: Token) = t.cap && (!t.sentence || t.low in names)
+    private fun isName(t: Token) = t.cap && t.low !in proper && (!t.sentence || t.low in names)
     private fun on(e: Entry, want: Set<String>?) = want == null || e.id in want
 
     // ---------- finding ----------
@@ -114,8 +125,11 @@ class Weaver(private val plan: WeavePlan) {
     /** What may be put in place of the words from [i] on. [want]: only these entries are switched on; null: all of them. */
     private fun hit(ts: List<Token>, i: Int, want: Set<String>?): Hit? {
         val t = ts[i]
-        if (isName(t) || t.tied) return null
+        if (isName(t) || t.tied || t.low == "saat" && t.figure) return null
+        // "Neşe Hanım"
+        if (t.cap && ts.getOrNull(i + 1)?.let { it.joined && it.cap && it.low in TITLES } == true) return null
         phrase(ts, i, want)?.let { return it }
+        (if (turkish) turkishVerb(ts, i, want) else englishVerb(ts, i, want))?.let { return it }
         return if (turkish) turkishNoun(ts, i, want) else englishNoun(ts, i, want)
     }
 
@@ -123,15 +137,60 @@ class Weaver(private val plan: WeavePlan) {
         for ((w, e) in fixed[ts[i].low].orEmpty()) {
             if (i + w.size > ts.size || w.indices.any { k -> ts[i + k].low != w[k] || (k > 0 && !ts[i + k].joined) }) continue
             val next = ts.getOrNull(i + w.size)
+            // "neden oldu": it caused
+            if (w[0] == "neden" && next != null && next.joined && next.low.startsWith("ol")) continue
+            if ((i until i + w.size).any { ts[it].tied }) continue
             if ('^' in e.flags && (if (turkish) !ts[i].clause else false)) continue
             if (e.es == "después" && !ts[i].clause) continue
             if ('p' in e.flags && !turkish && next != null && !next.clause) continue
             if ('n' in e.flags && (next?.takeIf { it.joined }?.low in DIGITS || (!ts[i].clause && ts[i - 1].low in DIGITS))) return null
             // "iki" before a known noun belongs to the noun
             if ('n' in e.flags && next != null && next.joined) noun(ts, i, want)?.let { return it }
-            if (!on(e, want)) continue
+            // "yüz" alone is a face, "bin" an order to get on
+            if ('f' in e.flags || !on(e, want)) continue
             val text = if (e.kind == 'N') (if (spanish) e.es else e.en) else if (spanish) e.es else e.en.substringBefore('/')
             return Hit(i, i + w.size, cased(ts[i], text), listOf(e.id))
+        }
+        return null
+    }
+
+    private fun turkishVerb(ts: List<Token>, i: Int, want: Set<String>?): Hit? {
+        for (n in 3 downTo 1) {
+            if (i + n > ts.size || (1 until n).any { !ts[i + it].joined }) continue
+            val form = Lexicon.verbs[(0 until n).joinToString(" ") { ts[i + it].low }] ?: continue
+            val e = form.entry
+            if (e.id in plan.hidden) return null
+            val next = ts.getOrNull(i + n)?.takeIf { it.joined }
+            // "açacak bir şey": only at the end of a sentence is this the future
+            if (form.tense == "fut" && next != null) return null
+            val p = if (ts[i].clause) null else ts[i - 1].low
+            if (n == 1 && p != null) {
+                if (p to e.tr[0] in IDIOMS) return null
+                // "anlamaya çalıştı": he tried
+                if (e.tr[0] == "çalışmak" && Regex("m[ae]y[ae]$").containsMatchIn(p)) return null
+                // "nefes aldı", "karar verdi": with a bare noun before it the verb means something else
+                if ('l' in e.flags && p !in SAFE && nouns[p]?.let { it.case == Case.NOM && !it.plural } == true) return null
+                if ('l' in e.flags && !(p in SAFE || p in people || CONVERB.containsMatchIn(p) || Regex("([ıiuüae]|d[ae]n|t[ae]n|l[ae]r|c[ae])$").containsMatchIn(p))) return null
+            }
+            if (!on(e, want)) return null
+            return Hit(i, i + n, cased(ts[i], if (spanish) form.es else form.en), listOf(e.id))
+        }
+        return null
+    }
+
+    private fun englishVerb(ts: List<Token>, i: Int, want: Set<String>?): Hit? {
+        val p = ts.getOrNull(i - 1)?.takeIf { ts[i].joined } ?: return null
+        for (n in 2 downTo 1) {
+            if (i + n > ts.size || (1 until n).any { !ts[i + it].joined }) continue
+            val w = (0 until n).joinToString(" ") { ts[i + it].low }
+            val (e, text) = if (p.low == "to") (Lexicon.infinitives[w] ?: continue)
+            else { val f = Lexicon.pasts[w] ?: continue; f.entry to (when (p.low) { "he", "she" -> f.he; "i" -> f.i; "we" -> f.we; "they" -> f.they; else -> return null }) }
+            if (e.id in plan.hidden || !on(e, want) || w in EN_AUX) return null
+            // "to stop the train" is not "detenerse"
+            if (e.es.endsWith("se") && ts.getOrNull(i + n)?.let { it.joined && it.low !in EN_AFTER } == true) return null
+            // "he looked for": the longer verb is another word
+            if (n == 1 && ts.getOrNull(i + 1)?.let { it.joined && it.low in EN_PARTICLES } == true) return null
+            return Hit(i, i + n, text, listOf(e.id))
         }
         return null
     }
@@ -139,7 +198,7 @@ class Weaver(private val plan: WeavePlan) {
     private fun noun(ts: List<Token>, i: Int, want: Set<String>?) = if (turkish) turkishNoun(ts, i, want) else englishNoun(ts, i, want)
 
     /** Keeps the capital at the start of a sentence; "I" has one everywhere. */
-    private fun cased(t: Token, s: String) = if (t.cap) s.replaceFirstChar { it.uppercaseChar() } else s
+    private fun cased(t: Token, s: String) = if (t.cap && (t.sentence || t.low !in proper)) s.replaceFirstChar { it.uppercaseChar() } else s
 
     private fun safeBefore(ts: List<Token>, i: Int): Boolean {
         if (ts[i].clause) return true
@@ -171,17 +230,24 @@ class Weaver(private val plan: WeavePlan) {
         val safe = safeBefore(ts, i)
         val many = form.plural || number != null
         val next = ts.getOrNull(end)?.takeIf { it.joined }
-        if (next?.low == "ki") return null
+        if (next?.low == "ki" || ts[j].tied) return null
+        if (form.case == Case.NOM && (e.tr[0] == "neden" || e.tr[0] == "sebep") && next?.low?.startsWith("ol") == true) return null
+        // "ifade etti", "hak ediyor": one verb in two words
+        if (form.case == Case.NOM && !form.plural && next != null && ETMEK.containsMatchIn(next.low)) return null
+        // "ışıkla dolu bir oda": the adjective belongs to what stands before it
+        if (adjs.any { it.tr[0] in GOVERN } && !ts[i].clause && Regex("[ae]$|d[ae]n$|t[ae]n$").containsMatchIn(ts[i - 1].low)) return null
         val ids = listOfNotNull(number?.id) + adjs.map { it.id } + e.id
         val core = core(e, adjs, many)
+        val ordered = spanish && adjs.any { it.es in ORDER }
         val article: String
-        if (det.isNotEmpty()) {
+        if (det == "bir" && spanish && adjs.any { it.es == "otro" }) article = ""
+        else if (det.isNotEmpty()) {
             // "garip bir kapı": the article stays Turkish when an unknown word stands before it
             if (det == "bir" && first == "bir" && !safe) return null
             article = determiner(det, e, many)
         } else if (number != null) article = (if (spanish) number!!.es else number!!.en)
         else when {
-            form.case == Case.NOM -> article = if (ts[i].clause && e.id !in NO_ARTICLE && (verbLike(next) || e.id in PEOPLE || !POSSESSED.containsMatchIn(next!!.low))) definite(e, many) else ""
+            form.case == Case.NOM -> article = if (ordered) definite(e, many) else if (ts[i].clause && e.id !in NO_ARTICLE && (verbLike(next) || e.id in PEOPLE || !POSSESSED.containsMatchIn(next!!.low))) definite(e, many) else ""
             !safe || genitiveBefore(ts, i) -> { if (form.case == Case.ACC && !form.doubtful && !genitiveBefore(ts, i)) return Hit(i, end, cased(ts[i], core), ids); return null }
             else -> article = definite(e, many)
         }
@@ -207,6 +273,7 @@ class Weaver(private val plan: WeavePlan) {
         if (!on(e, want) || adjs.any { !on(it, want) }) return null
         val end = j + 1
         val next = ts.getOrNull(end)?.takeIf { it.joined }
+        if (ts[j].tied || e.en == "building" && next?.low == "of") return null
         // "the door handle": the first noun only describes the second
         if (next != null && next.low !in EN_AFTER && !next.low.endsWith("ed")) return null
         if (det.isEmpty() && number == null) {
@@ -224,7 +291,11 @@ class Weaver(private val plan: WeavePlan) {
     // ---------- writing ----------
 
     private fun core(e: Entry, adjs: List<Entry>, many: Boolean): String =
-        if (spanish) (listOf(if (many) e.esPlural else e.es) + adjs.map { Lexicon.esAdjective(it, e.feminine, many) }).joinToString(" ")
+        if (spanish) {
+            val (before, after) = adjs.partition { it.es in ORDER || it.es == "otro" }
+            (before.map { a -> Lexicon.esAdjective(a, e.feminine, many).let { if (!many && !e.feminine && (it == "primero" || it == "tercero")) it.dropLast(1) else it } } +
+                (if (many) e.esPlural else e.es) + after.map { Lexicon.esAdjective(it, e.feminine, many) }).joinToString(" ")
+        }
         else (adjs.map { it.en } + if (many) e.enPlural else e.en).joinToString(" ")
 
     private fun definite(e: Entry, many: Boolean) = when {
@@ -313,8 +384,12 @@ class Weaver(private val plan: WeavePlan) {
         val steps = plan.steps.sortedBy { it.word }.toMutableList()
         var pace = steps.firstOrNull()?.pace ?: Pace.SLOW
         fun gap() = minOf(pace.gap, maxOf(12, total / pace.few))
-        fun ranked(): Set<String> = counts.entries.filter { it.value >= least }.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).take((total / gap() * 1.5f).toInt() + 6).map { it.key }.toSet()
-        var wanted = ranked()
+        // from the most useful word to the rarest; words met in another book come back first
+        val met = plan.met.toSet()
+        val queue = usable.filter { (counts[it.id] ?: 0) >= least && it.id !in active && (it.rank >= plan.from || it.id in met) }.sortedBy { if (it.id in met) it.rank - 100000 else it.rank }.map { it.id }.toMutableList()
+        /** How far down the list a word may stand to be next. The longer the wait, the further. */
+        fun next(id: String, waited: Int): Boolean { val at = queue.indexOf(id); return at >= 0 && at < WINDOW + waited * 10 * WINDOW / gap() }
+        val shown = HashMap<String, Int>(); active.forEach { shown[it] = MATURE }
         var nextNew = minOf(25, total / 12)
         var share = 0f
         var word = 0
@@ -334,14 +409,17 @@ class Weaver(private val plan: WeavePlan) {
                 while (i < ts.size) {
                     while (steps.isNotEmpty() && steps[0].word <= word) {
                         val s = steps.removeAt(0)
-                        if (pace != s.pace) { pace = s.pace; wanted = ranked() }
-                        if (s.ease) { val drop = introduced.filter { it in active }.let { l -> l.takeLast((l.size * .4f).toInt().coerceAtLeast(if (l.isEmpty()) 0 else 1)) }; active -= drop.toSet(); introduced -= drop.toSet(); nextNew = maxOf(nextNew, word + gap() * 2) }
+                        pace = s.pace
+                        if (s.ease) { val drop = introduced.filter { it in active }.let { l -> l.takeLast((l.size * .4f).toInt().coerceAtLeast(if (l.isEmpty()) 0 else 1)) }; active -= drop.toSet(); introduced -= drop.toSet(); queue.addAll(0, drop); nextNew = maxOf(nextNew, word + gap() * 2) }
                     }
-                    if (word >= nextNew) {
-                        val cap = pace.capStart + (pace.capEnd - pace.capStart) * word / total.coerceAtLeast(1)
-                        if (share < cap) base(ts, i)?.takeIf { it.id !in active && it.id in wanted }?.let { active += it.id; introduced += it.id; nextNew = word + gap() }
+                    val cap = pace.capStart + (pace.capEnd - pace.capStart) * word / total.coerceAtLeast(1)
+                    if (word >= nextNew) base(ts, i)?.takeIf { it.id !in active && next(it.id, word - nextNew) }?.let { active += it.id; queue -= it.id; introduced += it.id; nextNew = word + gap() }
+                    var h = if (active.isEmpty()) null else hit(ts, i, active)
+                    if (h != null) {
+                        val n = h.ids.minOf { shown.merge(it, 1, Int::plus)!! }
+                        // the page is full enough: words that have been read many times make room for the new ones
+                        if (share > cap && n > MATURE && n % 3 != 0) h = null
                     }
-                    val h = if (active.isEmpty()) null else hit(ts, i, active)
                     val used = if (h == null) 1 else h.to - h.from
                     if (h != null) { pieces.getOrPut(ts[i].node) { ArrayList() }.add(h); foreign += used }
                     repeat(used) { share += ((if (h != null) 1f else 0f) - share) * .006f }
@@ -372,11 +450,23 @@ class Weaver(private val plan: WeavePlan) {
     }
 
     companion object {
+        private const val WINDOW = 10
+        /** Times a word is read before it may step back. */
+        private const val MATURE = 12
+        private val ETMEK = Regex("^(et(t|m|s|k)|ed(i|e))")
+        private val GOVERN = setOf("dolu", "açık", "yakın", "uzak", "kapalı", "sadık", "bağımsız", "emin", "yararlı", "farklı")
+        private val EN_AUX = setOf("did", "had", "have", "do")
+        private val ORDER = setOf("primero", "segundo", "tercero", "último", "mismo")
+        private val EN_PARTICLES = setOf("for", "up", "out", "down", "off", "on", "in", "over", "away", "back", "after", "through", "around")
+        private val IDIOMS = setOf("güneş" to "doğmak", "ortaya" to "çıkmak", "meydana" to "gelmek", "haline" to "gelmek", "hale" to "gelmek", "başına" to "gelmek", "aklına" to "gelmek", "kendine" to "gelmek", "ele" to "almak", "yerine" to "getirmek", "dile" to "getirmek", "hoşuna" to "gitmek",
+            "göze" to "almak", "geri" to "almak", "geri" to "vermek", "ele" to "geçmek", "ele" to "geçirmek", "yola" to "koymak", "ortaya" to "koymak", "karşı" to "koymak", "yere" to "bakmak", "hayata" to "geçirmek", "yanına" to "almak", "üstüne" to "almak", "içine" to "almak", "haber" to "vermek", "sigara" to "içmek")
+        private val FIGURE = Regex("^ ?\\d")
+        private val TITLES = setOf("hanım", "bey", "abla", "teyze", "amca", "efendi", "hoca", "usta", "paşa")
         private val WORD = Regex("\\p{L}[\\p{L}\\p{M}\u00AD]*(?:['’][\\p{L}\\p{M}\u00AD]+)?")
         private val BLOCKS = setOf("p", "div", "ul", "ol", "li", "table", "tr", "td", "th", "blockquote", "section", "article", "aside", "h1", "h2", "h3", "h4", "h5", "h6", "pre", "dl", "dt", "dd", "figure", "header", "footer", "nav", "hr", "br")
         private val KEEP = setOf("h1", "h2", "h3", "h4", "h5", "h6", "a", "pre", "code", "sup", "sub", "nav", "svg", "math", "ruby")
         /** Forms that are also another everyday word. */
-        private val DENY = setOf("dişi", "ayda", "aydan", "aya", "gözde", "sıra", "buza", "ona", "onu", "onda", "ondan", "yazı", "yaza", "ada'ya", "suda", "ala", "kana", "ete", "tuza", "ine", "ipe", "güne", "kaleme", "dere", "kurda", "ağa", "ela", "anneye", "askere", "topa", "yola", "başa", "sise", "yıla", "kışa")
+        private val DENY = setOf("işte", "yerde", "yere", "yerden", "sonuçta", "sayıda", "sayıya", "gerçekte", "temelde", "anda", "ayrıca", "elde", "yanda", "arada", "tarafta", "tarafa", "taraftan", "yönde", "ilgide", "başta", "konuda", "dişi", "ayda", "aydan", "aya", "gözde", "sıra", "buza", "ona", "onu", "onda", "ondan", "yazı", "yaza", "ada'ya", "suda", "ala", "kana", "ete", "tuza", "ine", "ipe", "güne", "kaleme", "dere", "kurda", "ağa", "ela", "anneye", "askere", "topa", "yola", "başa", "sise", "yıla", "kışa")
         private val DEMONSTRATIVE = setOf("bu", "şu", "o")
         private val SAFE = setOf("adam", "kadın", "çocuk", "kız", "ben", "sen", "biz", "onlar", "herkes", "sonra", "hemen", "ve", "ama", "yine", "artık", "şimdi", "bugün", "dün", "yarın", "burada", "orada", "ki", "de", "da", "birden", "yavaşça", "hep", "önce", "tekrar",
             "ona", "onu", "bana", "beni", "sana", "seni", "bize", "bizi", "onlara", "onları", "belki", "sadece", "yalnızca", "çünkü", "fakat", "birlikte", "kendi", "kimse", "hiç", "hâlâ", "hala", "nihayet", "sonunda", "sessizce", "biri", "birisi")
@@ -384,7 +474,7 @@ class Weaver(private val plan: WeavePlan) {
         private val CONVERB = Regex("([ıiuü]p|[ae]r[ae]k|[ıiuü]nc[ae])$")
         private val POSSESSED = Regex("s?[ıiuü](n[ıiuü]n|n[ıiuü]|nd[ae]n?|n[ae]|yl[ae])?$")
         /** Too many meanings in English. */
-        private val EN_SKIP = setOf("second", "glass", "glasses", "letter", "square", "orange", "present", "nail", "fly", "well", "number", "step", "wood")
+        private val EN_SKIP = setOf("second", "glass", "glasses", "letter", "square", "orange", "present", "nail", "fly", "well", "number", "step", "wood", "back", "right", "case", "state", "match", "row", "order", "spring", "court", "post", "chest", "date", "sentence", "seal", "cold", "goods", "cook", "tip", "front", "bow", "sign", "character", "line", "sheet", "pit", "bar", "pot", "season", "plant", "party", "trace", "duck", "crane", "rest", "fall", "boot", "stamp", "track", "will", "can", "may", "might", "left", "past", "subject", "object", "fine", "lock", "sail", "lift", "bond", "degree", "means", "waits", "customs", "suit", "floor", "card", "chief", "minute")
         /** Family members are spoken of like names. */
         private val NO_ARTICLE = setOf("N:kardeş", "N:anne", "N:baba", "N:dede", "N:amca", "N:teyze", "N:insan")
         private val PEOPLE = setOf("N:adam", "N:kadın", "N:çocuk", "N:bebek", "N:oğlan", "N:kız", "N:doktor", "N:hemşire", "N:öğretmen", "N:öğrenci", "N:polis", "N:asker", "N:garson", "N:avukat", "N:ressam", "N:kral", "N:kraliçe", "N:hırsız", "N:katil", "N:düşman", "N:misafir", "N:arkadaş", "N:komşu", "N:yabancı", "N:yolcu", "N:şoför", "N:başkan")
